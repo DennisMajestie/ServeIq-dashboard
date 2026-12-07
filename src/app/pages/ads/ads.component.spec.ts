@@ -142,6 +142,38 @@ describe('AdsComponent', () => {
     expect(fixture.componentInstance.ads().some((a) => a.id === 'ad-1')).toBe(false);
   });
 
+  it('guards concurrent deletes for the same ad', async () => {
+    const adsApi = TestBed.inject(AdsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const first$ = new Subject<void>();
+
+    vi.spyOn(adsApi, 'getAll').mockReturnValue(of([sampleAd]));
+    const removeSpy = vi
+      .spyOn(adsApi, 'remove')
+      .mockReturnValueOnce(first$)
+      .mockReturnValue(of(undefined));
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(AdsComponent);
+    fixture.detectChanges();
+
+    // Two concurrent deletes for the same ad: only the first reaches the API.
+    await Promise.all([
+      fixture.componentInstance.deleteAd(sampleAd),
+      fixture.componentInstance.deleteAd(sampleAd),
+    ]);
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    first$.next();
+    first$.complete();
+    tick();
+    expect(fixture.componentInstance.ads().some((a) => a.id === 'ad-1')).toBe(false);
+
+    // Once released, the ad can be deleted again.
+    await fixture.componentInstance.deleteAd(sampleAd);
+    expect(removeSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('surfaces upload/load errors and enforces superAdminGuard', async () => {
     const adsApi = TestBed.inject(AdsApiService);
     const uploadApi = TestBed.inject(UploadApiService);

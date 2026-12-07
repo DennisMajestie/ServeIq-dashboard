@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { AdminApiService, AdminPaymentProvider, showApiErrorToast } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -425,16 +426,17 @@ export class PaymentProvidersComponent implements OnInit {
     // Guard against concurrent toggles for the same provider (double-click).
     if (this.busyIds.has(p.id)) return;
     this.busyIds.add(p.id);
-    this.adminApi.updatePaymentProvider(p.id, { is_active: !this.isActive(p) }).subscribe({
-      next: () => {
-        this.busyIds.delete(p.id);
-        this.load();
-      },
-      error: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Update Failed', { warn: true });
-      },
-    });
+    this.adminApi
+      .updatePaymentProvider(p.id, { is_active: !this.isActive(p) })
+      .pipe(finalize(() => this.busyIds.delete(p.id)))
+      .subscribe({
+        next: () => {
+          this.load();
+        },
+        error: () => {
+          this.toasts.toast('Update Failed', { warn: true });
+        },
+      });
   }
 
   async remove(p: AdminPaymentProvider): Promise<void> {

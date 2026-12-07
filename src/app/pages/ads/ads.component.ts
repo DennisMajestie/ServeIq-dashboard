@@ -385,6 +385,8 @@ export class AdsComponent implements OnInit {
   private readonly adsApi = inject(AdsApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  /** Ids of ads with a delete request in flight (double-click guard). */
+  private readonly busyIds = new Set<string>();
 
   readonly ads = signal<Ad[]>([]);
   readonly isLoading = signal(true);
@@ -426,6 +428,8 @@ export class AdsComponent implements OnInit {
   }
 
   async deleteAd(ad: Ad): Promise<void> {
+    // Guard against concurrent deletes for the same ad (double-click).
+    if (this.busyIds.has(ad.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Ad',
       message: `Are you sure you want to delete "${ad.title}"? This cannot be undone.`,
@@ -434,13 +438,19 @@ export class AdsComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
+    if (this.busyIds.has(ad.id)) return;
+    this.busyIds.add(ad.id);
 
     this.adsApi.remove(ad.id).subscribe({
       next: () => {
+        this.busyIds.delete(ad.id);
         this.ads.update((list) => list.filter((a) => a.id !== ad.id));
         this.toasts.toast('Ad Deleted');
       },
-      error: () => this.toasts.toast('Delete Failed', { warn: true }),
+      error: () => {
+        this.busyIds.delete(ad.id);
+        this.toasts.toast('Delete Failed', { warn: true });
+      },
     });
   }
 }

@@ -266,3 +266,20 @@ Read-only comparison of every parity row against the old app, re-testing routes,
 Layout-only polish; no API, guard, money or workflow behaviour changed. The eight reported pages (Order Queue, KDS, POS Management, Shifts, Staff, Menu Management, Waiter Calls, Inventory Audit) had bare `<table>` elements with no template `.table` styling and cramped inline spacing. Applied the shared `.table`/`.table-wrap` styling, added shared `.stat-row`, `.stat`, `.section-head`, `.detail-row` and `.row-actions` utilities, and gave cards/rows room to breathe. Menu Management now defaults to an image grid with a Grid/List segmented toggle; both views keep the same category filter, availability toggle and delete dialogs. Images resolve through the shared `resolveImageUrl()` with `ENVIRONMENT_CONFIG.apiUrl`, and items without an image use a letter placeholder (no broken asset link).
 
 **Gate results:** `npm run lint` — pass. `npm test` — 67 files, 223/223 passed (2 new menu view tests). `npm run build` — pass, initial total 459.24 kB, no warnings.
+
+## Phase 11b notes (defect hardening — approved fixes only)
+
+Fixes applied only to defects the user explicitly approved; all other rows (#21–#63) remain untouched.
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | `AuthService.refreshToken()` sent the access token as `refresh_token` | Persist and send the real `refresh_token` from the login response; clear it on logout. |
+| 2 | `AuthService.logout()` left impersonation keys in `localStorage` | Clear `impersonating`, `originalToken`, `originalBusinessId`, `originalBranchId` and `originalUserRole` on logout. |
+| 5 | Dashboard report loaders swallowed errors | `loadPeakHours`/`loadTableVelocity`/`loadPeakEfficiency` surface errors via `ToastService`. |
+| 6 | Dashboard re-showed the skeleton on every 30 s poll | Skeleton now shows only on the initial load. |
+| 9–19 | Departments, Suppliers, Riders, Reviews, Notifications, Customers, Reservations, Audit Logs, Admin Feedback, Plans, Payment Providers | Load errors now surface via `showApiErrorToast` + `ToastService`; per-row in-flight guards added for toggle/delete/mark/status mutations. |
+| 20 | Ads `deleteAd()` had no in-flight guard | Added a per-ad in-flight guard (double-click protection). |
+
+**Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
+
+**Gate results (2026-12-07, Phase 11b):** `npm run lint` — all files pass. `npm test` — 67 files, 231/231 passed. `npm run build` — pass, initial total 459.38 kB, no budget warnings.

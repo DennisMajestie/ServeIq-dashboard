@@ -8,6 +8,7 @@ import {
   SubscriptionsApiService,
   UpdatePlanPayload,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -501,16 +502,17 @@ export class PlansComponent implements OnInit {
     // Guard against concurrent toggles for the same plan (double-click).
     if (this.busyIds.has(p.id)) return;
     this.busyIds.add(p.id);
-    this.subApi.togglePlanActive(p.id).subscribe({
-      next: () => {
-        this.busyIds.delete(p.id);
-        this.load();
-      },
-      error: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Update Failed', { warn: true });
-      },
-    });
+    this.subApi
+      .togglePlanActive(p.id)
+      .pipe(finalize(() => this.busyIds.delete(p.id)))
+      .subscribe({
+        next: () => {
+          this.load();
+        },
+        error: () => {
+          this.toasts.toast('Update Failed', { warn: true });
+        },
+      });
   }
 
   async remove(p: AdminPlan): Promise<void> {
