@@ -4,12 +4,12 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, NETWORK_ERROR_MESSAGE } from '@ombria/shared';
 import { PermissionService } from '../core/permission.service';
-import { ThemeService } from '../core/theme.service';
 import { ToastService } from '../core/toast.service';
 import { UiButtonComponent } from '../ui/button.component';
 import { UiCheckboxComponent } from '../ui/checkbox.component';
 import { DialogService } from '../ui/dialog.service';
 import { UiFormFieldComponent } from '../ui/form-field.component';
+import { UiIconComponent } from '../ui/icon.component';
 import { UiInputComponent } from '../ui/input.component';
 
 export interface LoginAlertData {
@@ -127,6 +127,7 @@ export class ForgotPasswordDialogComponent {
     UiCheckboxComponent,
     UiFormFieldComponent,
     UiInputComponent,
+    UiIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -136,7 +137,7 @@ export class ForgotPasswordDialogComponent {
       } @else {
         <form class="card" (submit)="onSubmit($event)" novalidate>
           <div class="head">
-            <span class="mark" aria-hidden="true">S</span>
+            <img class="logo" src="/apple-touch-icon.png" alt="ServeIQ" />
             <h1>Welcome back</h1>
             <p>Enter your credentials to manage your floor.</p>
           </div>
@@ -147,15 +148,18 @@ export class ForgotPasswordDialogComponent {
             [required]="true"
             [error]="emailError()"
           >
-            <app-ui-input
-              id="email"
-              type="email"
-              placeholder="name@restaurant.com"
-              autocomplete="email"
-              [value]="email()"
-              [error]="emailError()"
-              (valueChange)="email.set($event)"
-            />
+            <div class="field-wrap">
+              <app-ui-input
+                id="email"
+                type="email"
+                placeholder="name@restaurant.com"
+                autocomplete="email"
+                [value]="email()"
+                [error]="emailError()"
+                (valueChange)="email.set($event)"
+              />
+              <app-ui-icon name="user" class="field-ico" aria-hidden="true" />
+            </div>
           </app-ui-form-field>
 
           <app-ui-form-field
@@ -164,7 +168,7 @@ export class ForgotPasswordDialogComponent {
             [required]="true"
             [error]="passwordError()"
           >
-            <div class="password">
+            <div class="field-wrap">
               <app-ui-input
                 id="password"
                 [type]="showPassword() ? 'text' : 'password'"
@@ -176,11 +180,11 @@ export class ForgotPasswordDialogComponent {
               />
               <button
                 type="button"
-                class="reveal"
+                class="field-ico field-ico--btn"
                 [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
                 (click)="showPassword.set(!showPassword())"
               >
-                {{ showPassword() ? 'Hide' : 'Show' }}
+                <app-ui-icon [name]="showPassword() ? 'eyeOff' : 'eye'" aria-hidden="true" />
               </button>
             </div>
           </app-ui-form-field>
@@ -194,30 +198,43 @@ export class ForgotPasswordDialogComponent {
             <button type="button" class="link" (click)="forgotPassword()">Forgot password?</button>
           </div>
 
-          <app-ui-button type="submit" [disabled]="isLoading()" [loading]="isLoading()">
-            {{ isLoading() ? 'Signing in...' : 'Sign In' }}
+          <app-ui-button type="submit" size="lg" [disabled]="isLoading()" [loading]="isLoading()">
+            <span>{{ isLoading() ? 'Signing in...' : 'Sign In' }}</span>
+            <app-ui-icon name="arrowUp" class="btn-ico" aria-hidden="true" />
           </app-ui-button>
 
           <p class="signup">Don't have an account? <a routerLink="/register">Sign Up</a></p>
-          <button type="button" class="link theme" (click)="theme.toggle()">
-            {{ theme.mode() === 'dark' ? 'Use light theme' : 'Use dark theme' }}
-          </button>
+          <p class="support">Need help? <a href="#" (click)="contactSupport($event)">Contact Support</a></p>
         </form>
+
+        <footer class="foot">
+          <span class="status"><i class="dot"></i> SYSTEM OPERATIONAL</span>
+          <span class="ver">v2.4.0-ADMIN</span>
+        </footer>
       }
     </main>
   `,
   styles: `
     .login {
+      --login-accent: #a85d0a;
+      --login-accent-ink: #ffffff;
+      --login-accent-soft: #a85d0a1a;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 24px 20px 16px;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, #fff7ed 0%, transparent 60%),
+        var(--bg);
     }
     .card {
       width: min(440px, 100%);
       display: grid;
-      gap: 16px;
-      padding: 28px;
+      gap: 18px;
+      padding: 32px 28px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
@@ -226,42 +243,52 @@ export class ForgotPasswordDialogComponent {
     .head {
       display: grid;
       justify-items: center;
-      gap: 6px;
-      margin-bottom: 8px;
+      gap: 4px;
+      margin-bottom: 6px;
+      text-align: center;
     }
-    .mark {
-      display: grid;
-      place-items: center;
-      width: 48px;
-      height: 48px;
-      border-radius: var(--r-md);
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-size: var(--fs-2xl);
-      font-weight: 700;
+    .logo {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      margin-bottom: 6px;
     }
     h1 {
-      margin: 0;
-      font-size: var(--fs-2xl);
+      margin: 6px 0 0;
+      font-size: var(--fs-3xl);
+      font-weight: 700;
+      letter-spacing: -0.02em;
       color: var(--ink);
     }
     p {
       margin: 0;
       color: var(--muted);
-      text-align: center;
+      font-size: var(--fs-md);
     }
-    .password {
+    .field-wrap {
       position: relative;
     }
-    .reveal {
+    .field-ico {
       position: absolute;
-      right: 8px;
-      top: 8px;
-      height: 24px;
-      border: 0;
-      background: none;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
       color: var(--muted);
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    .field-ico--btn {
+      pointer-events: auto;
+      background: none;
+      border: 0;
       cursor: pointer;
+      padding: 4px;
+      display: grid;
+      place-items: center;
+      opacity: 0.6;
+    }
+    .field-ico--btn:hover {
+      opacity: 1;
     }
     .row {
       display: flex;
@@ -272,16 +299,81 @@ export class ForgotPasswordDialogComponent {
     .link {
       border: 0;
       background: none;
-      color: var(--info);
+      color: var(--login-accent);
       cursor: pointer;
       font: inherit;
       font-weight: 600;
+      text-decoration: none;
+    }
+    .link:hover {
+      text-decoration: underline;
+    }
+    app-ui-button {
+      width: 100%;
+      background: var(--login-accent) !important;
+      color: var(--login-accent-ink) !important;
+      height: 48px;
+      border-radius: 999px !important;
+      font-size: var(--fs-lg);
+    }
+    app-ui-button[disabled] {
+      opacity: 0.6;
+    }
+    .btn-ico {
+      width: 18px;
+      height: 18px;
     }
     .signup {
       font-size: var(--fs-md);
+      text-align: center;
+      margin-top: 4px;
     }
-    .theme {
-      justify-self: center;
+    .signup a {
+      color: var(--login-accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .signup a:hover {
+      text-decoration: underline;
+    }
+    .support {
+      font-size: var(--fs-sm);
+      text-align: center;
+    }
+    .support a {
+      color: var(--login-accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .support a:hover {
+      text-decoration: underline;
+    }
+    .foot {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--good);
+      box-shadow: 0 0 0 3px var(--good-soft);
+      animation: breathe 2s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
     }
     .boot {
       color: var(--muted);
@@ -296,7 +388,6 @@ export class LoginComponent {
   private readonly permissions = inject(PermissionService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
-  readonly theme = inject(ThemeService);
 
   readonly email = signal('');
   readonly password = signal('');
@@ -335,6 +426,11 @@ export class LoginComponent {
           this.alert('Reset Failed', error?.serverMessage || error?.message || 'Please try again.'),
       });
     });
+  }
+
+  contactSupport(event: Event): void {
+    event.preventDefault();
+    this.toasts.toast('Contact support at support@serveiq.com');
   }
 
   onSubmit(event: Event): void {

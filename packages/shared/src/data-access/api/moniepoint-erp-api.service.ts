@@ -99,7 +99,7 @@ export class MoniepointErpApiService extends BaseApiService {
   }
 
   enroll(data: EnrollMoniepointErpRequest): Observable<MoniepointErpCredentialView> {
-    return this.postRaw<MoniepointErpCredentialView>(
+    return this.postRawMoniepoint<MoniepointErpCredentialView>(
       API_CONFIG.endpoints.moniepointErp.credential,
       data
     );
@@ -113,7 +113,7 @@ export class MoniepointErpApiService extends BaseApiService {
   }
 
   push(data: PushMoniepointErpRequest): Observable<MoniepointErpPushResult> {
-    return this.postRaw<MoniepointErpPushResult>(
+    return this.postRawMoniepoint<MoniepointErpPushResult>(
       API_CONFIG.endpoints.moniepointErp.push,
       data
     );
@@ -154,7 +154,7 @@ export class MoniepointErpApiService extends BaseApiService {
       );
   }
 
-  private postRaw<T>(path: string, body: any): Observable<T> {
+  private postRawMoniepoint<T>(path: string, body: any): Observable<T> {
     return this.http
       .post<any>(`${this.apiUrl}${path}`, body, {
         headers: this.defaultHeaders,

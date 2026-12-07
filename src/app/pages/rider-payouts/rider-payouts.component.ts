@@ -62,6 +62,10 @@ import {
               <span class="muted">Total payout</span>
               <strong class="num"><app-money [kobo]="item.totalPayoutKobo" /></strong>
             </p>
+            <p class="rp-card__money">
+              <span class="muted">Avg per delivery</span>
+              <strong class="num"><app-money [kobo]="averagePayoutKobo(item)" /></strong>
+            </p>
             <footer class="rp-card__actions">
               <app-ui-button
                 variant="secondary"
@@ -136,6 +140,10 @@ export class RiderPayoutsComponent implements OnInit {
       },
       error: () => this.isLoading.set(false),
     });
+  }
+
+  averagePayoutKobo(item: RiderPendingPayout): number {
+    return item.pendingDeliveries ? Math.round(item.totalPayoutKobo / item.pendingDeliveries) : 0;
   }
 
   process(rider: RiderPendingPayout): void {

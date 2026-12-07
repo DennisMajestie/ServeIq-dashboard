@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, inject } from '@angular/core';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonType = 'button' | 'submit' | 'reset';
 
 @Component({
   selector: 'app-ui-button',
@@ -13,6 +14,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
     '[attr.disabled]': 'disabled() || loading() ? "" : null',
     '[attr.aria-disabled]': 'disabled() || loading() ? "true" : null',
     '[attr.aria-busy]': 'loading()',
+    '(click)': 'onClick($event)',
     '(keydown)': 'onKey($event)',
   },
   template: `
@@ -94,14 +96,35 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
   `,
 })
 export class UiButtonComponent {
+  private readonly el = inject(ElementRef);
+
   /** Visual style of the button. */
   readonly variant = input<ButtonVariant>('primary');
   /** Height and padding preset. */
   readonly size = input<ButtonSize>('md');
+  /** Native button type; submit/reset trigger the parent form. */
+  readonly type = input<ButtonType>('button');
   /** Blocks interaction and applies the disabled state. */
   readonly disabled = input(false);
   /** Shows a spinner, sets aria-busy and blocks interaction. */
   readonly loading = input(false);
+
+  onClick(event: MouseEvent): void {
+    if (this.disabled() || this.loading()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    const t = this.type();
+    if (t === 'submit' || t === 'reset') {
+      const form = (this.el.nativeElement as HTMLElement).closest('form');
+      if (form) {
+        event.preventDefault();
+        if (t === 'submit') form.requestSubmit();
+        else form.reset();
+      }
+    }
+  }
 
   onKey(event: KeyboardEvent): void {
     if (event.key !== 'Enter' && event.key !== ' ') return;

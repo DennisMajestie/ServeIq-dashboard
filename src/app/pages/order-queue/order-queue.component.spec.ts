@@ -148,6 +148,22 @@ describe('OrderQueueComponent', () => {
     expect(actions.isProcessingGroup(group)).toBe(false);
   });
 
+  it('shows the expected cash amount in the confirm dialog', async () => {
+    const api = stubApis();
+    api.confirmCash.mockReturnValue(of({} as any));
+    const dialogs = TestBed.inject(DialogService);
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+    const actions = TestBed.inject(OrderQueueActionsService);
+
+    actions.confirmCash(group, () => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('Expected amount:') }),
+    );
+    expect(confirm.mock.calls[0][0].message).toContain('1,000.00');
+  });
+
   it('maps status labels and activity actions', () => {
     stubApis();
     const fixture = TestBed.createComponent(OrderQueueComponent);

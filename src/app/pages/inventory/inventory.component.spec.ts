@@ -1,3 +1,4 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -92,5 +93,34 @@ describe('InventoryComponent', () => {
     fixture.componentInstance.startTracking(item);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(open).toHaveBeenCalledWith(InventoryTrackingDialogComponent, { item });
+  });
+});
+
+describe('InventoryItemDialogComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [InventoryItemDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+        { provide: DIALOG_DATA, useValue: { item: null, suppliers: [] } },
+      ],
+    }).compileComponents();
+  });
+
+  it('sends supplierId as null when no supplier is selected', () => {
+    const api = TestBed.inject(InventoryApiService);
+    const create = vi.spyOn(api, 'create').mockReturnValue(of({} as any));
+    const fixture = TestBed.createComponent(InventoryItemDialogComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.name.set('Flour');
+
+    fixture.componentInstance.submit(new Event('submit'));
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ supplierId: null }),
+    );
   });
 });

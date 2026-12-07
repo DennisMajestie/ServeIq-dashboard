@@ -80,6 +80,20 @@ describe('BaseApiService', () => {
     });
   });
 
+  describe('postRaw', () => {
+    it('should preserve camelCase body fields verbatim', () => {
+      const body = { providerBatchId: 'pay_batch_abc' };
+      service.postRaw('/api/v1/payout-batches/b-1/complete', body).subscribe();
+
+      const req = httpMock.expectOne('https://test-api.com/api/v1/payout-batches/b-1/complete');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(body);
+      expect(req.request.body.providerBatchId).toBe('pay_batch_abc');
+      expect(req.request.body.provider_batch_id).toBeUndefined();
+      req.flush({ success: true, data: { id: 'b-1' } });
+    });
+  });
+
   describe('patch', () => {
     it('should send PATCH with body', () => {
       const body = { name: 'Updated' };

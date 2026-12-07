@@ -212,7 +212,7 @@ export class InventoryItemDialogComponent {
       name: this.name().trim(),
       trackStock: tracked,
       priceKobo: Math.round(Number(this.price()) * 100),
-      supplierId: this.supplierId() || undefined,
+      supplierId: this.supplierId() || null,
       barcode: this.barcode() || undefined,
     };
     if (tracked) {

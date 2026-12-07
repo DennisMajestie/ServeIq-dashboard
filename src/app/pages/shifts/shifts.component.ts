@@ -22,6 +22,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { catchError, of } from 'rxjs';
+import { CurrencyContextService } from '../../core/currency-context.service';
 import { ToastService } from '../../core/toast.service';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -53,6 +54,30 @@ export interface ShiftOpenDialogData {
   readonly templates: readonly ShiftTemplate[];
   readonly preset?: ShiftTemplate | null;
   readonly scheduled?: Shift | null;
+}
+
+export interface ShiftCloseDialogData {
+  readonly shift: Shift;
+}
+
+export function varianceExplanation(
+  currency: CurrencyContextService,
+  shift: Shift,
+  actualKoboOverride?: number,
+): string {
+  const actualKobo = actualKoboOverride ?? shift.actualCashKobo ?? 0;
+  const expectedKobo = shift.expectedCashKobo || 0;
+  const varianceKobo = actualKobo - expectedKobo;
+  const fs = currency.formatKobo(shift.startingCashKobo);
+  const fe = currency.formatKobo(expectedKobo);
+  const fa = currency.formatKobo(actualKobo);
+  if (varianceKobo === 0) {
+    return `Started with ${fs}. Expected ${fe}. Actual matched exactly.`;
+  }
+  if (varianceKobo > 0) {
+    return `Started with ${fs}. Expected ${fe}. Actual ${fa} — ${currency.formatKobo(varianceKobo)} over.`;
+  }
+  return `Started with ${fs}. Expected ${fe}. Actual ${fa} — ${currency.formatKobo(Math.abs(varianceKobo))} short.`;
 }
 
 @Component({
@@ -226,10 +251,30 @@ export class ShiftOpenDialogComponent {
 
 @Component({
   selector: 'app-shift-close-dialog',
-  imports: [UiButtonComponent, UiDialogComponent, UiFormFieldComponent, UiInputComponent],
+  imports: [
+    MoneyComponent,
+    UiButtonComponent,
+    UiDialogComponent,
+    UiFormFieldComponent,
+    UiInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-ui-dialog title="Close Shift">
+      <div class="shf-summary">
+        <div>
+          <span>{{ data.shift.template?.name || 'Custom Shift' }}</span>
+          <span>{{ data.shift.scheduledStartTime }} - {{ data.shift.scheduledEndTime }}</span>
+        </div>
+        <div>
+          <span>Starting Cash</span>
+          <strong><app-money [kobo]="data.shift.startingCashKobo || 0" /></strong>
+        </div>
+        <div class="highlight">
+          <span>Expected Cash</span>
+          <strong><app-money [kobo]="data.shift.expectedCashKobo || 0" /></strong>
+        </div>
+      </div>
       <app-ui-form-field label="Actual Cash (₦)" for="shf-actual" [required]="true">
         <app-ui-input
           id="shf-actual"
@@ -238,6 +283,9 @@ export class ShiftOpenDialogComponent {
           (valueChange)="cash.set($event)"
         />
       </app-ui-form-field>
+      @if (varianceHint()) {
+        <p class="shf-hint" [style.color]="varianceColorHint()">{{ varianceHint() }}</p>
+      }
       <app-ui-form-field label="Note" for="shf-close-note">
         <app-ui-input id="shf-close-note" [value]="note()" (valueChange)="note.set($event)" />
       </app-ui-form-field>
@@ -251,6 +299,20 @@ export class ShiftOpenDialogComponent {
     </app-ui-dialog>
   `,
   styles: `
+    .shf-summary {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .shf-summary > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .shf-hint {
+      margin: 0 0 8px;
+      font-size: var(--fs-sm);
+    }
     .shf-error {
       color: var(--bad);
       font-size: var(--fs-sm);
@@ -263,10 +325,20 @@ export class ShiftOpenDialogComponent {
   `,
 })
 export class ShiftCloseDialogComponent {
+  readonly data = inject<ShiftCloseDialogData>(DIALOG_DATA);
   private readonly ref = inject(DialogRef<CloseShiftRequest | undefined>);
+  private readonly currency = inject(CurrencyContextService);
   readonly cash = signal('');
   readonly note = signal('');
   readonly error = signal('');
+  readonly actualCashKobo = computed(() => Math.round(Number(this.cash()) * 100));
+  readonly varianceHint = computed(() => {
+    if (!(Number(this.cash()) > 0)) return '';
+    return varianceExplanation(this.currency, this.data.shift, this.actualCashKobo());
+  });
+  readonly varianceColorHint = computed(() =>
+    this.actualCashKobo() - (this.data.shift.expectedCashKobo || 0) >= 0 ? '#22c55e' : '#dc2626',
+  );
 
   close(value: CloseShiftRequest | undefined): void {
     this.ref.close(value);
@@ -607,7 +679,9 @@ export class ShiftTemplateDialogComponent {
                 <td><app-money [kobo]="shift.startingCashKobo" /></td>
                 <td><app-money [kobo]="shift.expectedCashKobo ?? 0" /></td>
                 <td><app-money [kobo]="shift.actualCashKobo ?? 0" /></td>
-                <td>{{ varianceText(shift) }}</td>
+                <td [style.color]="varianceColor(shift)">
+                  {{ variancePrefix(shift) }}<app-money [kobo]="varianceKobo(shift)" />
+                </td>
                 <td>
                   <app-ui-badge [tone]="statusTone(shift.status)">{{ shift.status }}</app-ui-badge>
                 </td>
@@ -677,10 +751,11 @@ export class ShiftTemplateDialogComponent {
 export class ShiftsComponent implements OnInit {
   private readonly api = inject(ShiftsApiService);
   private readonly userApi = inject(UserApiService);
-  private readonly dialogs = inject(DialogService);
-  private readonly toasts = inject(ToastService);
-
-  readonly staff = signal<readonly User[]>([]);
+    private readonly dialogs = inject(DialogService);
+    private readonly toasts = inject(ToastService);
+    private readonly currency = inject(CurrencyContextService);
+  
+    readonly staff = signal<readonly User[]>([]);
   readonly templates = signal<readonly ShiftTemplate[]>([]);
   readonly shifts = signal<readonly Shift[]>([]);
   readonly currentShift = signal<Shift | null>(null);
@@ -788,9 +863,10 @@ export class ShiftsComponent implements OnInit {
         templateId: shift.templateId,
         scheduledStartTime: shift.scheduledStartTime,
         scheduledEndTime: shift.scheduledEndTime,
-        starting_cash_kobo: shift.startingCashKobo,
-        assigned_staff_ids: shift.assignedStaffIds,
-      })
+          starting_cash_kobo: shift.startingCashKobo,
+          assigned_staff_ids: shift.assignedStaffIds,
+          note: shift.note,
+        })
       .subscribe({
         next: () => {
           this.isSaving.set(false);
@@ -806,17 +882,17 @@ export class ShiftsComponent implements OnInit {
   }
 
   showCloseModal(shift: Shift): void {
-    this.dialogs.open(ShiftCloseDialogComponent, {}).closed.subscribe((value) => {
+    this.dialogs.open(ShiftCloseDialogComponent, { shift }).closed.subscribe((value) => {
       const payload = value as CloseShiftRequest | undefined;
       if (!payload) return;
-      const variance = (shift.expectedCashKobo ?? 0) - payload.actual_cash_kobo;
+      const variance = payload.actual_cash_kobo - (shift.expectedCashKobo ?? 0);
       const proceed = () => this.performCloseShift(shift, payload);
       if (variance !== 0) {
         void this.dialogs
           .confirm({
-            title: 'Close with variance?',
-            message: `Expected ${shift.expectedCashKobo ?? 0} kobo, actual ${payload.actual_cash_kobo} kobo. Variance ${variance} kobo. Continue closing?`,
-            confirmLabel: 'Continue',
+            title: 'Cash variance detected!',
+            message: `${this.varianceExplanationFor(shift, payload.actual_cash_kobo)} Continue closing?`,
+            confirmLabel: 'Yes, close shift',
           })
           .then((confirmed) => {
             if (confirmed) proceed();
@@ -833,7 +909,12 @@ export class ShiftsComponent implements OnInit {
     this.api.close(shift.id, payload).subscribe({
       next: () => {
         this.isSaving.set(false);
-        this.toasts.toast('Shift Closed');
+        const variance = payload.actual_cash_kobo - (shift.expectedCashKobo ?? 0);
+        this.toasts.toast(
+          variance === 0
+            ? 'Shift Closed'
+            : `Shift Closed with Variance — ${this.varianceExplanationFor(shift, payload.actual_cash_kobo)}`,
+        );
         this.loadShifts();
         this.loadCurrentShift();
       },
@@ -863,9 +944,20 @@ export class ShiftsComponent implements OnInit {
     return (shift.assignedStaff ?? []).map((user) => user.fullName).join(', ') || '—';
   }
 
-  varianceText(shift: Shift): string {
-    const variance = shift.varianceKobo ?? 0;
-    return `${variance > 0 ? '+' : variance < 0 ? '−' : ''}${Math.abs(variance)}`;
+  varianceKobo(shift: Shift): number {
+    return (shift.actualCashKobo || 0) - (shift.expectedCashKobo || 0);
+  }
+
+  variancePrefix(shift: Shift): string {
+    return this.varianceKobo(shift) >= 0 ? '+' : '';
+  }
+
+  varianceColor(shift: Shift): string {
+    return this.varianceKobo(shift) >= 0 ? '#22c55e' : '#dc2626';
+  }
+
+  varianceExplanationFor(shift: Shift, actualKoboOverride?: number): string {
+    return varianceExplanation(this.currency, shift, actualKoboOverride);
   }
 
   statusTone(status: Shift['status']): 'good' | 'bad' | 'info' | 'neutral' {

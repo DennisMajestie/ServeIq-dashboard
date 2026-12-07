@@ -24,6 +24,7 @@ describe('ShiftsComponent', () => {
     scheduledEndTime: '15:00',
     startingCashKobo: 100000,
     expectedCashKobo: 150000,
+    note: 'Handover note',
     status: 'open',
     shiftType: 'morning',
     createdAt: new Date(),
@@ -96,7 +97,7 @@ describe('ShiftsComponent', () => {
     fixture.componentInstance.showCloseModal(shift);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.close).toHaveBeenCalledWith('s-1', { actual_cash_kobo: 160000 });
-    expect(dialogs.open).toHaveBeenCalledWith(ShiftCloseDialogComponent, {});
+    expect(dialogs.open).toHaveBeenCalledWith(ShiftCloseDialogComponent, { shift });
   });
 
   it('refuses a report for an open shift', () => {

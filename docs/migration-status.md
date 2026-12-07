@@ -93,6 +93,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 10 (E2) | 2026-12-07 | phase-10-wave-e2 (not created — Git unavailable) | Pass, 432.27 kB, no warnings | Pass | Pass, 161/161 | No |
 | 10 (E3) | 2026-12-07 | phase-10-wave-e3 (not created — Git unavailable) | Pass, 439.96 kB, no warnings | Pass | Pass, 171/171 | No |
 | 10 (E4) | 2026-12-07 | phase-10-wave-e4 (not created — Git unavailable) | Pass, 456.01 kB, no warnings | Pass | Pass, 181/181 | No |
+| 11a (parity audit) | 2026-12-07 | — (uncommitted working tree) | Pass, 457.12 kB, no warnings | Pass | Pass, 183/183 | No |
 
 ## Phase 1 summary
 
@@ -231,3 +232,31 @@ Dev-only gallery at `/gallery` (file-replaced with empty routes in production, s
 - **Autopilot** (`/autopilot`): preserves `AiApiService.generateLogic()` reasoning chat and `analyzeApi()` manifest panel with `aiLoading` double-submit guard, latency measurement and hardcoded `100%` / `Nemotron v1.0` core status.
 - **Premium Dashboard** (`/premium-dashboard`): keeps the 5-call `forkJoin` telemetry loader, `<app-money>` formatting for daily revenue and recent tab events, `<app-ui-chart>` (`chart.js`) for the revenue sparkline and Operational Health chart, and omits WebGL `#shader-canvas`, duplicate shell `.side-nav` and `setMockData()` fallback (shows an unavailable notice on failure instead).
 - Existing defects across all five E4 screens are logged (#59–#63); no shared or kit changes were needed.
+
+## Phase 11a notes (parity audit — fix parity gaps only, not defects)
+
+Read-only comparison of every parity row against the old app, re-testing routes, roles, money display, branch scenarios and request shapes. Defects in `/docs/defect-register.md` (#1–#63) are untouched; only migration *deviations* (new app not matching the old contract/display) were corrected.
+
+**Cohorts re-verified**
+
+- **Routes / roles / nav:** every old authenticated route has a matching lazy real-path route with the same guard (`app.routes.ts`), all `NAV_ITEMS` are `migrated: true`, and the `/app/*` legacy 1:1 alias block is retained (`/pulse` excluded). Login, Register, Reset Password and Payment Success public routes present. `app.routes.spec.ts` now asserts lazy loading order-independently (legacy alias redirects and shell children share path names such as `dashboard`, `customers/:id`), fixing a pre-existing order-fragile assertion.
+- **Money display:** every money row renders through `<app-money>`; no raw kobo or hardcoded `₦` remains in migrated screens. Three display gaps restored to match the old screens: Rider Payouts “Avg per delivery”, Order Queue cash-confirm “Expected amount”, and Shifts variance column + Close-Shift summary (Starting/Expected Cash).
+- **Branch scoping:** unchanged per screen; every unscoped call is already logged (#1–#63) and left as-is per decision 10.
+- **Error surfacing / guards:** unchanged per screen; logged defects left as-is.
+
+**Parity gaps found and fixed (tests added)**
+
+| # | Gap | Fix | Files |
+|---|---|---|---|
+| G1 | `completePayoutBatch` sent the body through `post<T>()`, which key-cases camelCase → `provider_batch_id`; the endpoint/old app send `providerBatchId` verbatim. | Added `BaseApiService.postRaw<T>()` (verbatim body, `snakeToCamel` response) and switched the call. | `base-api.service.ts` (+spec), `riders-api.service.ts` |
+| G2 | Create-inventory omitted `supplierId` (`undefined`) when no supplier; old app sends `null`. | Send `supplierId: null`. | `inventory.component.ts` (+spec) |
+| G3 | Order Queue cash-confirm dialog dropped the “Expected amount” line the old SweetAlert2 dialog showed. | Re-added via `CurrencyContextService.formatKobo()`. | `order-queue-actions.service.ts` (+spec) |
+| G4 | Rider Payouts had no “Avg per delivery” money cell. | Added `averagePayoutKobo()` rendered through `<app-money>`. | `rider-payouts.component.ts` (+spec) |
+| G5 | Shifts rendered variance as plain text and the Close-Shift dialog omitted the Starting/Expected Cash summary. | Variance cell + close summary now use `<app-money>`; scheduled open also sends `note`. | `shifts.component.ts` (+spec) |
+| G6 | `UiButtonComponent` had no `type` input, so `type="submit"` buttons could not submit their form (old app used native submit). | Added `type` input; submit/reset now targets the closest `<form>`. Blur/click guards preserved. | `button.component.ts` |
+| G7 | Login screen still used the template’s placeholder `S` mark and template copy. | Rebuilt to match the old ServeIQ login (brand logo, “Welcome back”, Contact Support, operational status footer `v2.4.0-ADMIN`); added `eye`/`eyeOff` icons. | `login.component.ts`, `icon.component.ts` |
+| G8 | Shell title/description and favicon still referenced the template. | `index.html` title/description → ServeIQ; ServeIQ favicon/icon/logo assets added. | `index.html`, `public/*` |
+
+**Deviation left in place (documented, not fixed):** the Moniepoint ERP service keeps its own private body-passthrough method (renamed `postRawMoniepoint` to avoid shadowing the new inherited `postRaw`); its request/response behaviour is unchanged.
+
+**Gate results (2026-12-07):** `npm test` — 63 files, 183/183 passed. `npm run lint` — all files pass. `npm run build` — complete, initial total 457.12 kB, no budget warnings, no errors.

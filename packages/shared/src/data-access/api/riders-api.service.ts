@@ -101,6 +101,6 @@ export class RidersApiService extends BaseApiService {
 
   /** Mark a pending payout batch completed with the provider transfer reference. */
   completePayoutBatch(id: string, data: CompletePayoutBatchRequest): Observable<PayoutBatch> {
-    return this.post<PayoutBatch>(buildUrl(API_CONFIG.endpoints.deliveries.completePayoutBatch, { id }), data);
+    return this.postRaw<PayoutBatch>(buildUrl(API_CONFIG.endpoints.deliveries.completePayoutBatch, { id }), data);
   }
 }

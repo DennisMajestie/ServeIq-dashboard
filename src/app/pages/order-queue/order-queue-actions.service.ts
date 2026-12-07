@@ -8,6 +8,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { firstValueFrom } from 'rxjs';
+import { CurrencyContextService } from '../../core/currency-context.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 
@@ -28,6 +29,7 @@ export class OrderQueueActionsService {
   private readonly auditApi = inject(AuditApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly currency = inject(CurrencyContextService);
 
   readonly processingGroupId = signal<string | null>(null);
   readonly groupProgress = signal<GroupProgress | null>(null);
@@ -139,7 +141,7 @@ export class OrderQueueActionsService {
     void this.dialogs
       .confirm({
         title: 'Confirm Cash Payment?',
-        message: `Table ${group.tableNumber || '—'} has chosen to pay cash at the counter. Confirming records the cash payment and returns the held order to Pending.`,
+        message: `Table ${group.tableNumber || '—'} has chosen to pay cash at the counter. Expected amount: ${this.currency.formatKobo(group.billTotalKobo ?? group.totalKobo ?? 0)}. Confirming records the cash payment and returns the held order to Pending.`,
         confirmLabel: 'Yes, Confirm Cash',
       })
       .then((confirmed) => {

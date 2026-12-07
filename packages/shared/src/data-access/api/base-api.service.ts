@@ -98,6 +98,22 @@ export class BaseApiService {
       );
   }
 
+  protected postRaw<T>(url: string, body?: any): Observable<T> {
+    const fullUrl = this.buildFullUrl(url);
+    return this.http
+      .post<any>(fullUrl, body, { headers: this.defaultHeaders })
+      .pipe(
+        map(res => {
+          let data = res && typeof res === 'object' && 'data' in res ? res.data : res;
+          if (data && typeof data === 'object' && 'data' in data && Array.isArray(data.data)) {
+            data = data.data;
+          }
+          return snakeToCamel<T>(data);
+        }),
+        catchError(handleApiError)
+      );
+  }
+
   // PUT Request
   protected put<T>(url: string, body: any): Observable<T> {
     const fullUrl = this.buildFullUrl(url);

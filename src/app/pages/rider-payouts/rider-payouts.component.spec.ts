@@ -85,6 +85,8 @@ describe('RiderPayoutsComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-money').length).toBeGreaterThan(0);
     expect(host.textContent).toContain('4,500.00');
+    expect(host.textContent).toContain('1,500.00');
+    expect(fixture.componentInstance.averagePayoutKobo(pending)).toBe(150000);
   });
 
   it('processes a payout with the selected provider and reference, once', () => {

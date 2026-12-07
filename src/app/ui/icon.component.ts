@@ -19,6 +19,9 @@ export const ICON_PATHS = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7v5l3.5 2',
   upload: 'M12 16V4M7 9l5-5 5 5M4 16v3.5h16V16',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z',
+  eyeOff:
+    'M3 3l18 18M9.5 5.5C10.3 5.2 11.1 5 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19c1.8 0 3.4-.5 4.7-1.3M12 14a2 2 0 0 1-2-2',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

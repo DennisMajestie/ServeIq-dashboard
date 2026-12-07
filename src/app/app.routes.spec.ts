@@ -10,16 +10,13 @@ describe('application routes', () => {
   it('uses real paths with lazy loading, auth shell wrapper, and a not-found route', () => {
     expect(routes.some((route) => 'useHash' in route)).toBe(false);
     const all = flattenRoutes(routes);
-    const login = all.find((route) => route.path === 'login');
-    expect(login?.loadComponent).toBeTypeOf('function');
-    const notFound = all.find((route) => route.path === '**');
-    expect(notFound?.loadComponent).toBeTypeOf('function');
-    const dashboard = all.find((route) => route.path === 'dashboard');
-    expect(dashboard?.loadComponent).toBeTypeOf('function');
-    const departments = all.find((route) => route.path === 'departments');
-    expect(departments?.loadComponent).toBeTypeOf('function');
-    const customerProfile = all.find((route) => route.path === 'customers/:id');
-    expect(customerProfile?.loadComponent).toBeTypeOf('function');
+    const lazyLoads = (path: string): boolean =>
+      all.some((route) => route.path === path && typeof route.loadComponent === 'function');
+    expect(lazyLoads('login')).toBe(true);
+    expect(lazyLoads('**')).toBe(true);
+    expect(lazyLoads('dashboard')).toBe(true);
+    expect(lazyLoads('departments')).toBe(true);
+    expect(lazyLoads('customers/:id')).toBe(true);
     for (const p of [
       'register',
       'reset-password',
@@ -50,7 +47,7 @@ describe('application routes', () => {
       'tables',
       'tabs',
     ]) {
-      expect(all.find((route) => route.path === p)?.loadComponent).toBeTypeOf('function');
+      expect(lazyLoads(p)).toBe(true);
     }
     const shell = routes.find((route) => route.path === '' && !!route.children?.length);
     expect(shell?.loadComponent).toBeTypeOf('function');
