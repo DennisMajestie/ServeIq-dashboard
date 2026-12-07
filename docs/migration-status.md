@@ -97,6 +97,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11b (defect hardening) | 2026-12-07 | main @ 31eb4f9 (baseline; Git initialised after the fixes, so no per-fix commits) | Pass, 459.38 kB, no warnings | Pass | Pass, 231/231 | No |
 | 11b (#30) | 2026-12-07 | phase-11b-defect-30 | Pass, 459.38 kB, no warnings | Pass | Pass, 233/233 | No |
 | 11b (high defects) | 2026-12-07 | phase-11b-high-defects | Pass, 459.38 kB, no warnings | Pass | Pass, 295/295 | No |
+| 11b (follow-ups) | 2026-12-07 | phase-11b-followups | Pass, 459.38 kB, no warnings | Pass | Pass, 299/299 | No |
 
 ## Phase 1 summary
 
@@ -292,6 +293,10 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | 46 | Delivery Board | Guards release in `finalize()`; all Accept / Handed Over buttons disabled while one is in flight; clearer toggle error. Most of #46 was already fixed. Left: client-side earnings, `rider_online` re-sync, `myJobs` filter, polling (no API / out of scope). |
 | 50 | Order Queue | Per-item pickup guards; partial failures reported with backend messages and retry of failed items only; per-row cash guards; approve/decline/let-go show backend messages; queue load errors toast once per failure streak. Left: `en-US` time format, auxiliary loads (departments, waiters, tables, shift, activity) still swallow errors. |
 | 54 | POS Management | Branch, provider and payment-settings load errors surface; guards on terminal create/edit/delete and settings save. Left: unscoped requests, `activeBranchId`-only branch key, combined provider+takeaway save, unreachable Moniepoint ERP (decision). |
+| 52 (PIN) | Settings PIN reset | Sends a manager-entered 4-digit PIN (shared dialog, now `staff/staff-reset-pin-dialog.component.ts`) instead of an empty PIN shown as `0000`. Other #52 items (₦ help text, role options, dead controls, 2 MB text) remain open. |
+| — | Table Detail stale tab | Reload clears the tab and orders when the table no longer has an open tab; a failed reload keeps the last known tab. |
+| — | POS branch | Reads `BranchContextService`; the picker writes all three branch keys and syncs the header, as Settings does. |
+| — | Order Queue auxiliary loads | Departments, waiters, tables, shift, profile and activity errors toast once per failure streak; a 404 current shift is treated as "no shift". |
 
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 
