@@ -19,9 +19,11 @@ import {
   ReportsApiService,
   TableVelocityEntry,
   UserApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
 import { interval } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -416,6 +418,7 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchContext = inject(BranchContextService);
+  private readonly toasts = inject(ToastService);
 
   readonly isLoading = signal(true);
   readonly branchName = signal('');
@@ -616,7 +619,8 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (entries) => this.peakHours.set(entries || []),
-        error: () => undefined,
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak hours.'), { warn: true }),
       });
   }
 
@@ -628,7 +632,8 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (entries) => this.tableVelocity.set(entries || []),
-        error: () => undefined,
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load table velocity.'), { warn: true }),
       });
   }
 
@@ -638,7 +643,8 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (entries) => this.peakEfficiency.set(entries || []),
-        error: () => undefined,
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak efficiency.'), { warn: true }),
       });
   }
 
