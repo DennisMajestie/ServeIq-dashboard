@@ -16,6 +16,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { finalize } from 'rxjs';
+import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -343,6 +344,7 @@ export class PosManagementComponent implements OnInit {
   private readonly erp = inject(MoniepointErpApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly branchContext = inject(BranchContextService);
 
   readonly sections: readonly UiTabItem[] = [
     { id: 'terminals', label: 'Terminals' },
@@ -381,7 +383,8 @@ export class PosManagementComponent implements OnInit {
     this.branchesApi.list().subscribe({
       next: (branches) => {
         this.branches.set(branches ?? []);
-        this.activeBranchId.set(localStorage.getItem('activeBranchId') || branches?.[0]?.id || '');
+        // Same branch as the header and the rest of the app (follow-up to #54).
+        this.activeBranchId.set(this.branchContext.activeBranchId() || branches?.[0]?.id || '');
         this.loadPaymentSettings();
       },
       error: (err) => {
@@ -415,7 +418,12 @@ export class PosManagementComponent implements OnInit {
 
   setActiveBranch(id: string): void {
     this.activeBranchId.set(id);
+    // Switch the app-wide branch, as Settings does, so the header follows.
+    const branch = this.branches().find((b) => b.id === id);
     localStorage.setItem('activeBranchId', id);
+    localStorage.setItem('branchId', id);
+    localStorage.setItem('branchName', branch?.name ?? '');
+    this.branchContext.syncFromStorage();
     this.loadPaymentSettings();
   }
 

@@ -14,6 +14,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../core/toast.service';
+import { BranchContextService } from '../../core/branch-context.service';
 import { DialogService } from '../../ui/dialog.service';
 import { PosManagementComponent, PosTerminalDialogComponent } from './pos-management.component';
 
@@ -73,6 +74,26 @@ describe('PosManagementComponent', () => {
     expect(fixture.componentInstance.terminals()).toEqual([terminal]);
     expect(fixture.componentInstance.activeBranchId()).toBe('br-1');
     expect(fixture.componentInstance.sections.length).toBe(3);
+  });
+
+  it('uses the app-wide branch and switches it, header included, from the picker', () => {
+    const { branches } = stubApis();
+    const second = { ...branch, id: 'br-2', name: 'Lekki' };
+    vi.spyOn(branches, 'list').mockReturnValue(of([branch, second]));
+    localStorage.setItem('activeBranchId', 'br-1');
+    localStorage.setItem('branchId', 'br-2');
+    const context = TestBed.inject(BranchContextService);
+    context.syncFromStorage();
+
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeBranchId()).toBe('br-2');
+
+    fixture.componentInstance.setActiveBranch('br-1');
+    expect(context.activeBranchId()).toBe('br-1');
+    expect(context.activeBranchName()).toBe(branch.name);
+    expect(localStorage.getItem('branchId')).toBe('br-1');
+    expect(localStorage.getItem('activeBranchId')).toBe('br-1');
   });
 
   it('opens the terminal dialog with snake_case payload', () => {
