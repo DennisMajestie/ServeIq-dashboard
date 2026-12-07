@@ -439,6 +439,7 @@ export class DashboardComponent implements OnInit {
 
   private initialized = false;
   private lastBranchId = '';
+  private statsLoaded = false;
 
   readonly waiterPerformance = computed(() => (this.stats().waiterPerformance || []).slice(0, 5));
   readonly recentOrders = computed(() => this.stats().recentOrders || []);
@@ -589,7 +590,9 @@ export class DashboardComponent implements OnInit {
   }
 
   loadStats(): void {
-    this.isLoading.set(true);
+    // Only show the skeleton on the initial load. Background 30 s polls must
+    // refresh silently instead of flipping the whole page back to a skeleton.
+    if (!this.statsLoaded) this.isLoading.set(true);
     this.errorMessage.set(null);
     this.branchService
       .getStats()
@@ -597,6 +600,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (s: DashboardStats) => {
           this.stats.set(s);
+          this.statsLoaded = true;
           this.isLoading.set(false);
         },
         error: (error: { status?: number; statusCode?: number }) => {
