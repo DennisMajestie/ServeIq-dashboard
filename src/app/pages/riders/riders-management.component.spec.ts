@@ -185,4 +185,40 @@ describe('RidersManagementComponent', () => {
       ),
     ).toEqual(router.createUrlTree(['/login']));
   });
+
+  it('surfaces load errors and blocks a concurrent toggle for the same rider', async () => {
+    const ridersApi = TestBed.inject(RidersApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    // Surface the branches + riders load errors instead of swallowing them.
+    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+    vi.spyOn(ridersApi, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+
+    const fixture = TestBed.createComponent(RidersManagementComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const messages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(messages).toContain('Failed to load branches');
+    expect(messages).toContain('Failed to load riders');
+
+    // A second toggle for the same rider while one is in flight is ignored.
+    toastSpy.mockClear();
+    const update$ = new Subject<Rider>();
+    const updateSpy = vi.spyOn(ridersApi, 'update').mockReturnValue(update$);
+    const cmp = fixture.componentInstance;
+    cmp.toggleOnline(sampleRider);
+    cmp.toggleOnline(sampleRider);
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+
+    update$.next({ ...sampleRider, isOnline: false });
+    update$.complete();
+    await fixture.whenStable();
+
+    // Once the first toggle settles, a further toggle is allowed again.
+    cmp.toggleOnline(sampleRider);
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+  });
 });

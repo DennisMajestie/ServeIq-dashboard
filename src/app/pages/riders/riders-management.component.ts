@@ -14,6 +14,7 @@ import {
   CreateRiderRequest,
   Rider,
   RidersApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
@@ -558,6 +559,7 @@ export class RidersManagementComponent implements OnInit {
 
   private initialized = false;
   private lastBranchId = '';
+  private readonly togglingIds = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -571,7 +573,11 @@ export class RidersManagementComponent implements OnInit {
   ngOnInit(): void {
     this.initialized = true;
     this.lastBranchId = this.readBranchId();
-    this.branchesApi.list().subscribe((b) => this.branches.set(Array.isArray(b) ? b : []));
+    this.branchesApi.list().subscribe({
+      next: (b) => this.branches.set(Array.isArray(b) ? b : []),
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load branches'), { warn: true }),
+    });
     this.loadRiders();
   }
 
@@ -591,7 +597,10 @@ export class RidersManagementComponent implements OnInit {
         this.riders.set(Array.isArray(riders) ? riders : []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load riders'), { warn: true });
+      },
     });
   }
 
@@ -609,12 +618,18 @@ export class RidersManagementComponent implements OnInit {
   }
 
   toggleOnline(rider: Rider): void {
+    // Guard against concurrent toggles for the same rider (double-click).
+    if (this.togglingIds.has(rider.id)) return;
+    this.togglingIds.add(rider.id);
     const next = !rider.isOnline;
     this.ridersApi.update(rider.id, { isOnline: next }).subscribe({
-      next: () => this.loadRiders(),
+      next: () => {
+        this.togglingIds.delete(rider.id);
+        this.loadRiders();
+      },
       error: (err) => {
-        const msg = err?.serverMessage || err?.error?.message || 'Could not update rider';
-        this.toasts.toast(msg, { warn: true });
+        this.togglingIds.delete(rider.id);
+        this.toasts.toast(showApiErrorToast(err, 'Could not update rider'), { warn: true });
       },
     });
   }
