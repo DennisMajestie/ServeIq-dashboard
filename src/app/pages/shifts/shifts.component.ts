@@ -607,18 +607,24 @@ export class ShiftTemplateDialogComponent {
         <header>
           <strong>Current Shift</strong> <app-ui-badge tone="info">Open</app-ui-badge>
         </header>
-        <div class="shf-grid">
-          <div>
-            <span class="muted">Opened</span><span>{{ shift.openedAt | date: 'short' }}</span>
+        <div class="stat-row shf-grid">
+          <div class="stat">
+            <span class="stat__label">Opened</span
+            ><span class="stat__value">{{ shift.openedAt | date: 'short' }}</span>
           </div>
-          <div>
-            <span class="muted">Starting cash</span><app-money [kobo]="shift.startingCashKobo" />
+          <div class="stat">
+            <span class="stat__label">Starting cash</span
+            ><span class="stat__value"><app-money [kobo]="shift.startingCashKobo" /></span>
           </div>
-          <div>
-            <span class="muted">Expected</span><app-money [kobo]="shift.expectedCashKobo ?? 0" />
+          <div class="stat">
+            <span class="stat__label">Expected</span
+            ><span class="stat__value"
+              ><app-money [kobo]="shift.expectedCashKobo ?? 0"
+            /></span>
           </div>
-          <div>
-            <span class="muted">Staff</span><span>{{ staffNames(shift) }}</span>
+          <div class="stat">
+            <span class="stat__label">Staff</span
+            ><span class="stat__value">{{ staffNames(shift) }}</span>
           </div>
         </div>
         <app-ui-button (click)="showCloseModal(shift)">Close Shift</app-ui-button>
@@ -628,7 +634,7 @@ export class ShiftTemplateDialogComponent {
     @if (!currentShift() && todaysScheduledShifts().length) {
       <section class="card">
         @for (shift of todaysScheduledShifts(); track shift.id) {
-          <div class="shf-scheduled">
+          <div class="detail-row shf-scheduled">
             <span>{{ shift.template?.name || 'Scheduled' }} · {{ shift.scheduledStartTime }}</span>
             <app-ui-button size="sm" [disabled]="isSaving()" (click)="openScheduledShift(shift)"
               >Start Shift</app-ui-button
@@ -655,8 +661,8 @@ export class ShiftTemplateDialogComponent {
         />
         <app-ui-select [options]="statuses" [value]="status()" (valueChange)="setStatus($event)" />
       </header>
-      <div class="table-scroll">
-        <table>
+      <div class="table-wrap">
+        <table class="table">
           <thead>
             <tr>
               <th>Date</th>
@@ -686,12 +692,12 @@ export class ShiftTemplateDialogComponent {
                   <app-ui-badge [tone]="statusTone(shift.status)">{{ shift.status }}</app-ui-badge>
                 </td>
                 <td>
-                  <div class="shf-actions">
-                    <app-ui-button variant="ghost" size="sm" (click)="viewShiftReport(shift)"
+                  <div class="row-actions shf-actions">
+                    <app-ui-button variant="secondary" size="sm" (click)="viewShiftReport(shift)"
                       >View Report</app-ui-button
                     >
                     @if (shift.status === 'open') {
-                      <app-ui-button variant="ghost" size="sm" (click)="showCloseModal(shift)"
+                      <app-ui-button variant="secondary" size="sm" (click)="showCloseModal(shift)"
                         >Close</app-ui-button
                       >
                     }
@@ -714,37 +720,26 @@ export class ShiftTemplateDialogComponent {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
+    }
+    .shf-filters {
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--line);
     }
     .shf-templates {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+      margin-bottom: var(--gap);
     }
     .shf-current {
       display: grid;
       gap: 12px;
-    }
-    .shf-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
-    }
-    .shf-grid > div {
-      display: grid;
-      gap: 4px;
-      font-size: var(--fs-sm);
-    }
-    .shf-scheduled {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 0;
+      margin-bottom: var(--gap);
     }
     .shf-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+      gap: 8px;
     }
   `,
 })

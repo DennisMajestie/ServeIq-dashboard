@@ -54,27 +54,31 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       </div>
     </div>
 
-    <section class="card oq-stats">
-      <div>
-        <span class="muted">Pending</span><strong>{{ pending().length }}</strong>
+    <section class="stat-row oq-stats" aria-label="Order queue summary">
+      <div class="stat">
+        <span class="stat__label">Pending</span><strong class="stat__value">{{ pending().length }}</strong>
       </div>
-      <div>
-        <span class="muted">In Progress</span><strong>{{ preparing().length }}</strong>
+      <div class="stat">
+        <span class="stat__label">In Progress</span
+        ><strong class="stat__value">{{ preparing().length }}</strong>
       </div>
-      <div>
-        <span class="muted">Ready to serve</span><strong>{{ ready().length }}</strong>
+      <div class="stat">
+        <span class="stat__label">Ready to serve</span
+        ><strong class="stat__value">{{ ready().length }}</strong>
       </div>
-      <div>
-        <span class="muted">Avg Approval</span><strong>{{ avgApprovalTime() }}</strong>
+      <div class="stat">
+        <span class="stat__label">Avg Approval</span
+        ><strong class="stat__value">{{ avgApprovalTime() }}</strong>
       </div>
-      <div>
-        <span class="muted">Cash at counter</span><strong>{{ cash().length }}</strong>
+      <div class="stat">
+        <span class="stat__label">Cash at counter</span
+        ><strong class="stat__value">{{ cash().length }}</strong>
       </div>
     </section>
 
     <div class="oq-widgets">
       <section class="card oq-widget">
-        <header>
+        <header class="section-head">
           <strong>Table Floor Map</strong> <span class="muted">{{ tables().length }} tables</span>
         </header>
         <div class="oq-table-grid">
@@ -93,20 +97,20 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       </section>
 
       <section class="card oq-widget">
-        <header><strong>Shift Snapshot</strong></header>
+        <header class="section-head"><strong>Shift Snapshot</strong></header>
         @if (currentShift(); as shift) {
-          <div>
-            <span class="muted">Opened</span><span>{{ shift.openedAt | date: 'short' }}</span>
+          <div class="detail-row">
+            <span>Opened</span><span>{{ shift.openedAt | date: 'short' }}</span>
           </div>
-          <div>
-            <span class="muted">Duration</span><span>{{ shiftDuration(shift) }}</span>
+          <div class="detail-row">
+            <span>Duration</span><span>{{ shiftDuration(shift) }}</span>
           </div>
-          <div>
-            <span class="muted">Starting Cash</span>
+          <div class="detail-row">
+            <span>Starting Cash</span>
             <app-money [kobo]="shift.startingCashKobo" />
           </div>
-          <div>
-            <span class="muted">Waiters on duty</span><span>{{ waitersOnDuty().length }}</span>
+          <div class="detail-row">
+            <span>Waiters on duty</span><span>{{ waitersOnDuty().length }}</span>
           </div>
           <div class="oq-avatars">
             @for (waiter of waitersOnDuty().slice(0, 8); track waiter.id) {
@@ -177,9 +181,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     </section>
 
     <section class="card oq-activity">
-      <header><strong>Your Recent Activity</strong></header>
+      <header class="section-head"><strong>Your Recent Activity</strong></header>
       @for (log of activityLogs(); track log.id) {
-        <div class="oq-activity-row">
+        <div class="detail-row oq-activity-row">
           <app-ui-badge [tone]="activityTone(log)">{{ activityAction(log) }}</app-ui-badge>
           <span class="muted">{{ activityTime(log.createdAt) }}</span>
         </div>
@@ -193,50 +197,43 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       display: flex;
       gap: 8px;
     }
-    .oq-stats {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 32px;
-    }
-    .oq-stats > div {
-      display: grid;
-      gap: 4px;
-      font-size: var(--fs-sm);
-    }
     .oq-widgets {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-      gap: 16px;
+      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      gap: var(--gap);
+      margin-bottom: var(--gap);
     }
     .oq-widget {
       display: grid;
-      gap: 10px;
-    }
-    .oq-widget > div:not(.oq-table-grid):not(.oq-avatars) {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: var(--fs-sm);
+      align-content: start;
+      gap: 14px;
     }
     .oq-table-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 10px;
     }
     .oq-table-cell {
       display: grid;
-      gap: 4px;
-      padding: 8px;
+      justify-items: center;
+      gap: 6px;
+      padding: 12px 8px;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
+      background: var(--card-2);
+      font-size: var(--fs-base);
+      font-weight: 600;
     }
     .oq-avatars {
       display: flex;
-      gap: 4px;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
     }
     .oq-avatars img {
-      width: 32px;
-      height: 32px;
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--card-3);
       border-radius: var(--r-full);
       object-fit: cover;
     }
@@ -249,17 +246,20 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     .oq-tabs button {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
+      gap: 8px;
+      padding: 9px 16px;
       border: 1px solid var(--line);
       border-radius: var(--r-full);
-      background: var(--surface);
+      background: var(--card-2);
       color: var(--muted);
       cursor: pointer;
+      font-size: var(--fs-md);
+      font-weight: 600;
     }
     .oq-tab--active {
-      color: var(--accent);
+      color: var(--accent-text);
       border-color: var(--accent);
+      background: var(--accent);
     }
     .oq-loading {
       display: grid;
@@ -268,17 +268,10 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     }
     .oq-list {
       display: grid;
-      gap: 12px;
-    }
-    .oq-activity {
-      display: grid;
-      gap: 8px;
+      gap: 16px;
     }
     .oq-activity-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: var(--fs-sm);
+      font-size: var(--fs-md);
     }
     @media (max-width: 900px) {
       .oq-widgets {

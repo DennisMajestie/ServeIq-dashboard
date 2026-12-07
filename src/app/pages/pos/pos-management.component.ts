@@ -184,7 +184,7 @@ export class PosTerminalDialogComponent {
           @if (loadingTerminals()) {
             <app-ui-skeleton height="56px" />
           } @else {
-            <table>
+            <table class="table">
               <thead>
                 <tr>
                   <th>Label</th>
@@ -206,12 +206,17 @@ export class PosTerminalDialogComponent {
                       }}</app-ui-badge>
                     </td>
                     <td>
-                      <app-ui-button size="sm" variant="ghost" (click)="editTerminal(terminal)"
-                        >Edit</app-ui-button
-                      >
-                      <app-ui-button size="sm" variant="ghost" (click)="deleteTerminal(terminal)"
-                        >Delete</app-ui-button
-                      >
+                      <div class="row-actions">
+                        <app-ui-button size="sm" variant="secondary" (click)="editTerminal(terminal)"
+                          >Edit</app-ui-button
+                        >
+                        <app-ui-button
+                          size="sm"
+                          variant="danger"
+                          (click)="deleteTerminal(terminal)"
+                          >Delete</app-ui-button
+                        >
+                      </div>
                     </td>
                   </tr>
                 } @empty {
@@ -285,27 +290,31 @@ export class PosTerminalDialogComponent {
     }
     .pos-section {
       display: grid;
-      gap: 12px;
+      gap: 16px;
     }
     .pos-section > header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
     }
     .pos-provider {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
-      padding: 10px 0;
+      gap: 12px;
+      padding: 14px 0;
       border-bottom: 1px solid var(--line);
     }
     .pos-readiness {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: var(--fs-sm);
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: var(--fs-md);
     }
   `,
 })

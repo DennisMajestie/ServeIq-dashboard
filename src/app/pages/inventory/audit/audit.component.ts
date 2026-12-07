@@ -39,8 +39,8 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
       </section>
     } @else {
       <section class="card">
-        <div class="table-scroll">
-          <table>
+        <div class="table-wrap">
+          <table class="table">
             <thead>
               <tr>
                 <th>Item</th>

@@ -260,3 +260,9 @@ Read-only comparison of every parity row against the old app, re-testing routes,
 **Deviation left in place (documented, not fixed):** the Moniepoint ERP service keeps its own private body-passthrough method (renamed `postRawMoniepoint` to avoid shadowing the new inherited `postRaw`); its request/response behaviour is unchanged.
 
 **Gate results (2026-12-07):** `npm test` — 63 files, 183/183 passed. `npm run lint` — all files pass. `npm run build` — complete, initial total 457.12 kB, no budget warnings, no errors.
+
+## UI layout pass (2026-12-07)
+
+Layout-only polish; no API, guard, money or workflow behaviour changed. The eight reported pages (Order Queue, KDS, POS Management, Shifts, Staff, Menu Management, Waiter Calls, Inventory Audit) had bare `<table>` elements with no template `.table` styling and cramped inline spacing. Applied the shared `.table`/`.table-wrap` styling, added shared `.stat-row`, `.stat`, `.section-head`, `.detail-row` and `.row-actions` utilities, and gave cards/rows room to breathe. Menu Management now defaults to an image grid with a Grid/List segmented toggle; both views keep the same category filter, availability toggle and delete dialogs. Images resolve through the shared `resolveImageUrl()` with `ENVIRONMENT_CONFIG.apiUrl`, and items without an image use a letter placeholder (no broken asset link).
+
+**Gate results:** `npm run lint` — pass. `npm test` — 67 files, 223/223 passed (2 new menu view tests). `npm run build` — pass, initial total 459.24 kB, no warnings.

@@ -53,15 +53,15 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
     </div>
 
-    <section class="card awc-summary">
-      <div>
-        <span class="muted">Active</span><strong>{{ active().length }}</strong>
+    <section class="stat-row awc-summary" aria-label="Waiter call summary">
+      <div class="stat">
+        <span class="stat__label">Active</span><strong class="stat__value">{{ active().length }}</strong>
       </div>
-      <div>
-        <span class="muted">Queued</span><strong>{{ queue().length }}</strong>
+      <div class="stat">
+        <span class="stat__label">Queued</span><strong class="stat__value">{{ queue().length }}</strong>
       </div>
-      <div>
-        <span class="muted">Total</span><strong>{{ total() }}</strong>
+      <div class="stat">
+        <span class="stat__label">Total</span><strong class="stat__value">{{ total() }}</strong>
       </div>
     </section>
 
@@ -73,7 +73,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       </section>
     } @else {
       <section class="card">
-        <header><strong>Active Calls</strong></header>
+        <header class="section-head"><strong>Active Calls</strong></header>
         @for (call of active(); track call.id) {
           <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
             <span
@@ -85,7 +85,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               call.status
             }}</app-ui-badge>
             @if (isActionable(call.status)) {
-              <div class="awc-actions">
+              <div class="row-actions awc-actions">
                 <app-ui-button
                   size="sm"
                   variant="secondary"
@@ -95,14 +95,14 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 >
                 <app-ui-button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   [disabled]="busyId() === call.id"
                   (click)="openReassign(call)"
                   >Reassign</app-ui-button
                 >
                 <app-ui-button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   [disabled]="busyId() === call.id"
                   (click)="cancelCall(call)"
                   >Cancel</app-ui-button
@@ -134,7 +134,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       </section>
 
       <section class="card">
-        <header><strong>Queue</strong></header>
+        <header class="section-head"><strong>Queue</strong></header>
         @for (call of queue(); track call.id) {
           <div class="awc-row">
             <span
@@ -142,7 +142,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               <span class="muted">{{ formatTime(call.createdAt) }}</span></span
             >
             <app-ui-badge tone="warn">Queued</app-ui-badge>
-            <div class="awc-actions">
+            <div class="row-actions awc-actions">
               <app-ui-button
                 size="sm"
                 variant="secondary"
@@ -184,16 +184,6 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
     }
   `,
   styles: `
-    .awc-summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 32px;
-    }
-    .awc-summary > div {
-      display: grid;
-      gap: 4px;
-      font-size: var(--fs-sm);
-    }
     .awc-loading {
       display: grid;
       gap: 10px;
@@ -202,10 +192,9 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
     .awc-row {
       display: grid;
       grid-template-columns: minmax(0, 2fr) 1fr auto auto;
-      gap: 10px;
+      gap: 16px;
       align-items: center;
-      flex-wrap: wrap;
-      padding: 10px 0;
+      padding: 14px 0;
       border-bottom: 1px solid var(--line);
     }
     .awc-row:last-child {
@@ -214,11 +203,12 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
     .awc-row--resolved {
       opacity: 0.6;
     }
-    .awc-actions,
     .awc-picker {
       display: flex;
-      gap: 6px;
+      gap: 10px;
       flex-wrap: wrap;
+      align-items: center;
+      margin-top: 4px;
     }
     @media (max-width: 760px) {
       .awc-row {

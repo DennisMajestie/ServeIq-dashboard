@@ -55,6 +55,37 @@ describe('MenuManagementComponent', () => {
     expect(host.textContent).toContain('5,000.00');
   });
 
+  it('shows a grid of item images by default and toggles to a list', () => {
+    stubApis();
+    const fixture = TestBed.createComponent(MenuManagementComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.view()).toBe('grid');
+    expect(host.querySelector('.menu-grid')).not.toBeNull();
+    expect(host.querySelectorAll('app-money').length).toBeGreaterThan(0);
+
+    fixture.componentInstance.setView('list');
+    fixture.detectChanges();
+    expect(host.querySelector('.menu-grid')).toBeNull();
+    expect(host.querySelectorAll('.menu-row').length).toBe(1);
+    expect(host.querySelectorAll('app-money').length).toBeGreaterThan(0);
+    expect(host.textContent).toContain('5,000.00');
+  });
+
+  it('resolves relative item images against the configured API URL', () => {
+    stubApis();
+    const fixture = TestBed.createComponent(MenuManagementComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.imageSrc({ ...item, imageUrl: '/uploads/x.png' })).toBe(
+      `${environment.apiUrl}/uploads/x.png`,
+    );
+    expect(fixture.componentInstance.imageSrc({ ...item, imageUrl: 'https://cdn.test/x.png' })).toBe(
+      'https://cdn.test/x.png',
+    );
+  });
+
   it('filters by category locally', () => {
     stubApis();
     const fixture = TestBed.createComponent(MenuManagementComponent);

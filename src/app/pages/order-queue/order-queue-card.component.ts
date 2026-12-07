@@ -128,8 +128,8 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
   styles: `
     .oq-card {
       display: grid;
-      gap: 10px;
-      padding: 14px;
+      gap: 14px;
+      padding: 18px;
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
       background: var(--card);
@@ -140,7 +140,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px;
     }
     .oq-card__head > span:first-child {
       display: flex;
@@ -160,8 +160,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
     .oq-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       flex-basis: 100%;
+      padding-top: 2px;
     }
     .oq-progress {
       display: flex;
@@ -176,6 +177,8 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
     }
     .oq-card__actions {
       justify-content: flex-end;
+      padding-top: 4px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

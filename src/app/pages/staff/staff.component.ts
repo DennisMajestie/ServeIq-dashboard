@@ -300,8 +300,8 @@ export class StaffPinDialogComponent {
     </div>
 
     <section class="card">
-      <div class="table-scroll">
-        <table>
+      <div class="table-wrap">
+        <table class="table">
           <thead>
             <tr>
               <th>Name</th>
@@ -319,24 +319,24 @@ export class StaffPinDialogComponent {
                 <td>{{ user.role }}</td>
                 <td>{{ user.isActive === false ? 'Inactive' : 'Active' }}</td>
                 <td>
-                  <div class="stf-actions">
+                  <div class="row-actions">
                     <app-ui-button
                       *appPermission="'edit_staff'"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       (click)="openEditWaiter(user)"
                       >Edit</app-ui-button
                     >
                     <app-ui-button
                       *appPermission="'reset_password'"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       (click)="resetPin(user)"
                       >Reset PIN</app-ui-button
                     >
                     <app-ui-button
                       *appPermission="'edit_staff'"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       (click)="toggleStatus(user)"
                     >
@@ -344,7 +344,7 @@ export class StaffPinDialogComponent {
                     </app-ui-button>
                     <app-ui-button
                       *appPermission="'delete_staff'"
-                      variant="ghost"
+                      variant="danger"
                       size="sm"
                       (click)="deleteWaiter(user)"
                       >Delete</app-ui-button
@@ -365,13 +365,12 @@ export class StaffPinDialogComponent {
   styles: `
     .stf-head {
       display: flex;
-      gap: 8px;
+      gap: 12px;
       align-items: center;
-    }
-    .stf-actions {
-      display: flex;
       flex-wrap: wrap;
-      gap: 4px;
+    }
+    .stf-head app-ui-input {
+      min-width: 220px;
     }
   `,
 })

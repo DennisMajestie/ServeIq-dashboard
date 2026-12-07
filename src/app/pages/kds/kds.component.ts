@@ -157,7 +157,7 @@ interface DoneItem {
           <header><strong>Preparing</strong></header>
           @for (station of stations(); track station.name) {
             <article class="kds-station" [class.kds-station--urgent]="hasUrgent(station)">
-              <header class="kds-station__head">
+              <header class="kds-station__head section-head">
                 <strong>{{ station.name }}</strong>
                 <span class="muted">{{ itemCount(station) }} items</span>
                 @if (anyAcceptable(station)) {
@@ -211,7 +211,7 @@ interface DoneItem {
         </section>
 
         <aside class="card kds-ready">
-          <header>
+          <header class="section-head">
             <strong>Ready for pickup ({{ readyCount() }})</strong>
           </header>
           @for (group of ready(); track group.tabId) {
@@ -240,7 +240,8 @@ interface DoneItem {
   styles: `
     .kds-head {
       display: flex;
-      gap: 8px;
+      gap: 12px;
+      flex-wrap: wrap;
     }
     .kds-banner {
       color: var(--warn);
@@ -249,8 +250,8 @@ interface DoneItem {
     .kds-crew {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px;
+      gap: 12px;
+      padding: 16px;
     }
     .kds-loading {
       display: grid;
@@ -259,12 +260,12 @@ interface DoneItem {
     }
     .kds-grid {
       display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
-      gap: 16px;
+      grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+      gap: var(--gap);
       align-items: start;
     }
     .kds-station {
-      padding: 10px 0;
+      padding: 6px 0 14px;
       border-bottom: 1px solid var(--line);
     }
     .kds-station--urgent {
@@ -277,12 +278,12 @@ interface DoneItem {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 12px;
     }
     .kds-order {
       display: grid;
-      gap: 4px;
-      padding: 8px 0;
+      gap: 8px;
+      padding: 12px 0;
     }
     .kds-timer {
       font-family: var(--font-mono, monospace);

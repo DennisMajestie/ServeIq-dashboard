@@ -9,11 +9,13 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  ENVIRONMENT_CONFIG,
   BranchesApiService,
   CreateMenuItemRequest,
   MenuApiService,
   MenuItem,
   UploadApiService,
+  resolveImageUrl,
   showApiErrorToast,
 } from '@ombria/shared';
 import { catchError, of } from 'rxjs';
@@ -372,6 +374,24 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
         <p>Manage items, categories and availability.</p>
       </div>
       <div class="menu-head-actions">
+        <div class="seg seg--accent" role="group" aria-label="Menu view">
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === 'grid'"
+            (click)="setView('grid')"
+            title="Grid view"
+          >
+            <app-ui-icon name="grid" [size]="16" /> Grid
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === 'list'"
+            (click)="setView('list')"
+            title="List view"
+          >
+            <app-ui-icon name="list" [size]="16" /> List
+          </button>
+        </div>
         <app-ui-file-upload accept=".csv" (filesChange)="importCsv($event)" />
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
           >Add to Inventory</app-ui-button
@@ -399,22 +419,68 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
           <app-ui-skeleton height="56px" />
         }
       </section>
+    } @else if (view() === 'grid') {
+      <section class="menu-grid" aria-label="Menu items">
+        @for (item of menuItems(); track item.id) {
+          <article class="card menu-card">
+            <div class="menu-card__media">
+              @if (item.imageUrl) {
+                <img class="menu-card__img" [src]="imageSrc(item)" [alt]="item.name" />
+              } @else {
+                <div class="menu-card__placeholder" aria-hidden="true">{{ item.name.charAt(0) }}</div>
+              }
+            </div>
+            <div class="menu-card__body">
+              <div class="menu-card__title">
+                <strong>{{ item.name }}</strong>
+                <span class="muted">{{ item.category }}</span>
+              </div>
+              <div class="menu-card__meta">
+                <span class="num menu-card__price"><app-money [kobo]="item.priceKobo" /></span>
+                <app-ui-badge [tone]="item.isAvailable ? 'good' : 'neutral'">
+                  {{ item.isAvailable ? 'Available' : 'Unavailable' }}
+                </app-ui-badge>
+              </div>
+            </div>
+            <footer class="row-actions menu-card__actions">
+              <app-ui-button variant="secondary" size="sm" (click)="toggleAvailability(item)">
+                {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
+              </app-ui-button>
+              <app-ui-button variant="danger" size="sm" (click)="deleteItem(item)">
+                <app-ui-icon name="trash" [size]="14" /> Delete
+              </app-ui-button>
+            </footer>
+          </article>
+        } @empty {
+          <app-ui-empty-state title="No menu items" message="Add an item to get started." />
+        }
+      </section>
     } @else {
       <section class="card menu-table">
         @for (item of menuItems(); track item.id) {
           <div class="menu-row">
-            <span
-              ><strong>{{ item.name }}</strong> <span class="muted">{{ item.category }}</span></span
-            >
-            <span class="num"><app-money [kobo]="item.priceKobo" /></span>
+            <span class="menu-row__name">
+              @if (item.imageUrl) {
+                <img class="menu-row__img" [src]="imageSrc(item)" [alt]="item.name" />
+              } @else {
+                <span class="menu-row__img menu-row__img--empty" aria-hidden="true">{{
+                  item.name.charAt(0)
+                }}</span>
+              }
+              <span>
+                <strong>{{ item.name }}</strong>
+                <small class="muted">{{ item.category }}</small>
+              </span>
+            </span>
+            <span class="num menu-row__price"><app-money [kobo]="item.priceKobo" /></span>
             <app-ui-badge [tone]="item.isAvailable ? 'good' : 'neutral'">
               {{ item.isAvailable ? 'Available' : 'Unavailable' }}
             </app-ui-badge>
-            <div class="menu-row__actions">
-              <app-ui-button variant="ghost" size="sm" (click)="toggleAvailability(item)">
+            <div class="row-actions menu-row__actions">
+              <app-ui-button variant="secondary" size="sm" (click)="toggleAvailability(item)">
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
-              <app-ui-button variant="ghost" size="sm" (click)="deleteItem(item)">
+              <app-ui-button variant="danger" size="sm" (click)="deleteItem(item)">
                 <app-ui-icon name="trash" [size]="14" /> Delete
               </app-ui-button>
             </div>
@@ -428,7 +494,7 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
   styles: `
     .menu-head-actions {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
       align-items: center;
     }
@@ -436,24 +502,85 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .menu-category {
       border: 1px solid var(--line);
-      background: var(--surface);
+      background: var(--card-2);
       color: var(--muted);
       border-radius: var(--r-full);
-      padding: 8px 14px;
+      padding: 9px 16px;
       cursor: pointer;
+      font-size: var(--fs-md);
+      font-weight: 600;
     }
     .menu-category--active {
-      color: var(--accent);
+      color: var(--accent-text);
       border-color: var(--accent);
+      background: var(--accent);
     }
     .menu-loading {
       display: grid;
       gap: 10px;
       padding: 16px;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: var(--gap);
+      align-items: start;
+    }
+    .menu-card {
+      display: grid;
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    .menu-card__media {
+      aspect-ratio: 4 / 3;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: var(--well);
+    }
+    .menu-card__img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .menu-card__placeholder {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: var(--fs-3xl);
+      font-weight: 700;
+    }
+    .menu-card__body {
+      display: grid;
+      gap: 10px;
+      padding: 14px 16px 12px;
+    }
+    .menu-card__title {
+      display: grid;
+      gap: 4px;
+    }
+    .menu-card__meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .menu-card__price {
+      font-size: var(--fs-lg);
+      font-weight: 600;
+    }
+    .menu-card__actions {
+      padding: 12px 16px 16px;
+      border-top: 1px solid var(--line);
     }
     .menu-table {
       display: grid;
@@ -461,22 +588,52 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
     .menu-row {
       display: grid;
       grid-template-columns: minmax(0, 2fr) auto auto auto;
-      gap: 12px;
+      gap: 16px;
       align-items: center;
-      padding: 12px 0;
+      padding: 14px 0;
       border-bottom: 1px solid var(--line);
     }
     .menu-row:last-child {
       border-bottom: 0;
     }
-    .menu-row__actions {
+    .menu-row__name {
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .menu-row__name > span:last-child {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .menu-row__img {
+      width: 52px;
+      height: 52px;
+      border-radius: var(--r-md);
+      object-fit: cover;
+      flex: none;
+      background: var(--well);
+    }
+    .menu-row__img--empty {
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .menu-row__price {
+      font-size: var(--fs-lg);
+      font-weight: 600;
+    }
+    .menu-row__actions {
+      justify-content: flex-end;
     }
     @media (max-width: 720px) {
       .menu-row {
         grid-template-columns: 1fr;
+      }
+      .menu-row__actions {
+        justify-content: flex-start;
       }
     }
   `,
@@ -486,7 +643,9 @@ export class MenuManagementComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly env = inject(ENVIRONMENT_CONFIG);
 
+  readonly view = signal<'grid' | 'list'>('grid');
   readonly selectedCategory = signal('All');
   readonly isLoading = signal(true);
   readonly items = signal<readonly MenuItem[]>([]);
@@ -536,6 +695,14 @@ export class MenuManagementComponent implements OnInit {
 
   selectCategory(category: string): void {
     this.selectedCategory.set(category);
+  }
+
+  setView(view: 'grid' | 'list'): void {
+    this.view.set(view);
+  }
+
+  imageSrc(item: MenuItem): string {
+    return resolveImageUrl(item.imageUrl, this.env.apiUrl);
   }
 
   goTo(path: string): void {
