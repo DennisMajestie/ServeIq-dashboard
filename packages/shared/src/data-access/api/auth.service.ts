@@ -405,6 +405,13 @@ export class AuthService {
     localStorage.removeItem('businessName');
     localStorage.removeItem('branchId');
     localStorage.removeItem('userId');
+    // Impersonation state must not survive a logout, otherwise the next session
+    // still reports isImpersonating() and keeps stale "original" values.
+    localStorage.removeItem('impersonating');
+    localStorage.removeItem('originalToken');
+    localStorage.removeItem('originalBusinessId');
+    localStorage.removeItem('originalBranchId');
+    localStorage.removeItem('originalUserRole');
     this.tokenSubject.next(null);
     this.serverLogout().subscribe({ error: () => undefined });
     window.location.href = '/login';

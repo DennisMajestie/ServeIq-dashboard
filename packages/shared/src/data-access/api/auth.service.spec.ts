@@ -134,6 +134,24 @@ describe('AuthService', () => {
       expect(service.getToken()).toBeNull();
       expect(tokenValues).toContain(null);
     });
+
+    it('clears impersonation state', () => {
+      const spy = vi.spyOn(service, 'serverLogout').mockReturnValue(of(undefined));
+      localStorage.setItem('impersonating', 'Bistro');
+      localStorage.setItem('originalToken', 'original-token');
+      localStorage.setItem('originalBusinessId', 'biz-1');
+      localStorage.setItem('originalBranchId', 'branch-1');
+      localStorage.setItem('originalUserRole', 'super_admin');
+
+      service.logout();
+      spy.mockRestore();
+
+      expect(service.isImpersonating()).toBe(false);
+      expect(localStorage.getItem('originalToken')).toBeNull();
+      expect(localStorage.getItem('originalBusinessId')).toBeNull();
+      expect(localStorage.getItem('originalBranchId')).toBeNull();
+      expect(localStorage.getItem('originalUserRole')).toBeNull();
+    });
   });
 
   describe('refreshToken', () => {
