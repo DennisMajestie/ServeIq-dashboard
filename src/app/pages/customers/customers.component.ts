@@ -16,6 +16,7 @@ import {
   CustomerQuery,
   CustomersApiService,
   RegisterCustomerRequest,
+  showApiErrorToast,
 } from '@ombria/shared';
 import { firstValueFrom } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
@@ -428,8 +429,8 @@ export class CustomersComponent implements OnInit {
     try {
       const list = await firstValueFrom(this.branchesApi.list());
       this.branches.set(list ?? []);
-    } catch {
-      /* non-critical */
+    } catch (err) {
+      this.toasts.toast(showApiErrorToast(err, 'Failed to load branches'), { warn: true });
     }
   }
 

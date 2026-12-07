@@ -202,4 +202,22 @@ describe('CustomersComponent', () => {
       ),
     ).toEqual(router.createUrlTree(['/login']));
   });
+
+  it('surfaces a toast when the branches list fails to load', async () => {
+    const api = TestBed.inject(CustomersApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const toasts = TestBed.inject(ToastService);
+
+    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+    vi.spyOn(api, 'list').mockReturnValue(
+      of({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } }),
+    );
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    const fixture = TestBed.createComponent(CustomersComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toastSpy.mock.calls.map((call) => call[0])).toContain('Failed to load branches');
+  });
 });
