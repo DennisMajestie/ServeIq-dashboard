@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import {
   InventoryApiService,
   MenuItem,
@@ -149,16 +150,16 @@ export class ReconcileComponent implements OnInit {
 
   load(): void {
     this.isLoading.set(true);
-    this.api.list().subscribe({
-      next: (rows) => {
-        this.items.set(rows ?? []);
-        this.isLoading.set(false);
-      },
-      error: (err: unknown) => {
-        this.isLoading.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Could not load inventory'), { warn: true });
-      },
-    });
+    this.api
+      .list()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe({
+        next: (rows) => this.items.set(rows ?? []),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not load inventory items'), {
+            warn: true,
+          }),
+      });
   }
 
   goTo(path: string): void {
@@ -186,29 +187,36 @@ export class ReconcileComponent implements OnInit {
       menu_item_id: item.id,
       physical_count: Number(this.physicalCounts()[item.id] ?? item.quantityInStock),
     }));
-    this.api.reconcile({ reconciliation_id: this.reconcileId(), counts }).subscribe({
-      next: (result) => {
-        this.isSubmitting.set(false);
-        sessionStorage.removeItem(RECONCILE_DRAFT_KEY);
-        this.reconcileId.set(readOrCreateReconcileId());
-        this.dialogs.open(ReconcileResultDialogComponent, {
-          adjustments: result.adjustments ?? [],
-        });
-      },
-      error: (err) => {
-        this.isSubmitting.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Could not reconcile stock'), { warn: true });
-      },
-    });
+    this.api
+      .reconcile({ reconciliation_id: this.reconcileId(), counts })
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: (result) => {
+          // Only a confirmed posting retires the id; the next posting gets a fresh one.
+          sessionStorage.removeItem(RECONCILE_PENDING_ID_KEY);
+          this.reconcileId.set(readOrCreateReconcileId());
+          this.dialogs.open(ReconcileResultDialogComponent, {
+            adjustments: result.adjustments ?? [],
+          });
+        },
+        error: (err: unknown) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not reconcile stock'), { warn: true });
+        },
+      });
   }
 }
 
-const RECONCILE_DRAFT_KEY = 'reconcile_draft_id';
+/**
+ * The pending reconciliation id lives in sessionStorage so a reload (or re-created component)
+ * before the backend confirms a posting resends the same `reconciliation_id`, and the backend
+ * deduplicates instead of creating fresh adjustments (defect #40).
+ */
+export const RECONCILE_PENDING_ID_KEY = 'serveiq_inventory_reconcile_pending_id';
 
 function readOrCreateReconcileId(): string {
-  const existing = sessionStorage.getItem(RECONCILE_DRAFT_KEY);
+  const existing = sessionStorage.getItem(RECONCILE_PENDING_ID_KEY);
   if (existing) return existing;
   const fresh = crypto.randomUUID();
-  sessionStorage.setItem(RECONCILE_DRAFT_KEY, fresh);
+  sessionStorage.setItem(RECONCILE_PENDING_ID_KEY, fresh);
   return fresh;
 }

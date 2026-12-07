@@ -3,11 +3,16 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ENVIRONMENT_CONFIG, InventoryApiService, MenuItem } from '@ombria/shared';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
+import { ToastService } from '../../../core/toast.service';
 import { DialogService } from '../../../ui/dialog.service';
-import { ReconcileComponent, ReconcileResultDialogComponent } from './reconcile.component';
+import {
+  RECONCILE_PENDING_ID_KEY,
+  ReconcileComponent,
+  ReconcileResultDialogComponent,
+} from './reconcile.component';
 
 describe('ReconcileComponent', () => {
   const item: MenuItem = {
@@ -75,6 +80,65 @@ describe('ReconcileComponent', () => {
     expect(fixture.componentInstance.isSubmitting()).toBe(true);
     pending.next({ adjustments: [] });
     pending.complete();
+    expect(fixture.componentInstance.isSubmitting()).toBe(false);
+  });
+
+  it('surfaces an initial list() failure and clears the loading state', () => {
+    const api = stubApis();
+    api.list.mockReturnValue(throwError(() => ({ status: 500 })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(ReconcileComponent);
+    fixture.detectChanges();
+
+    expect(toast).toHaveBeenCalledWith('Could not load inventory items', { warn: true });
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+    expect(fixture.componentInstance.items()).toEqual([]);
+  });
+
+  it('reuses the pending reconciliation id across re-created components until success', () => {
+    const api = stubApis();
+    api.reconcile.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
+      closed: of(undefined),
+    } as never);
+
+    const first = TestBed.createComponent(ReconcileComponent);
+    first.detectChanges();
+    const pendingId = first.componentInstance.reconcileId();
+    expect(sessionStorage.getItem(RECONCILE_PENDING_ID_KEY)).toBe(pendingId);
+    first.componentInstance.submit();
+    expect(first.componentInstance.reconcileId()).toBe(pendingId);
+    first.destroy();
+
+    // Simulates a page reload before the backend confirmed the posting.
+    const second = TestBed.createComponent(ReconcileComponent);
+    second.detectChanges();
+    expect(second.componentInstance.reconcileId()).toBe(pendingId);
+    second.componentInstance.submit();
+    expect(api.reconcile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reconciliation_id: pendingId }),
+    );
+
+    const nextId = second.componentInstance.reconcileId();
+    expect(nextId).not.toBe(pendingId);
+    expect(sessionStorage.getItem(RECONCILE_PENDING_ID_KEY)).toBe(nextId);
+    second.destroy();
+
+    const third = TestBed.createComponent(ReconcileComponent);
+    third.detectChanges();
+    expect(third.componentInstance.reconcileId()).toBe(nextId);
+  });
+
+  it('surfaces a reconcile failure and releases the submit button', () => {
+    const api = stubApis();
+    api.reconcile.mockReturnValue(throwError(() => ({ status: 409 })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(ReconcileComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.submit();
+
+    expect(toast).toHaveBeenCalledWith('Could not reconcile stock', { warn: true });
     expect(fixture.componentInstance.isSubmitting()).toBe(false);
   });
 });
