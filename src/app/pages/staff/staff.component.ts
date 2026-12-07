@@ -246,6 +246,82 @@ export class StaffDialogComponent {
   }
 }
 
+/** A staff PIN is exactly four digits. */
+export function isValidStaffPin(pin: string): boolean {
+  return /^\d{4}$/.test(pin);
+}
+
+export interface StaffResetPinDialogData {
+  readonly title: string;
+  readonly message: string;
+  readonly confirmLabel: string;
+}
+
+/** Confirmation step for a PIN reset; the manager enters the new 4-digit PIN here. */
+@Component({
+  selector: 'app-staff-reset-pin-dialog',
+  imports: [UiButtonComponent, UiDialogComponent, UiFormFieldComponent, UiInputComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-ui-dialog [title]="data.title">
+      <form class="stf-form" (submit)="submit($event)" novalidate>
+        <p class="stf-hint">{{ data.message }}</p>
+        <app-ui-form-field
+          label="New PIN"
+          for="stf-new-pin"
+          hint="Enter exactly 4 digits."
+          [required]="true"
+          [error]="pinError()"
+        >
+          <app-ui-input id="stf-new-pin" [value]="pin()" (valueChange)="pin.set($event)" />
+        </app-ui-form-field>
+        <div dialog-actions class="stf-actions">
+          <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
+          <app-ui-button [disabled]="!valid()" (click)="submit($event)">{{
+            data.confirmLabel
+          }}</app-ui-button>
+        </div>
+      </form>
+    </app-ui-dialog>
+  `,
+  styles: `
+    .stf-form {
+      display: grid;
+      gap: 12px;
+      min-width: min(360px, 84vw);
+    }
+    .stf-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--fs-sm);
+    }
+    .stf-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  `,
+})
+export class StaffResetPinDialogComponent {
+  readonly data = inject<StaffResetPinDialogData>(DIALOG_DATA);
+  private readonly ref = inject(DialogRef<string | undefined>);
+  readonly pin = signal('');
+  readonly valid = computed(() => isValidStaffPin(this.pin().trim()));
+  readonly pinError = computed(() =>
+    this.pin() && !this.valid() ? 'PIN must be exactly 4 digits.' : '',
+  );
+
+  close(value: string | undefined): void {
+    this.ref.close(value);
+  }
+
+  submit(event: Event): void {
+    event.preventDefault();
+    if (!this.valid()) return;
+    this.close(this.pin().trim());
+  }
+}
+
 @Component({
   selector: 'app-staff-pin-dialog',
   imports: [UiButtonComponent, UiDialogComponent],
@@ -455,14 +531,31 @@ export class StaffComponent implements OnInit {
     });
   }
 
-  resetPin(user: User): void {
-    const pin = '1234';
-    this.api.resetStaffPin(user.id, pin).subscribe({
-      next: () => {
-        this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
-        this.dialogs.open(StaffPinDialogComponent, { pin });
-      },
-      error: () => this.toasts.toast('Could not reset PIN', { warn: true }),
+  /**
+   * Confirms the reset and collects the new PIN in one dialog, then sends the
+   * PIN the manager entered. Cancelling the dialog sends nothing.
+   */
+  resetPin(
+    user: User,
+    prompt: Omit<StaffResetPinDialogData, 'message'> = {
+      title: 'Reset PIN?',
+      confirmLabel: 'Reset PIN',
+    },
+  ): void {
+    const data: StaffResetPinDialogData = {
+      ...prompt,
+      message: `Enter a new 4-digit PIN for ${user.fullName}.`,
+    };
+    this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
+      const pin = typeof value === 'string' ? value : '';
+      if (!isValidStaffPin(pin)) return;
+      this.api.resetStaffPin(user.id, pin).subscribe({
+        next: () => {
+          this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
+          this.dialogs.open(StaffPinDialogComponent, { pin });
+        },
+        error: () => this.toasts.toast('Could not reset PIN', { warn: true }),
+      });
     });
   }
 
@@ -486,15 +579,7 @@ export class StaffComponent implements OnInit {
             this.staff.update((list) =>
               list.map((u) => (u.id === user.id ? { ...u, isActive: false } : u)),
             );
-            void this.dialogs
-              .confirm({
-                title: 'Reset PIN?',
-                message: 'Generate a new PIN for this staff member?',
-                confirmLabel: 'Reset PIN',
-              })
-              .then((reset) => {
-                if (reset) this.resetPin(user);
-              });
+            this.resetPin(user, { title: 'Reset PIN?', confirmLabel: 'Reset PIN' });
           },
           error: () => this.toasts.toast('Deactivation failed', { warn: true }),
         });
@@ -515,15 +600,7 @@ export class StaffComponent implements OnInit {
             this.staff.update((list) =>
               list.map((u) => (u.id === user.id ? { ...u, isActive: true } : u)),
             );
-            void this.dialogs
-              .confirm({
-                title: 'Generate New PIN?',
-                message: 'Generate a new PIN for this staff member?',
-                confirmLabel: 'Generate PIN',
-              })
-              .then((generate) => {
-                if (generate) this.resetPin(user);
-              });
+            this.resetPin(user, { title: 'Generate New PIN?', confirmLabel: 'Generate PIN' });
           },
           error: () => this.toasts.toast('Reactivation failed', { warn: true }),
         });
