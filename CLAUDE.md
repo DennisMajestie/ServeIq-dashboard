@@ -42,6 +42,11 @@ npm run build        # production build, must pass with no budget warnings
 
 Every session ends with lint, test and build passing. Report the command output.
 
+**macOS 12 on this machine:** the native Sass compiler (`sass-embedded`) needs macOS 14+ and
+fails with "Tried writing to closed dispatcher". Use the pure-JS compiler locally:
+`export NG_BUILD_SASS_EMBEDDED=false` before `npm test` / `npm run build` / `npm start`.
+CI and hosting on current OSes don't need it.
+
 ## 3. Layout
 
 ```
@@ -84,7 +89,7 @@ No secrets in code. Environment values stay in the environment files or host con
 |---|---|
 | 0–10 | Complete. All 50 parity rows Done. Pulse dropped (decision 8, approval pending). |
 | 11a parity audit | Complete, not signed off |
-| 11b defect hardening | Approved fixes applied (#1, #2, #5, #6, #9–#20). #21–#63 untouched. Lint pass, 231/231 tests, build 459.38 kB. Not signed off. Missing from the phase log table. |
+| 11b defect hardening | Approved fixes applied (#1, #2, #5, #6, #9–#20). #21–#63 untouched. Lint pass, 231/231 tests, build 459.38 kB (re-verified on this Mac). Not signed off. |
 | **11c public page relocation** | **Next. Not started.** |
 | 11d deploy and retire | Not started |
 | Track B (B1–B3) | Starts only after Track A sign-off |
@@ -96,7 +101,8 @@ approval before starting the next.
 
 ### Before 11c: close out 11b
 
-- [ ] Add the 11b row to the phase log in `docs/migration-status.md`
+- [x] Add the 11b row to the phase log in `docs/migration-status.md`
+- [x] Git initialised (baseline commit `31eb4f9` on `main`), dependencies installed, gates re-run
 - [ ] User decides on defects #21–#63: fix now, or defer past launch
 - [ ] User signs off 11a and 11b (and earlier unsigned phases)
 - [ ] User approves dropping Pulse (decision 8)
@@ -128,10 +134,7 @@ old admin app. Open questions to resolve first:
 1. **Old app not available.** `/reference/serveiq` was a Windows directory junction and does
    not exist on this Mac. Parity checks and 11c need the ServeIQ monorepo cloned locally, with
    the reference path updated here and in AGENTS.md. Never modify the reference copy.
-2. **No Git.** The repo has no `.git`, so per-fix commits and phase branches don't exist yet.
-   Run `git init` and make a baseline commit before more changes are made.
-3. **Dependencies not installed.** Run `npm ci` before running any gate.
-4. **Backend access.** A reachable backend and test credentials for each role are needed for
+2. **Backend access.** A reachable backend and test credentials for each role are needed for
    smoke tests.
 
 ## 9. Hard rules (summary of AGENTS.md; AGENTS.md wins)

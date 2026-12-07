@@ -94,6 +94,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 10 (E3) | 2026-12-07 | phase-10-wave-e3 (not created — Git unavailable) | Pass, 439.96 kB, no warnings | Pass | Pass, 171/171 | No |
 | 10 (E4) | 2026-12-07 | phase-10-wave-e4 (not created — Git unavailable) | Pass, 456.01 kB, no warnings | Pass | Pass, 181/181 | No |
 | 11a (parity audit) | 2026-12-07 | — (uncommitted working tree) | Pass, 457.12 kB, no warnings | Pass | Pass, 183/183 | No |
+| 11b (defect hardening) | 2026-12-07 | main @ 31eb4f9 (baseline; Git initialised after the fixes, so no per-fix commits) | Pass, 459.38 kB, no warnings | Pass | Pass, 231/231 | No |
 
 ## Phase 1 summary
 
