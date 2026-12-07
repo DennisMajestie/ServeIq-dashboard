@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AdminApiService, AdminFeedback } from '@ombria/shared';
+import { AdminApiService, AdminFeedback, showApiErrorToast } from '@ombria/shared';
 import { ToastService } from '../../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -337,6 +337,8 @@ export class AdminFeedbackComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
+  private readonly busyIds = new Set<string>();
+
   readonly statusOptions = STATUS_OPTIONS;
   readonly items = signal<AdminFeedback[]>([]);
   readonly meta = signal<{ total: number; page: number; limit: number; totalPages: number }>({
@@ -417,13 +419,18 @@ export class AdminFeedbackComponent implements OnInit {
   }
 
   setStatus(item: AdminFeedback, status: string): void {
+    // Guard against concurrent status updates for the same item (double-click).
+    if (this.busyIds.has(item.id)) return;
+    this.busyIds.add(item.id);
     this.adminApi.updateFeedbackStatus(item.id, status).subscribe({
       next: (updated) => {
+        this.busyIds.delete(item.id);
         this.items.update((list) =>
           list.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)),
         );
       },
       error: () => {
+        this.busyIds.delete(item.id);
         this.toasts.toast('Could not update feedback status. Please try again.', { warn: true });
       },
     });
@@ -447,7 +454,10 @@ export class AdminFeedbackComponent implements OnInit {
         });
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load feedback'), { warn: true });
+      },
     });
   }
 }

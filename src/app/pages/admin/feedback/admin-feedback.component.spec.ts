@@ -11,7 +11,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { AdminApiService, AdminFeedback, ENVIRONMENT_CONFIG } from '@ombria/shared';
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { PermissionService } from '../../../core/permission.service';
@@ -93,6 +93,36 @@ describe('AdminFeedbackComponent', () => {
 
     expect(statusSpy).toHaveBeenCalledWith('fb-1', 'resolved');
     expect(fixture.componentInstance.items()[0].status).toBe('resolved');
+  });
+
+  it('surfaces a load error and guards a concurrent setStatus', async () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(adminApi, 'getAdminFeedback').mockReturnValue(throwError(() => ({ status: 500 })));
+    const statusSubject = new Subject<AdminFeedback>();
+    const statusSpy = vi
+      .spyOn(adminApi, 'updateFeedbackStatus')
+      .mockReturnValue(statusSubject.asObservable());
+
+    const fixture = TestBed.createComponent(AdminFeedbackComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const loadMessages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(loadMessages).toContain('Failed to load feedback');
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+
+    // Double setStatus for the same item only fires once while in-flight.
+    fixture.componentInstance.setStatus(sampleFeedback, 'resolved');
+    fixture.componentInstance.setStatus(sampleFeedback, 'resolved');
+    expect(statusSpy).toHaveBeenCalledTimes(1);
+
+    statusSubject.next({ ...sampleFeedback, status: 'resolved' });
+    statusSubject.complete();
+    fixture.componentInstance.setStatus(sampleFeedback, 'resolved');
+    expect(statusSpy).toHaveBeenCalledTimes(2);
   });
 
   it('surfaces update status error toast and enforces superAdminGuard', async () => {
