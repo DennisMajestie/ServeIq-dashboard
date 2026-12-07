@@ -130,6 +130,7 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "buildTarget": "ombria:build:development",
+            "include": ["**/*.spec.ts", "../packages/shared/**/*.spec.ts"],
             "setupFiles": ["src/test-setup.ts"],
             "reporters": ["default"],
             "watch": false

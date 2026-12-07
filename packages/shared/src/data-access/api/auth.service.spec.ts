@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ENVIRONMENT_CONFIG } from './environment.token';
 
@@ -18,6 +19,13 @@ describe('AuthService', () => {
 
     service = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
+
+    // The service caches session tokens in module-level variables, so reset the
+    // session between tests to keep them order-independent (no HTTP/navigation).
+    const spy = vi.spyOn(service, 'serverLogout').mockReturnValue(of(undefined));
+    service.logout();
+    spy.mockRestore();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -115,11 +123,13 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     it('should clear tokens and notify subscribers', () => {
+      const spy = vi.spyOn(service, 'serverLogout').mockReturnValue(of(undefined));
       service.setToken('some-token');
       const tokenValues: (string | null)[] = [];
       service.token$.subscribe(v => tokenValues.push(v));
 
       service.logout();
+      spy.mockRestore();
 
       expect(service.getToken()).toBeNull();
       expect(tokenValues).toContain(null);

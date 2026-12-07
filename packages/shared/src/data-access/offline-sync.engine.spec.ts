@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
+  TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
@@ -25,6 +26,20 @@ describe('OfflineSyncEngine', () => {
       }
       await new Promise((r) => setTimeout(r, 5));
     }
+  }
+
+  /** Resolve once the engine issues its next sync POST (the queue read is async). */
+  async function nextRequest(): Promise<TestRequest> {
+    let request: TestRequest | undefined;
+    await vi.waitFor(
+      () => {
+        const matches = httpMock.match('/api/v1/sync/queue');
+        if (matches.length === 0) throw new Error('sync request not issued yet');
+        request = matches[0];
+      },
+      { timeout: 3000, interval: 10 },
+    );
+    return request!;
   }
 
   beforeEach(async () => {
@@ -54,6 +69,18 @@ describe('OfflineSyncEngine', () => {
     // Keep the online-effect from firing mid-test; we drive sync manually.
     (network as any).isOnline.set(false);
     await waitForDb();
+    // The IndexedDB store is module-level and persists across tests, so start each
+    // test from a clean queue (otherwise stale entries get replayed and hang sync).
+    await cache.clearAll();
+
+    // Collapse the engine's retry backoff (2s / 4s) so failure-path tests finish
+    // instantly, while leaving unrelated timers (IndexedDB, request timeout) alone.
+    const realSetTimeout = globalThis.setTimeout.bind(globalThis) as (...args: any[]) => any;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      fn: any,
+      ms?: number,
+      ...args: any[]
+    ) => realSetTimeout(fn, ms === 2000 || ms === 4000 ? 0 : ms, ...args)) as any);
   });
 
   afterEach(() => {
@@ -80,7 +107,7 @@ describe('OfflineSyncEngine', () => {
     (network as any).isOnline.set(true);
 
     const syncPromise = engine.processSync();
-    const req = httpMock.expectOne('/api/v1/sync/queue');
+    const req = await nextRequest();
     expect(req.request.method).toBe('POST');
     expect(req.request.body.entity_type).toBe('tab');
     expect(req.request.body.client_idempotency_key).toBeDefined();
@@ -96,13 +123,18 @@ describe('OfflineSyncEngine', () => {
     (network as any).isOnline.set(true);
 
     const syncPromise = engine.processSync();
-    const req = httpMock.expectOne('/api/v1/sync/queue');
-    req.flush(
-      { message: 'boom' },
-      { status: 500, statusText: 'Server Error' },
-    );
 
+    const keys: string[] = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const req = await nextRequest();
+      keys.push(req.request.body.client_idempotency_key);
+      req.flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+    }
     await syncPromise;
+
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+
     const pending = await firstValueFrom(cache.getPendingMutations());
     expect(pending).toHaveLength(1);
     expect(pending[0].attempts).toBeGreaterThanOrEqual(1);
@@ -111,17 +143,17 @@ describe('OfflineSyncEngine', () => {
   it('should mark the entry failed and surface lastSyncError after max retries', async () => {
     await engine.queueMutation('bill', 'pay', { tab_id: 'tab-1' });
     const pending = await firstValueFrom(cache.getPendingMutations());
-    cache.updateMutation(pending[0].id, { attempts: 3 });
+    await cache.updateMutation(pending[0].id, { attempts: 3 });
 
     (network as any).isOnline.set(true);
     const syncPromise = engine.processSync();
-    const req = httpMock.expectOne('/api/v1/sync/queue');
-    req.flush(
-      { message: 'boom' },
-      { status: 500, statusText: 'Server Error' },
-    );
 
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const req = await nextRequest();
+      req.flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+    }
     await syncPromise;
+
     const after = await firstValueFrom(cache.getPendingMutations());
     expect(after).toHaveLength(1);
     expect(after[0].lastError).toBeDefined();

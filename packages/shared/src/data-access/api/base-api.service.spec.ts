@@ -4,7 +4,8 @@ import { BaseApiService } from './base-api.service';
 import { ENVIRONMENT_CONFIG } from './environment.token';
 
 describe('BaseApiService', () => {
-  let service: BaseApiService;
+  // The request helpers (get/post/patch/delete…) are protected; expose them for assertions.
+  let service: any;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
@@ -56,7 +57,7 @@ describe('BaseApiService', () => {
 
     it('should handle errors', () => {
       service.get('/api/v1/error').subscribe({
-        error: (err) => {
+        error: (err: any) => {
           expect(err).toBeTruthy();
         },
       });
