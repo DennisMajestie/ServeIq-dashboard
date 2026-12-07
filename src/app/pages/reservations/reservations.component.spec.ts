@@ -228,4 +228,49 @@ describe('ReservationsComponent', () => {
       ),
     ).toEqual(router.createUrlTree(['/login']));
   });
+
+  it('surfaces the branches load error and guards repeated status/reminder actions', async () => {
+    const api = TestBed.inject(ReservationsApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+    vi.spyOn(api, 'list').mockReturnValue(of([sampleReservation]));
+    vi.spyOn(api, 'getTodaySummary').mockReturnValue(
+      of({ upcoming: 0, seated: 0, completed: 0, pending: 1, walkins: 0 }),
+    );
+
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toastSpy.mock.calls.map((call) => call[0])).toContain('Failed to load branches');
+
+    // A second concurrent status change for the same reservation is ignored.
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const update$ = new Subject<Reservation>();
+    const updateSpy = vi.spyOn(api, 'update').mockReturnValue(update$);
+    const cmp = fixture.componentInstance;
+    const first = cmp.confirmReservation(sampleReservation);
+    const second = cmp.confirmReservation(sampleReservation);
+    // Let both confirm() promises resolve so the second reaches the guard.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+
+    update$.next({ ...sampleReservation, status: ReservationStatus.CONFIRMED });
+    update$.complete();
+    await Promise.all([first, second]);
+
+    // sendReminders is guarded against a double send.
+    const reminders$ = new Subject<{ sent: number }>();
+    const remindersSpy = vi.spyOn(api, 'sendReminders').mockReturnValue(reminders$);
+    void cmp.sendReminders();
+    void cmp.sendReminders();
+    expect(remindersSpy).toHaveBeenCalledTimes(1);
+    reminders$.next({ sent: 2 });
+    reminders$.complete();
+  });
 });

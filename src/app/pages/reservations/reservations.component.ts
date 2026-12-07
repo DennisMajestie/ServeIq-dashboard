@@ -16,6 +16,7 @@ import {
   ReservationStatus,
   ReservationsApiService,
   WalkinReservationRequest,
+  showApiErrorToast,
 } from '@ombria/shared';
 import { firstValueFrom } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
@@ -540,6 +541,8 @@ export class ReservationsComponent implements OnInit {
 
   private initialized = false;
   private lastShellBranch = '';
+  private readonly busyIds = new Set<string>();
+  private remindersSending = false;
 
   constructor() {
     effect(() => {
@@ -572,8 +575,8 @@ export class ReservationsComponent implements OnInit {
     try {
       const list = await firstValueFrom(this.branchesApi.list());
       this.branches.set(list ?? []);
-    } catch {
-      /* non-critical */
+    } catch (err) {
+      this.toasts.toast(showApiErrorToast(err, 'Failed to load branches'), { warn: true });
     }
   }
 
@@ -662,6 +665,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   async seatReservation(r: Reservation): Promise<void> {
+    if (this.busyIds.has(r.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Seat guest',
       message: `Seat ${r.customerName} now? This opens a tab for their table.`,
@@ -669,16 +673,16 @@ export class ReservationsComponent implements OnInit {
       cancelLabel: 'Cancel',
     });
     if (!confirmed) return;
+    if (this.busyIds.has(r.id)) return;
+    this.busyIds.add(r.id);
     try {
       await firstValueFrom(this.reservationsApi.seat(r.id));
+      this.busyIds.delete(r.id);
       this.toasts.toast('Guest seated — A tab has been opened');
       void this.load();
     } catch (err: unknown) {
-      const e = err as { serverMessage?: string; error?: { message?: string }; message?: string };
-      this.toasts.toast(
-        e?.serverMessage || e?.error?.message || e?.message || 'Could not seat guest',
-        { warn: true },
-      );
+      this.busyIds.delete(r.id);
+      this.toasts.toast(showApiErrorToast(err, 'Could not seat guest'), { warn: true });
     }
   }
 
@@ -687,17 +691,19 @@ export class ReservationsComponent implements OnInit {
     status: ReservationStatus,
     reason?: string,
   ): Promise<void> {
+    // Guard against concurrent status changes for the same reservation.
+    if (this.busyIds.has(r.id)) return;
+    this.busyIds.add(r.id);
     try {
       await firstValueFrom(
         this.reservationsApi.update(r.id, { status, cancellationReason: reason }),
       );
+      this.busyIds.delete(r.id);
       this.toasts.toast('Updated');
       void this.load();
     } catch (err: unknown) {
-      const e = err as { serverMessage?: string; error?: { message?: string }; message?: string };
-      this.toasts.toast(e?.serverMessage || e?.error?.message || e?.message || 'Update failed', {
-        warn: true,
-      });
+      this.busyIds.delete(r.id);
+      this.toasts.toast(showApiErrorToast(err, 'Update failed'), { warn: true });
     }
   }
 
@@ -711,15 +717,15 @@ export class ReservationsComponent implements OnInit {
   }
 
   async sendReminders(): Promise<void> {
+    if (this.remindersSending) return;
+    this.remindersSending = true;
     try {
       const res = await firstValueFrom(this.reservationsApi.sendReminders());
       this.toasts.toast(`Reminders sent — ${res?.sent ?? 0} notification(s)`);
     } catch (err: unknown) {
-      const e = err as { serverMessage?: string; error?: { message?: string }; message?: string };
-      this.toasts.toast(
-        e?.serverMessage || e?.error?.message || e?.message || 'Could not send reminders',
-        { warn: true },
-      );
+      this.toasts.toast(showApiErrorToast(err, 'Could not send reminders'), { warn: true });
+    } finally {
+      this.remindersSending = false;
     }
   }
 }
