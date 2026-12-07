@@ -693,11 +693,19 @@ export class ShiftTemplateDialogComponent {
                 </td>
                 <td>
                   <div class="row-actions shf-actions">
-                    <app-ui-button variant="secondary" size="sm" (click)="viewShiftReport(shift)"
+                    <app-ui-button
+                      variant="info"
+                      icon="info"
+                      size="sm"
+                      (click)="viewShiftReport(shift)"
                       >View Report</app-ui-button
                     >
                     @if (shift.status === 'open') {
-                      <app-ui-button variant="secondary" size="sm" (click)="showCloseModal(shift)"
+                      <app-ui-button
+                        variant="danger"
+                        icon="power"
+                        size="sm"
+                        (click)="showCloseModal(shift)"
                         >Close</app-ui-button
                       >
                     }

@@ -62,7 +62,8 @@
   padding: 14px 16px;
   border-radius: var(--r-md);
   background: var(--card-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
 }
 
 .stat__label {

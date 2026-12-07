@@ -207,12 +207,17 @@ export class PosTerminalDialogComponent {
                     </td>
                     <td>
                       <div class="row-actions">
-                        <app-ui-button size="sm" variant="secondary" (click)="editTerminal(terminal)"
+                        <app-ui-button
+                          size="sm"
+                          variant="secondary"
+                          icon="edit"
+                          (click)="editTerminal(terminal)"
                           >Edit</app-ui-button
                         >
                         <app-ui-button
                           size="sm"
                           variant="danger"
+                          icon="trash"
                           (click)="deleteTerminal(terminal)"
                           >Delete</app-ui-button
                         >

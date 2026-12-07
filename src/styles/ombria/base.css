@@ -557,9 +557,12 @@ html.is-record:not(.is-started) .app {
   display: flex;
 }
 .card {
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   min-width: 0;
-  padding: 18px 20px 20px;
+  margin: 15px;
+  padding: 30px 20px 20px;
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
   position: relative;
 }
 .card--flush {
@@ -606,11 +609,13 @@ html.is-record:not(.is-started) .app {
   display: grid;
 }
 .kpi {
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   color: var(--tile-ink);
   flex-direction: column;
   min-height: 128px;
   padding: 16px 18px 14px;
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
   display: flex;
   position: relative;
   overflow: hidden;

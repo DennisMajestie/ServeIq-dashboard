@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, ElementRef, input, inject } from '@angular/core';
+import { IconName, UiIconComponent } from './icon.component';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'danger'
+  | 'success'
+  | 'warning'
+  | 'info';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 export type ButtonType = 'button' | 'submit' | 'reset';
 
 @Component({
   selector: 'app-ui-button',
+  imports: [UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'button',
@@ -20,6 +29,8 @@ export type ButtonType = 'button' | 'submit' | 'reset';
   template: `
     @if (loading()) {
       <span class="ui-btn__spinner" aria-hidden="true"></span>
+    } @else if (icon()) {
+      <app-ui-icon [name]="icon()!" [size]="iconSize()" aria-hidden="true" />
     }
     <ng-content />
   `,
@@ -80,6 +91,21 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       color: var(--bad);
       border-color: var(--bad-soft);
     }
+    .ui-btn--success {
+      background: var(--good-soft);
+      color: var(--good);
+      border-color: var(--good-soft);
+    }
+    .ui-btn--warning {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: var(--warn-soft);
+    }
+    .ui-btn--info {
+      background: var(--info-soft);
+      color: var(--info);
+      border-color: var(--info-soft);
+    }
     .ui-btn__spinner {
       width: 14px;
       height: 14px;
@@ -104,6 +130,10 @@ export class UiButtonComponent {
   readonly size = input<ButtonSize>('md');
   /** Native button type; submit/reset trigger the parent form. */
   readonly type = input<ButtonType>('button');
+  /** Leading inline icon, shown alongside the button text. */
+  readonly icon = input<IconName | null>(null);
+  /** Size of the leading icon in pixels. */
+  readonly iconSize = input(16);
   /** Blocks interaction and applies the disabled state. */
   readonly disabled = input(false);
   /** Shows a spinner, sets aria-busy and blocks interaction. */

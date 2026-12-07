@@ -88,7 +88,8 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               <div class="row-actions awc-actions">
                 <app-ui-button
                   size="sm"
-                  variant="secondary"
+                  variant="success"
+                  icon="check"
                   [disabled]="busyId() === call.id"
                   (click)="resolveCall(call)"
                   >Resolve</app-ui-button
@@ -96,13 +97,15 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 <app-ui-button
                   size="sm"
                   variant="secondary"
+                  icon="user"
                   [disabled]="busyId() === call.id"
                   (click)="openReassign(call)"
                   >Reassign</app-ui-button
                 >
                 <app-ui-button
                   size="sm"
-                  variant="secondary"
+                  variant="danger"
+                  icon="close"
                   [disabled]="busyId() === call.id"
                   (click)="cancelCall(call)"
                   >Cancel</app-ui-button
@@ -118,11 +121,12 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 />
                 <app-ui-button
                   size="sm"
+                  icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
-                <app-ui-button size="sm" variant="secondary" (click)="reassigningId.set('')"
+                <app-ui-button size="sm" variant="secondary" icon="close" (click)="reassigningId.set('')"
                   >Close</app-ui-button
                 >
               </div>
@@ -145,10 +149,11 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
             <div class="row-actions awc-actions">
               <app-ui-button
                 size="sm"
-                variant="secondary"
-                [disabled]="busyId() === call.id"
-                (click)="openReassign(call)"
-                >Assign to</app-ui-button
+                  variant="secondary"
+                  icon="user"
+                  [disabled]="busyId() === call.id"
+                  (click)="openReassign(call)"
+                  >Assign to</app-ui-button
               >
               <app-ui-button
                 size="sm"
@@ -167,11 +172,12 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 />
                 <app-ui-button
                   size="sm"
+                  icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
-                <app-ui-button size="sm" variant="secondary" (click)="reassigningId.set('')"
+                <app-ui-button size="sm" variant="secondary" icon="close" (click)="reassigningId.set('')"
                   >Close</app-ui-button
                 >
               </div>

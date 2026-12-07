@@ -443,11 +443,16 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
               </div>
             </div>
             <footer class="row-actions menu-card__actions">
-              <app-ui-button variant="secondary" size="sm" (click)="toggleAvailability(item)">
+              <app-ui-button
+                [icon]="item.isAvailable ? 'ban' : 'check'"
+                [variant]="item.isAvailable ? 'warning' : 'success'"
+                size="sm"
+                (click)="toggleAvailability(item)"
+              >
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
-              <app-ui-button variant="danger" size="sm" (click)="deleteItem(item)">
-                <app-ui-icon name="trash" [size]="14" /> Delete
+              <app-ui-button icon="trash" variant="danger" size="sm" (click)="deleteItem(item)">
+                Delete
               </app-ui-button>
             </footer>
           </article>
@@ -477,11 +482,16 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
               {{ item.isAvailable ? 'Available' : 'Unavailable' }}
             </app-ui-badge>
             <div class="row-actions menu-row__actions">
-              <app-ui-button variant="secondary" size="sm" (click)="toggleAvailability(item)">
+              <app-ui-button
+                [icon]="item.isAvailable ? 'ban' : 'check'"
+                [variant]="item.isAvailable ? 'warning' : 'success'"
+                size="sm"
+                (click)="toggleAvailability(item)"
+              >
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
-              <app-ui-button variant="danger" size="sm" (click)="deleteItem(item)">
-                <app-ui-icon name="trash" [size]="14" /> Delete
+              <app-ui-button icon="trash" variant="danger" size="sm" (click)="deleteItem(item)">
+                Delete
               </app-ui-button>
             </div>
           </div>

@@ -18,8 +18,10 @@ import {
 import { catchError, of } from 'rxjs';
 import { PermissionDirective } from '../../core/permission.directive';
 import { ToastService } from '../../core/toast.service';
+import { UiBadgeComponent } from '../../ui/badge.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiButtonComponent } from '../../ui/button.component';
+import { UiIconComponent } from '../../ui/icon.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
 import { UiFileUploadComponent } from '../../ui/file-upload.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
@@ -278,7 +280,13 @@ export class StaffPinDialogComponent {
 
 @Component({
   selector: 'app-staff',
-  imports: [PermissionDirective, UiButtonComponent, UiInputComponent],
+  imports: [
+    PermissionDirective,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiIconComponent,
+    UiInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="phead">
@@ -293,7 +301,10 @@ export class StaffPinDialogComponent {
           [value]="search()"
           (valueChange)="search.set($event)"
         />
-        <app-ui-button *appPermission="'create_staff'" (click)="openAddStaffModal()"
+        <app-ui-button
+          *appPermission="'create_staff'"
+          icon="plus"
+          (click)="openAddStaffModal()"
           >Add Staff</app-ui-button
         >
       </div>
@@ -316,12 +327,21 @@ export class StaffPinDialogComponent {
               <tr>
                 <td>{{ user.fullName }}</td>
                 <td>{{ user.email || '—' }}</td>
-                <td>{{ user.role }}</td>
-                <td>{{ user.isActive === false ? 'Inactive' : 'Active' }}</td>
+                <td>
+                  <span class="stf-role"><app-ui-icon name="user" [size]="14" /> {{ user.role }}</span>
+                </td>
+                <td>
+                  <app-ui-badge
+                    [dot]="true"
+                    [tone]="user.isActive === false ? 'bad' : 'good'"
+                    >{{ user.isActive === false ? 'Inactive' : 'Active' }}</app-ui-badge
+                  >
+                </td>
                 <td>
                   <div class="row-actions">
                     <app-ui-button
                       *appPermission="'edit_staff'"
+                      icon="edit"
                       variant="secondary"
                       size="sm"
                       (click)="openEditWaiter(user)"
@@ -329,14 +349,16 @@ export class StaffPinDialogComponent {
                     >
                     <app-ui-button
                       *appPermission="'reset_password'"
-                      variant="secondary"
+                      icon="key"
+                      variant="warning"
                       size="sm"
                       (click)="resetPin(user)"
                       >Reset PIN</app-ui-button
                     >
                     <app-ui-button
                       *appPermission="'edit_staff'"
-                      variant="secondary"
+                      [icon]="user.isActive === false ? 'refresh' : 'power'"
+                      [variant]="user.isActive === false ? 'success' : 'danger'"
                       size="sm"
                       (click)="toggleStatus(user)"
                     >
@@ -344,6 +366,7 @@ export class StaffPinDialogComponent {
                     </app-ui-button>
                     <app-ui-button
                       *appPermission="'delete_staff'"
+                      icon="trash"
                       variant="danger"
                       size="sm"
                       (click)="deleteWaiter(user)"
@@ -371,6 +394,12 @@ export class StaffPinDialogComponent {
     }
     .stf-head app-ui-input {
       min-width: 220px;
+    }
+    .stf-role {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
     }
   `,
 })
