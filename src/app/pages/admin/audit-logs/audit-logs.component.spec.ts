@@ -11,11 +11,12 @@ import {
   provideRouter,
 } from '@angular/router';
 import { AdminApiService, AdminAuditLog, ENVIRONMENT_CONFIG } from '@ombria/shared';
-import { Observable, firstValueFrom, of } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { PermissionService } from '../../../core/permission.service';
 import { superAdminGuard } from '../../../core/super-admin.guard';
+import { ToastService } from '../../../core/toast.service';
 import { AuditLogsComponent } from './audit-logs.component';
 
 describe('AuditLogsComponent', () => {
@@ -101,6 +102,22 @@ describe('AuditLogsComponent', () => {
     const dialog = document.querySelector('.ui-dialog[role="dialog"]');
     expect(dialog?.textContent).toContain('Audit Payload');
     expect(dialog?.textContent).toContain('"total": 5000');
+  });
+
+  it('surfaces a toast when the audit logs fail to load', async () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(adminApi, 'getAdminAuditLogs').mockReturnValue(throwError(() => ({ status: 500 })));
+
+    const fixture = TestBed.createComponent(AuditLogsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const messages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(messages).toContain('Failed to load audit logs');
+    expect(fixture.componentInstance.isLoading()).toBe(false);
   });
 
   it('enforces superAdminGuard on /admin/audit-logs', async () => {

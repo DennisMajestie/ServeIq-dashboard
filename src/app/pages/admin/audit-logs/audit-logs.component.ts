@@ -8,7 +8,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AdminApiService, AdminAuditLog } from '@ombria/shared';
+import { AdminApiService, AdminAuditLog, showApiErrorToast } from '@ombria/shared';
+import { ToastService } from '../../../core/toast.service';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiDateComponent } from '../../../ui/date.component';
 import { UiDialogComponent } from '../../../ui/dialog.component';
@@ -249,6 +250,7 @@ export class AuditPayloadDialogComponent {
 export class AuditLogsComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
 
   readonly String = String;
   readonly logs = signal<AdminAuditLog[]>([]);
@@ -357,7 +359,10 @@ export class AuditLogsComponent implements OnInit {
         });
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load audit logs'), { warn: true });
+      },
     });
   }
 }
