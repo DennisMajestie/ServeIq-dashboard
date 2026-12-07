@@ -143,6 +143,51 @@ describe('PaymentProvidersComponent', () => {
     expect(deleteSpy).toHaveBeenCalledWith('pp-1');
   });
 
+  it('surfaces a load error and guards concurrent toggle/delete per provider', async () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(adminApi, 'listPaymentProviders').mockReturnValue(throwError(() => ({ status: 500 })));
+    const toggleSubject = new Subject<AdminPaymentProvider>();
+    const toggleSpy = vi
+      .spyOn(adminApi, 'updatePaymentProvider')
+      .mockReturnValue(toggleSubject.asObservable());
+    const deleteSubject = new Subject<{ id: string }>();
+    const deleteSpy = vi
+      .spyOn(adminApi, 'deletePaymentProvider')
+      .mockReturnValue(deleteSubject.asObservable());
+
+    const fixture = TestBed.createComponent(PaymentProvidersComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const loadMessages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(loadMessages).toContain('Failed to load payment providers');
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+
+    // Double toggle for the same provider only fires once while in-flight.
+    fixture.componentInstance.toggleActive(sampleProvider);
+    fixture.componentInstance.toggleActive(sampleProvider);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    toggleSubject.next(sampleProvider);
+    toggleSubject.complete();
+    fixture.componentInstance.toggleActive(sampleProvider);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+
+    // Double delete for the same provider only fires the request once.
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const first = fixture.componentInstance.remove(sampleProvider);
+    const second = fixture.componentInstance.remove(sampleProvider);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    deleteSubject.next({ id: 'pp-1' });
+    deleteSubject.complete();
+    await Promise.all([first, second]);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('surfaces errors via ToastService and enforces superAdminGuard', async () => {
     const adminApi = TestBed.inject(AdminApiService);
     const toasts = TestBed.inject(ToastService);

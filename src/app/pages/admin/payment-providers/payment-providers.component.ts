@@ -1,6 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { AdminApiService, AdminPaymentProvider } from '@ombria/shared';
+import { AdminApiService, AdminPaymentProvider, showApiErrorToast } from '@ombria/shared';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -384,6 +384,8 @@ export class PaymentProvidersComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
+  private readonly busyIds = new Set<string>();
+
   readonly providers = signal<AdminPaymentProvider[]>([]);
   readonly isLoading = signal(true);
 
@@ -420,13 +422,24 @@ export class PaymentProvidersComponent implements OnInit {
   }
 
   toggleActive(p: AdminPaymentProvider): void {
+    // Guard against concurrent toggles for the same provider (double-click).
+    if (this.busyIds.has(p.id)) return;
+    this.busyIds.add(p.id);
     this.adminApi.updatePaymentProvider(p.id, { is_active: !this.isActive(p) }).subscribe({
-      next: () => this.load(),
-      error: () => this.toasts.toast('Update Failed', { warn: true }),
+      next: () => {
+        this.busyIds.delete(p.id);
+        this.load();
+      },
+      error: () => {
+        this.busyIds.delete(p.id);
+        this.toasts.toast('Update Failed', { warn: true });
+      },
     });
   }
 
   async remove(p: AdminPaymentProvider): Promise<void> {
+    // Guard against concurrent deletes for the same provider (double-click).
+    if (this.busyIds.has(p.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete provider?',
       message: `"${p.label}" will be removed from the platform. Branches that configured it keep their keys but it will no longer be available for new branches.`,
@@ -435,13 +448,19 @@ export class PaymentProvidersComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
+    if (this.busyIds.has(p.id)) return;
+    this.busyIds.add(p.id);
 
     this.adminApi.deletePaymentProvider(p.id).subscribe({
       next: () => {
+        this.busyIds.delete(p.id);
         this.toasts.toast('Provider Deleted');
         this.load();
       },
-      error: () => this.toasts.toast('Delete Failed', { warn: true }),
+      error: () => {
+        this.busyIds.delete(p.id);
+        this.toasts.toast('Delete Failed', { warn: true });
+      },
     });
   }
 
@@ -452,7 +471,12 @@ export class PaymentProvidersComponent implements OnInit {
         this.providers.set(Array.isArray(list) ? list : []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load payment providers'), {
+          warn: true,
+        });
+      },
     });
   }
 }
