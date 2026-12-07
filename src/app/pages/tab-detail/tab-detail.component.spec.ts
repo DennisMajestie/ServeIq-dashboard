@@ -19,7 +19,7 @@ import {
   Tab,
   TabsApiService,
 } from '@ombria/shared';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { PermissionService } from '../../core/permission.service';
@@ -160,14 +160,16 @@ describe('TabDetailComponent', () => {
     };
   }
 
-  it('fires all five loaders once, filters client-side lists, and keeps the skeleton forever', async () => {
+  it('fires all five loaders once, filters client-side lists, and clears the skeleton once loaded (defect #30)', async () => {
     const { businessSpy, getTabSpy, getByTabSpy, getTablesSpy, getAllTabsSpy } = stubLoaders();
     const fixture = TestBed.createComponent(TabDetailComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(businessSpy).toHaveBeenCalledTimes(1);
+    // Once from the page's settings load, once from CurrencyContextService when
+    // <app-money> first renders (now that the skeleton clears).
+    expect(businessSpy).toHaveBeenCalledTimes(2);
     expect(getTabSpy).toHaveBeenCalledWith('tab-1');
     expect(getByTabSpy).toHaveBeenCalledWith('tab-1');
     expect(getTablesSpy).toHaveBeenCalledTimes(1);
@@ -178,10 +180,52 @@ describe('TabDetailComponent', () => {
     expect(fixture.componentInstance.openTabs().map((t) => t.id)).toEqual(['tab-2']);
     expect(fixture.componentInstance.serviceChargePercent()).toBe(10);
 
-    expect(fixture.componentInstance.isLoading()).toBe(true);
+    expect(fixture.componentInstance.isLoading()).toBe(false);
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.td-loading')).not.toBeNull();
-    expect(host.querySelector('app-tab-orders-table')).toBeNull();
+    expect(host.querySelector('.td-loading')).toBeNull();
+    expect(host.querySelector('app-tab-orders-table')).not.toBeNull();
+  });
+
+  it('keeps the skeleton until both the tab and its orders have settled (defect #30)', async () => {
+    const { getTabSpy, getByTabSpy } = stubLoaders();
+    const tab$ = new Subject<Tab>();
+    const orders$ = new Subject<OrderItem[]>();
+    getTabSpy.mockReturnValue(tab$);
+    getByTabSpy.mockReturnValue(orders$);
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+
+    tab$.next(sampleTab);
+    tab$.complete();
+    expect(fixture.componentInstance.isLoading()).toBe(true);
+
+    orders$.next([order]);
+    orders$.complete();
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+  });
+
+  it('surfaces load errors and still clears the skeleton (defect #30)', async () => {
+    const { getTabSpy, getByTabSpy, getTablesSpy, getAllTabsSpy, businessSpy } = stubLoaders();
+    const failure = () =>
+      throwError(() => ({ statusCode: 500, serverMessage: 'Tab service down' }));
+    getTabSpy.mockReturnValue(failure());
+    getByTabSpy.mockReturnValue(failure());
+    getTablesSpy.mockReturnValue(failure());
+    getAllTabsSpy.mockReturnValue(failure());
+    businessSpy.mockReturnValue(failure());
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+    expect(fixture.componentInstance.orders()).toEqual([]);
+    expect(toastSpy).toHaveBeenCalledTimes(5);
+    for (const call of toastSpy.mock.calls) {
+      expect(call).toEqual(['Tab service down', { warn: true }]);
+    }
   });
 
   it('renders money only through app-money and preserves the stated totals', async () => {

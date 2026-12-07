@@ -21,7 +21,7 @@ import {
   TabsApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of, tap } from 'rxjs';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
@@ -151,8 +151,11 @@ export class TabDetailComponent implements OnInit {
   ngOnInit(): void {
     this.tabId = this.route.snapshot.paramMap.get('id') || '';
     this.loadBusinessSettings();
-    this.loadTab();
-    this.loadOrders();
+    // The skeleton covers the tab and its orders; clear it once both have settled,
+    // whether they succeeded or failed (defect #30).
+    forkJoin([this.loadTab(), this.loadOrders()])
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe();
     this.loadAvailableTables();
     this.loadOpenTabs();
   }
@@ -160,7 +163,11 @@ export class TabDetailComponent implements OnInit {
   private loadBusinessSettings(): void {
     this.businessApi
       .getBusiness()
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError((err: unknown) =>
+          this.loadFailed(err, 'Could not load business settings', null),
+        ),
+      )
       .subscribe((business) => {
         if (business?.serviceChargePercent != null) {
           this.serviceChargePercent.set(business.serviceChargePercent);
@@ -168,26 +175,35 @@ export class TabDetailComponent implements OnInit {
       });
   }
 
-  private loadTab(): void {
-    this.tabsApi
-      .getTab(this.tabId)
-      .pipe(catchError(() => of(null)))
-      .subscribe((tab) => {
+  private loadTab(): Observable<unknown> {
+    return this.tabsApi.getTab(this.tabId).pipe(
+      catchError((err: unknown) => this.loadFailed(err, 'Could not load this tab', null)),
+      tap((tab) => {
         if (tab) this.tab.set(tab);
-      });
+      }),
+    );
   }
 
-  private loadOrders(): void {
-    this.ordersApi
-      .getByTab(this.tabId)
-      .pipe(catchError(() => of([] as OrderItem[])))
-      .subscribe((orders) => this.orders.set(orders ?? []));
+  private loadOrders(): Observable<unknown> {
+    return this.ordersApi.getByTab(this.tabId).pipe(
+      catchError((err: unknown) =>
+        this.loadFailed(err, 'Could not load orders for this tab', [] as OrderItem[]),
+      ),
+      tap((orders) => this.orders.set(orders ?? [])),
+    );
+  }
+
+  private loadFailed<T>(err: unknown, fallback: string, value: T): Observable<T> {
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+    return of(value);
   }
 
   private loadAvailableTables(): void {
     this.tablesApi
       .getAllTables()
-      .pipe(catchError(() => of([] as Table[])))
+      .pipe(
+        catchError((err: unknown) => this.loadFailed(err, 'Could not load tables', [] as Table[])),
+      )
       .subscribe((tables) =>
         this.availableTables.set((tables ?? []).filter((t) => t.status === 'available')),
       );
@@ -196,7 +212,9 @@ export class TabDetailComponent implements OnInit {
   private loadOpenTabs(): void {
     this.tabsApi
       .getAllTabs({ status: 'open' })
-      .pipe(catchError(() => of([] as Tab[])))
+      .pipe(
+        catchError((err: unknown) => this.loadFailed(err, 'Could not load open tabs', [] as Tab[])),
+      )
       .subscribe((tabs) =>
         this.openTabs.set(
           ((tabs ?? []) as OpenTabView[]).filter(

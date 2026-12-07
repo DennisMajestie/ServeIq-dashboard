@@ -95,6 +95,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 10 (E4) | 2026-12-07 | phase-10-wave-e4 (not created — Git unavailable) | Pass, 456.01 kB, no warnings | Pass | Pass, 181/181 | No |
 | 11a (parity audit) | 2026-12-07 | — (uncommitted working tree) | Pass, 457.12 kB, no warnings | Pass | Pass, 183/183 | No |
 | 11b (defect hardening) | 2026-12-07 | main @ 31eb4f9 (baseline; Git initialised after the fixes, so no per-fix commits) | Pass, 459.38 kB, no warnings | Pass | Pass, 231/231 | No |
+| 11b (#30) | 2026-12-07 | phase-11b-defect-30 | Pass, 459.38 kB, no warnings | Pass | Pass, 233/233 | No |
 
 ## Phase 1 summary
 
@@ -280,6 +281,7 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | 6 | Dashboard re-showed the skeleton on every 30 s poll | Skeleton now shows only on the initial load. |
 | 9–19 | Departments, Suppliers, Riders, Reviews, Notifications, Customers, Reservations, Audit Logs, Admin Feedback, Plans, Payment Providers | Load errors now surface via `showApiErrorToast` + `ToastService`; per-row in-flight guards added for toggle/delete/mark/status mutations. |
 | 20 | Ads `deleteAd()` had no in-flight guard | Added a per-ad in-flight guard (double-click protection). |
+| 30 | Tab Detail skeleton never cleared; loads swallowed errors | Skeleton clears once the tab and its orders settle; all five loads surface errors. Approved 2026-12-07. |
 
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 
