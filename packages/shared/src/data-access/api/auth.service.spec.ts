@@ -135,4 +135,55 @@ describe('AuthService', () => {
       expect(tokenValues).toContain(null);
     });
   });
+
+  describe('refreshToken', () => {
+    it('errors when no refresh token is available', () => {
+      let error: Error | undefined;
+      service.refreshToken().subscribe({ error: (e) => (error = e) });
+
+      expect(error?.message).toBe('No refresh token available');
+    });
+
+    it('persists the refresh token returned by login', () => {
+      service.login('a@b.com', 'pw').subscribe();
+      httpMock.expectOne('https://test-api.com/api/v1/auth/login').flush({
+        data: { access_token: 'access-token-xyz', refresh_token: 'refresh-token-abc' },
+      });
+
+      expect(localStorage.getItem('serveiq_admin_refresh_token')).toBe('refresh-token-abc');
+    });
+
+    it('sends the stored refresh token, not the access token', () => {
+      service.login('a@b.com', 'pw').subscribe();
+      httpMock.expectOne('https://test-api.com/api/v1/auth/login').flush({
+        data: { access_token: 'access-token-xyz', refresh_token: 'refresh-token-abc' },
+      });
+
+      service.refreshToken().subscribe();
+
+      const req = httpMock.expectOne('https://test-api.com/api/v1/auth/refresh');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ refresh_token: 'refresh-token-abc' });
+      req.flush({ data: { access_token: 'new-access', refresh_token: 'new-refresh' } });
+
+      expect(service.getToken()).toBe('new-access');
+      expect(localStorage.getItem('serveiq_admin_refresh_token')).toBe('new-refresh');
+    });
+  });
+
+  describe('serverLogout', () => {
+    it('sends the stored refresh token', () => {
+      service.login('a@b.com', 'pw').subscribe();
+      httpMock.expectOne('https://test-api.com/api/v1/auth/login').flush({
+        data: { access_token: 'access-token-xyz', refresh_token: 'refresh-token-abc' },
+      });
+
+      service.serverLogout().subscribe();
+
+      const req = httpMock.expectOne('https://test-api.com/api/v1/auth/logout');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ refresh_token: 'refresh-token-abc' });
+      req.flush(null);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, map, tap } from 'rxjs';
+import { BehaviorSubject, Observable, map, tap, throwError } from 'rxjs';
 import { ENVIRONMENT_CONFIG, EnvironmentConfig } from './environment.token';
 import { RegisterRequest, RegisterResponse, ForgotPasswordRequest, ResetPasswordRequest, VerifyEmailRequest } from '../../models';
 
@@ -8,6 +8,7 @@ export interface AuthResponse {
   success: boolean;
   data: {
     access_token: string;
+    refresh_token?: string;
     user?: any;
     business?: {
       id: string;
@@ -40,9 +41,13 @@ export interface MeResponse {
 
 let _adminToken: string | null = null;
 let _staffToken: string | null = null;
+let _adminRefreshToken: string | null = null;
+let _staffRefreshToken: string | null = null;
 
 const STAFF_TOKEN_KEY = 'serveiq_staff_token';
 const ADMIN_TOKEN_KEY = 'serveiq_admin_token';
+const STAFF_REFRESH_TOKEN_KEY = 'serveiq_staff_refresh_token';
+const ADMIN_REFRESH_TOKEN_KEY = 'serveiq_admin_refresh_token';
 
 function persistStaffToken(token: string | null) {
   if (token) localStorage.setItem(STAFF_TOKEN_KEY, token);
@@ -52,6 +57,16 @@ function persistStaffToken(token: string | null) {
 function persistAdminToken(token: string | null) {
   if (token) localStorage.setItem(ADMIN_TOKEN_KEY, token);
   else localStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+function persistStaffRefreshToken(token: string | null) {
+  if (token) localStorage.setItem(STAFF_REFRESH_TOKEN_KEY, token);
+  else localStorage.removeItem(STAFF_REFRESH_TOKEN_KEY);
+}
+
+function persistAdminRefreshToken(token: string | null) {
+  if (token) localStorage.setItem(ADMIN_REFRESH_TOKEN_KEY, token);
+  else localStorage.removeItem(ADMIN_REFRESH_TOKEN_KEY);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -67,6 +82,8 @@ export class AuthService {
     // (critical for the offline PWA where the shell is served from cache).
     _staffToken = localStorage.getItem(STAFF_TOKEN_KEY) || _staffToken;
     _adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || _adminToken;
+    _staffRefreshToken = localStorage.getItem(STAFF_REFRESH_TOKEN_KEY) || _staffRefreshToken;
+    _adminRefreshToken = localStorage.getItem(ADMIN_REFRESH_TOKEN_KEY) || _adminRefreshToken;
     const restored = _staffToken || _adminToken;
     if (restored) this.tokenSubject.next(restored);
   }
@@ -83,6 +100,25 @@ export class AuthService {
     return _staffToken || _adminToken
       || localStorage.getItem(STAFF_TOKEN_KEY)
       || localStorage.getItem(ADMIN_TOKEN_KEY);
+  }
+
+  /** Persist the refresh token issued alongside an access token. */
+  private storeRefreshToken(token: string | null | undefined, isStaff: boolean): void {
+    if (!token) return;
+    if (isStaff) {
+      _staffRefreshToken = token;
+      persistStaffRefreshToken(token);
+    } else {
+      _adminRefreshToken = token;
+      persistAdminRefreshToken(token);
+    }
+  }
+
+  /** Read the refresh token for the active session (staff takes precedence). */
+  private getRefreshToken(isStaff: boolean): string | null {
+    return isStaff
+      ? (_staffRefreshToken || localStorage.getItem(STAFF_REFRESH_TOKEN_KEY))
+      : (_adminRefreshToken || localStorage.getItem(ADMIN_REFRESH_TOKEN_KEY));
   }
 
   /** Decode the signed JWT payload to read the authoritative role claim */
@@ -136,6 +172,7 @@ export class AuthService {
         if (token) {
           _adminToken = token;
           persistAdminToken(token);
+          this.storeRefreshToken(data.refresh_token, false);
 
           const branchId = data.branch?.id ||
                            data.branchId ||
@@ -202,6 +239,7 @@ export class AuthService {
         if (token) {
           _adminToken = token;
           persistAdminToken(token);
+          this.storeRefreshToken(resData.refresh_token, false);
           this.tokenSubject.next(token);
         }
       })
@@ -224,6 +262,7 @@ export class AuthService {
         if (token) {
           _staffToken = token;
           persistStaffToken(token);
+          this.storeRefreshToken(resData.refresh_token, true);
           this.tokenSubject.next(token);
         }
         if (branchId && branchId !== 'default-branch') {
@@ -247,12 +286,16 @@ export class AuthService {
     return this.http.post<{ url: string }>(`${this.apiUrl}/api/v1/upload`, formData);
   }
 
-  /** Refresh the access token using the refresh token */
+  /** Refresh the access token using the refresh token issued at login */
   refreshToken(): Observable<AuthResponse> {
-    const currentToken = this.getToken();
     const isStaff = !!_staffToken;
-    
-    return this.http.post<AuthResponse>(`${this.apiUrl}/api/v1/auth/refresh`, { refresh_token: currentToken }, { withCredentials: true }).pipe(
+    const refreshToken = this.getRefreshToken(isStaff);
+
+    if (!refreshToken) {
+      return throwError(() => new Error('No refresh token available'));
+    }
+
+    return this.http.post<AuthResponse>(`${this.apiUrl}/api/v1/auth/refresh`, { refresh_token: refreshToken }, { withCredentials: true }).pipe(
       tap(response => {
         const token = response.data?.access_token;
         if (token) {
@@ -265,12 +308,13 @@ export class AuthService {
           }
           this.tokenSubject.next(token);
         }
+        this.storeRefreshToken(response.data?.refresh_token, isStaff);
       })
     );
   }
 
   serverLogout(): Observable<void> {
-    const refreshToken = this.getToken() || '';
+    const refreshToken = this.getRefreshToken(!!_staffToken) || '';
     return this.http.post<void>(`${this.apiUrl}/api/v1/auth/logout`, { refresh_token: refreshToken }, { withCredentials: true });
   }
 
@@ -304,6 +348,7 @@ export class AuthService {
 
           _adminToken = token;
           persistAdminToken(token);
+          this.storeRefreshToken(data.refresh_token, false);
           localStorage.setItem('businessId', businessId);
           const responseBranchId = data.branchId;
           if (responseBranchId) {
@@ -349,8 +394,12 @@ export class AuthService {
   logout() {
     _adminToken = null;
     _staffToken = null;
+    _adminRefreshToken = null;
+    _staffRefreshToken = null;
     persistAdminToken(null);
     persistStaffToken(null);
+    persistAdminRefreshToken(null);
+    persistStaffRefreshToken(null);
     localStorage.removeItem('userRole');
     localStorage.removeItem('businessId');
     localStorage.removeItem('businessName');
