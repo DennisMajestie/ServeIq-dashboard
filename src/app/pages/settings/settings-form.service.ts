@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, WritableSignal, inject, signal } from '@angular/core';
 import {
   AuthService,
   Branch,
@@ -13,6 +13,8 @@ import {
   getCountryByCode,
   showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
+import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 
 @Injectable({ providedIn: 'root' })
@@ -24,6 +26,7 @@ export class SettingsFormService {
   private readonly uploads = inject(UploadApiService);
   private readonly auth = inject(AuthService);
   private readonly toasts = inject(ToastService);
+  private readonly branchContext = inject(BranchContextService);
 
   readonly branches = signal<readonly Branch[]>([]);
   readonly business = signal<Business | null>(null);
@@ -34,15 +37,33 @@ export class SettingsFormService {
   readonly kdsBranch = signal('');
   readonly saving = signal(false);
   readonly kdsLoading = signal(false);
+  readonly sendingCode = signal(false);
+  readonly verifying = signal(false);
+  /** Ids with a request in flight, used to disable the row action that started it. */
+  readonly deletingBranchIds = signal<ReadonlySet<string>>(new Set());
+  readonly pinResetIds = signal<ReadonlySet<string>>(new Set());
+  readonly statusChangeIds = signal<ReadonlySet<string>>(new Set());
 
   loadAll(): void {
     this.branchesApi.list().subscribe({
       next: (rows) => this.branches.set(rows ?? []),
-      error: () => this.branches.set([]),
+      error: (err) => {
+        this.branches.set([]);
+        this.warn(err, 'Could not load branches');
+      },
     });
-    this.businessApi.getBusiness().subscribe({ next: (business) => this.business.set(business) });
-    this.users.getMe().subscribe({ next: (user) => this.profile.set(user as User) });
-    this.users.listStaff().subscribe({ next: (rows) => this.staff.set(rows ?? []) });
+    this.businessApi.getBusiness().subscribe({
+      next: (business) => this.business.set(business),
+      error: (err) => this.warn(err, 'Could not load business details'),
+    });
+    this.users.getMe().subscribe({
+      next: (user) => this.profile.set(user as User),
+      error: (err) => this.warn(err, 'Could not load your profile'),
+    });
+    this.users.listStaff().subscribe({
+      next: (rows) => this.staff.set(rows ?? []),
+      error: (err) => this.warn(err, 'Could not load staff'),
+    });
   }
 
   branchFor(id: string): Branch | undefined {
@@ -50,7 +71,7 @@ export class SettingsFormService {
   }
 
   selectedBranchId(): string {
-    return localStorage.getItem('activeBranchId') || this.branches()[0]?.id || '';
+    return this.branchContext.activeBranchId() || this.branches()[0]?.id || '';
   }
 
   saveBusiness(payload: Partial<Business>, done: () => void): void {
@@ -102,11 +123,17 @@ export class SettingsFormService {
         this.kdsEnabled.set(flags['kds_enabled'] === true);
         this.kdsLoading.set(false);
       },
-      error: () => this.kdsLoading.set(false),
+      error: (err) => {
+        this.kdsLoading.set(false);
+        this.warn(err, 'Could not load kitchen display settings');
+      },
     });
     this.departmentsApi.getAll(false, branchId).subscribe({
       next: (rows) => this.departments.set(rows ?? []),
-      error: () => this.departments.set([]),
+      error: (err) => {
+        this.departments.set([]);
+        this.warn(err, 'Could not load departments');
+      },
     });
   }
 
@@ -150,7 +177,7 @@ export class SettingsFormService {
     if (!id) return;
     this.branchesApi.getById(id).subscribe({
       next: (branch) => onLoad(branch),
-      error: () => undefined,
+      error: (err) => this.warn(err, 'Could not load branch settings'),
     });
   }
 
@@ -179,14 +206,19 @@ export class SettingsFormService {
   }
 
   deleteBranch(id: string, done: () => void): void {
-    this.branchesApi.removeBranch(id).subscribe({
-      next: () => {
-        this.toasts.toast('Branch deleted');
-        this.reloadBranches(done);
-      },
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not delete branch'), { warn: true }),
-    });
+    if (this.deletingBranchIds().has(id)) return;
+    this.track(this.deletingBranchIds, id, true);
+    this.branchesApi
+      .removeBranch(id)
+      .pipe(finalize(() => this.track(this.deletingBranchIds, id, false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Branch deleted');
+          this.reloadBranches(done);
+        },
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not delete branch'), { warn: true }),
+      });
   }
 
   private reloadBranches(done: () => void): void {
@@ -195,14 +227,15 @@ export class SettingsFormService {
         this.branches.set(rows ?? []);
         done();
       },
-      error: () => undefined,
+      error: (err) => this.warn(err, 'Could not reload branches'),
     });
   }
 
   uploadLogo(file: File, done: (url: string) => void): void {
-    this.uploads
-      .uploadFile(file)
-      .subscribe({ next: (result) => done(result.url), error: () => undefined });
+    this.uploads.uploadFile(file).subscribe({
+      next: (result) => done(result.url),
+      error: (err) => this.warn(err, 'Could not upload logo. Branding was not saved.'),
+    });
   }
 
   createWaiter(payload: any, done: () => void): void {
@@ -217,27 +250,42 @@ export class SettingsFormService {
   }
 
   resetPin(id: string, done: (pin: string) => void): void {
-    this.users.resetStaffPin(id, '').subscribe({
-      next: () => done('0000'),
-      error: () => this.toasts.toast('Could not reset PIN', { warn: true }),
-    });
+    if (this.pinResetIds().has(id)) return;
+    this.track(this.pinResetIds, id, true);
+    this.users
+      .resetStaffPin(id, '')
+      .pipe(finalize(() => this.track(this.pinResetIds, id, false)))
+      .subscribe({
+        next: () => done('0000'),
+        error: (err) => this.warn(err, 'Could not reset PIN'),
+      });
   }
 
   reactivate(id: string, done: () => void): void {
-    this.users.reactivateUser(id).subscribe({
-      next: () => done(),
-      error: () => this.toasts.toast('Could not reactivate staff member', { warn: true }),
-    });
+    if (this.statusChangeIds().has(id)) return;
+    this.track(this.statusChangeIds, id, true);
+    this.users
+      .reactivateUser(id)
+      .pipe(finalize(() => this.track(this.statusChangeIds, id, false)))
+      .subscribe({
+        next: () => done(),
+        error: (err) => this.warn(err, 'Could not reactivate staff member'),
+      });
   }
 
   deactivate(id: string, done: () => void): void {
-    this.users.deactivateUser(id).subscribe({
-      next: () => {
-        this.toasts.toast('Staff member deactivated');
-        this.reloadStaff(done);
-      },
-      error: () => this.toasts.toast('Could not deactivate staff member', { warn: true }),
-    });
+    if (this.statusChangeIds().has(id)) return;
+    this.track(this.statusChangeIds, id, true);
+    this.users
+      .deactivateUser(id)
+      .pipe(finalize(() => this.track(this.statusChangeIds, id, false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Staff member deactivated');
+          this.reloadStaff(done);
+        },
+        error: (err) => this.warn(err, 'Could not deactivate staff member'),
+      });
   }
 
   private reloadStaff(done: () => void): void {
@@ -246,7 +294,7 @@ export class SettingsFormService {
         this.staff.set(rows ?? []);
         done();
       },
-      error: () => undefined,
+      error: (err) => this.warn(err, 'Could not reload staff'),
     });
   }
 
@@ -262,14 +310,19 @@ export class SettingsFormService {
   }
 
   sendCode(done: () => void): void {
-    this.auth.sendVerification().subscribe({
-      next: () => {
-        done();
-        this.toasts.toast('Verification code sent');
-      },
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not send code'), { warn: true }),
-    });
+    if (this.sendingCode()) return;
+    this.sendingCode.set(true);
+    this.auth
+      .sendVerification()
+      .pipe(finalize(() => this.sendingCode.set(false)))
+      .subscribe({
+        next: () => {
+          done();
+          this.toasts.toast('Verification code sent');
+        },
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not send code'), { warn: true }),
+      });
   }
 
   sendVerification(): void {
@@ -281,13 +334,31 @@ export class SettingsFormService {
   }
 
   verifyEmail(otp: string, done: () => void): void {
-    this.auth.verifyEmail({ otp }).subscribe({
-      next: () => {
-        this.toasts.toast('Email verified');
-        done();
-      },
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not verify email'), { warn: true }),
+    if (this.verifying()) return;
+    this.verifying.set(true);
+    this.auth
+      .verifyEmail({ otp })
+      .pipe(finalize(() => this.verifying.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Email verified');
+          done();
+        },
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not verify email'), { warn: true }),
+      });
+  }
+
+  private warn(err: unknown, fallback: string): void {
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+  }
+
+  private track(ids: WritableSignal<ReadonlySet<string>>, id: string, busy: boolean): void {
+    ids.update((current) => {
+      const next = new Set(current);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 }

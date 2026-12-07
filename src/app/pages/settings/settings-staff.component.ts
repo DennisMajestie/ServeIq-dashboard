@@ -23,10 +23,21 @@ import { SettingsFormService } from './settings-form.service';
             <span class="muted">{{ user.email }}</span>
             <span>{{ user.isActive === false ? 'Inactive' : 'Active' }}</span>
             <div class="set-actions">
-              <app-ui-button size="sm" variant="ghost" (click)="resetPin(user)"
+              <app-ui-button
+                size="sm"
+                variant="ghost"
+                [disabled]="settings.pinResetIds().has(user.id)"
+                [loading]="settings.pinResetIds().has(user.id)"
+                (click)="resetPin(user)"
                 >Reset PIN</app-ui-button
               >
-              <app-ui-button size="sm" variant="ghost" (click)="toggle(user)">
+              <app-ui-button
+                size="sm"
+                variant="ghost"
+                [disabled]="settings.statusChangeIds().has(user.id)"
+                [loading]="settings.statusChangeIds().has(user.id)"
+                (click)="toggle(user)"
+              >
                 {{ user.isActive === false ? 'Activate' : 'Deactivate' }}
               </app-ui-button>
             </div>
@@ -82,6 +93,7 @@ export class SettingsStaffComponent {
   }
 
   resetPin(user: { id: string }): void {
+    if (this.settings.pinResetIds().has(user.id)) return;
     void this.dialogs
       .confirm({
         title: 'Reset PIN?',
@@ -97,6 +109,7 @@ export class SettingsStaffComponent {
   }
 
   toggle(user: { id: string; isActive?: boolean }): void {
+    if (this.settings.statusChangeIds().has(user.id)) return;
     if (user.isActive === false) {
       this.settings.reactivate(user.id, () => this.settings.loadAll());
       return;

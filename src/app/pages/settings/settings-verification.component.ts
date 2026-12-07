@@ -24,7 +24,9 @@ import { SettingsFormService } from './settings-form.service';
             <app-ui-form-field label="Verification code" for="ver-code">
               <app-ui-input id="ver-code" [value]="code()" (valueChange)="code.set($event)" />
             </app-ui-form-field>
-            <app-ui-button (click)="verify()">Verify</app-ui-button>
+            <app-ui-button [disabled]="settings.verifying() || !code()" (click)="verify()">
+              {{ settings.verifying() ? 'Verifying...' : 'Verify' }}
+            </app-ui-button>
           }
         }
       </div>
@@ -53,22 +55,18 @@ export class SettingsVerificationComponent {
   readonly settings = inject(SettingsFormService);
   readonly email = computed(() => this.settings.profile()?.email ?? '');
   readonly code = signal('');
-  readonly sending = signal(false);
+  readonly sending = this.settings.sendingCode;
   readonly sent = signal(false);
   readonly verified = signal(false);
 
   send(): void {
     if (this.sending()) return;
-    this.sending.set(true);
-    this.settings.sendCode(() => {
-      this.sending.set(false);
-      this.sent.set(true);
-    });
+    this.settings.sendCode(() => this.sent.set(true));
   }
 
   verify(): void {
     const otp = this.code();
-    if (!otp) return;
+    if (!otp || this.settings.verifying()) return;
     this.settings.verifyEmail(otp, () => this.verified.set(true));
   }
 }

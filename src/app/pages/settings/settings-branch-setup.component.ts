@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import { Branch, Business, COUNTRIES } from '@ombria/shared';
 import { DialogService } from '../../ui/dialog.service';
+import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 
 import { UiButtonComponent } from '../../ui/button.component';
@@ -107,7 +108,12 @@ import { SettingsFormService } from './settings-form.service';
               <app-ui-button size="sm" variant="ghost" (click)="editBranch(branch)"
                 >Edit</app-ui-button
               >
-              <app-ui-button size="sm" variant="ghost" (click)="deleteBranch(branch)"
+              <app-ui-button
+                size="sm"
+                variant="ghost"
+                [disabled]="kds.deletingBranchIds().has(branch.id)"
+                [loading]="kds.deletingBranchIds().has(branch.id)"
+                (click)="deleteBranch(branch)"
                 >Delete</app-ui-button
               >
             </div>
@@ -235,6 +241,7 @@ export class SettingsBranchSetupComponent {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly branchContext = inject(BranchContextService);
   readonly countryOptions: readonly UiOption[] = COUNTRIES.map((country) => ({
     value: country.code,
     label: country.name,
@@ -305,6 +312,7 @@ export class SettingsBranchSetupComponent {
         localStorage.setItem('activeBranchId', id);
         localStorage.setItem('branchId', id);
         localStorage.setItem('branchName', branch?.name ?? '');
+        this.branchContext.syncFromStorage();
         void this.router.navigate(['/dashboard']);
       });
   }
@@ -357,6 +365,7 @@ export class SettingsBranchSetupComponent {
   }
 
   deleteBranch(branch: Branch): void {
+    if (this.kds.deletingBranchIds().has(branch.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete branch?',
