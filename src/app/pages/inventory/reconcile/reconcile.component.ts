@@ -131,16 +131,6 @@ export class ReconcileResultDialogComponent {
     }
   `,
 })
-const RECONCILE_DRAFT_KEY = 'reconcile_draft_id';
-
-function readOrCreateReconcileId(): string {
-  const existing = sessionStorage.getItem(RECONCILE_DRAFT_KEY);
-  if (existing) return existing;
-  const fresh = crypto.randomUUID();
-  sessionStorage.setItem(RECONCILE_DRAFT_KEY, fresh);
-  return fresh;
-}
-
 export class ReconcileComponent implements OnInit {
   private readonly api = inject(InventoryApiService);
   private readonly dialogs = inject(DialogService);
@@ -211,4 +201,14 @@ export class ReconcileComponent implements OnInit {
       },
     });
   }
+}
+
+const RECONCILE_DRAFT_KEY = 'reconcile_draft_id';
+
+function readOrCreateReconcileId(): string {
+  const existing = sessionStorage.getItem(RECONCILE_DRAFT_KEY);
+  if (existing) return existing;
+  const fresh = crypto.randomUUID();
+  sessionStorage.setItem(RECONCILE_DRAFT_KEY, fresh);
+  return fresh;
 }
