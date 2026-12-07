@@ -8,13 +8,19 @@ import {
   ENVIRONMENT_CONFIG,
   RidersApiService,
 } from '@ombria/shared';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../core/toast.service';
 import { DeliveryBoardComponent } from './delivery-board.component';
 
 describe('DeliveryBoardComponent', () => {
+  const apiError = (message: string) => ({
+    message: 'Server Error 409: Conflict',
+    statusCode: 409,
+    serverMessage: message,
+    timestamp: new Date().toISOString(),
+  });
   const job: DeliveryJob = {
     id: 'd-1',
     tabId: 'tab-1',
@@ -106,5 +112,69 @@ describe('DeliveryBoardComponent', () => {
     pending.complete();
     expect(localStorage.getItem('rider_online')).toBe('true');
     expect(fixture.componentInstance.togglingOnline()).toBe(false);
+  });
+
+  it('surfaces an available() load error once per failure streak', () => {
+    const api = stubApis();
+    api.available.mockReturnValue(throwError(() => apiError('Rider profile not found')));
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    const fixture = TestBed.createComponent(DeliveryBoardComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.loadJobs();
+    fixture.destroy();
+
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith('Rider profile not found', { warn: true });
+  });
+
+  it('surfaces the backend message from a flat ApiError and releases the accept guard', () => {
+    const api = stubApis();
+    api.accept.mockReturnValue(throwError(() => apiError('Delivery already accepted')));
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    const fixture = TestBed.createComponent(DeliveryBoardComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.accept(job);
+    fixture.destroy();
+    expect(toast).toHaveBeenCalledWith('Delivery already accepted', { warn: true });
+    expect(fixture.componentInstance.accepting()).toBe('');
+  });
+
+  it('releases the toggle guard and keeps the online state when the toggle fails', () => {
+    const api = stubApis();
+    api.toggle.mockReturnValue(throwError(() => apiError('Rider account inactive')));
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    const fixture = TestBed.createComponent(DeliveryBoardComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleOnline();
+    fixture.destroy();
+    expect(toast).toHaveBeenCalledWith('Rider account inactive', { warn: true });
+    expect(fixture.componentInstance.togglingOnline()).toBe(false);
+    expect(fixture.componentInstance.isOnline()).toBe(false);
+    expect(localStorage.getItem('rider_online')).toBeNull();
+  });
+
+  it('fires one handed-over request on double click and releases the guard on error', () => {
+    const api = stubApis();
+    const pending = new Subject<DeliveryJob>();
+    api.deliver.mockReturnValue(pending.asObservable());
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    const fixture = TestBed.createComponent(DeliveryBoardComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.deliver(job);
+    fixture.componentInstance.deliver(job);
+    expect(api.deliver).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.delivering()).toBe('d-1');
+    pending.error(apiError('Delivery is not assigned to you'));
+    fixture.destroy();
+    expect(fixture.componentInstance.delivering()).toBe('');
+    expect(toast).toHaveBeenCalledWith('Delivery is not assigned to you', { warn: true });
   });
 });

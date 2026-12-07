@@ -13,6 +13,7 @@ import {
   RidersApiService,
   showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -83,7 +84,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
               <span>You earn <app-money [kobo]="job.payoutKobo" /></span>
             </div>
             <app-ui-button
-              [disabled]="accepting() === job.id"
+              [disabled]="!!accepting()"
               [loading]="accepting() === job.id"
               (click)="accept(job)"
             >
@@ -114,7 +115,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             }
             @if (job.status === 'accepted' || job.status === 'out_for_delivery') {
               <app-ui-button
-                [disabled]="delivering() === job.id"
+                [disabled]="!!delivering()"
                 [loading]="delivering() === job.id"
                 (click)="deliver(job)"
               >
@@ -233,52 +234,57 @@ export class DeliveryBoardComponent implements OnInit, OnDestroy {
   toggleOnline(): void {
     if (this.togglingOnline()) return;
     this.togglingOnline.set(true);
-    this.riders.toggleOnline().subscribe({
-      next: (result) => {
-        this.togglingOnline.set(false);
-        this.isOnline.set(result.isOnline);
-        localStorage.setItem('rider_online', String(result.isOnline));
-        this.toasts.toast(result.isOnline ? 'You are online' : 'You are offline');
-      },
-      error: (err) => {
-        this.togglingOnline.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Toggle Failed'), { warn: true });
-      },
-    });
+    this.riders
+      .toggleOnline()
+      .pipe(finalize(() => this.togglingOnline.set(false)))
+      .subscribe({
+        next: (result) => {
+          this.isOnline.set(result.isOnline);
+          localStorage.setItem('rider_online', String(result.isOnline));
+          this.toasts.toast(result.isOnline ? 'You are online' : 'You are offline');
+        },
+        error: (err) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not change your online status'), {
+            warn: true,
+          });
+        },
+      });
   }
 
   accept(job: DeliveryJob): void {
     if (this.accepting()) return;
     this.accepting.set(job.id);
-    this.api.accept(job.id).subscribe({
-      next: () => {
-        this.accepting.set('');
-        this.loadJobs();
-      },
-      error: (err) => {
-        this.accepting.set('');
-        this.toasts.toast(
-          showApiErrorToast(err, 'This delivery may have just been taken by another rider'),
-          { warn: true },
-        );
-      },
-    });
+    this.api
+      .accept(job.id)
+      .pipe(finalize(() => this.accepting.set('')))
+      .subscribe({
+        next: () => this.loadJobs(),
+        error: (err) => {
+          this.toasts.toast(
+            showApiErrorToast(err, 'This delivery may have just been taken by another rider'),
+            { warn: true },
+          );
+        },
+      });
   }
 
   deliver(job: DeliveryJob): void {
     if (this.delivering()) return;
     this.delivering.set(job.id);
-    this.api.deliver(job.id).subscribe({
-      next: () => {
-        this.delivering.set('');
-        this.toasts.toast('Handed Over');
-        this.loadJobs();
-      },
-      error: (err) => {
-        this.delivering.set('');
-        this.toasts.toast(showApiErrorToast(err, 'Could not mark as handed over'), { warn: true });
-      },
-    });
+    this.api
+      .deliver(job.id)
+      .pipe(finalize(() => this.delivering.set('')))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Handed Over');
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not mark as handed over'), {
+            warn: true,
+          });
+        },
+      });
   }
 
   statusLabel(status: DeliveryJob['status']): string {
