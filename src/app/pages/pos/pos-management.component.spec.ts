@@ -10,9 +10,10 @@ import {
   PosApiService,
   PosTerminal,
 } from '@ombria/shared';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { PosManagementComponent, PosTerminalDialogComponent } from './pos-management.component';
 
@@ -114,5 +115,127 @@ describe('PosManagementComponent', () => {
         }),
       }),
     );
+  });
+
+  it('surfaces branch, provider and payment-settings load failures', () => {
+    const { branches } = stubApis();
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    vi.mocked(branches.list).mockReturnValue(
+      throwError(() => ({ serverMessage: 'Branches down' })),
+    );
+    vi.mocked(branches.getPlatformPaymentProviders).mockReturnValue(
+      throwError(() => new Error('x')),
+    );
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.branches()).toEqual([]);
+    expect(fixture.componentInstance.providers()).toEqual([]);
+    expect(toast).toHaveBeenCalledWith('Branches down', { warn: true });
+    expect(toast).toHaveBeenCalledWith(expect.any(String), { warn: true });
+    expect(toast).toHaveBeenCalledTimes(2);
+
+    vi.mocked(branches.getById).mockReturnValue(throwError(() => new Error('x')));
+    fixture.componentInstance.setActiveBranch('br-1');
+    expect(toast).toHaveBeenCalledTimes(3);
+    expect(toast.mock.calls.every(([, opts]) => (opts as any)?.warn === true)).toBe(true);
+  });
+
+  it('guards payment settings save while in flight and releases on failure', () => {
+    const { branches } = stubApis();
+    const pending = new Subject<Branch>();
+    vi.mocked(branches.updateSettings).mockReturnValue(pending);
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.savePaymentSettings();
+    component.savePaymentSettings();
+    expect(branches.updateSettings).toHaveBeenCalledTimes(1);
+    expect(component.isSavingPayment()).toBe(true);
+
+    pending.error(new Error('fail'));
+    expect(component.isSavingPayment()).toBe(false);
+
+    vi.mocked(branches.updateSettings).mockReturnValue(of(branch));
+    component.savePaymentSettings();
+    expect(branches.updateSettings).toHaveBeenCalledTimes(2);
+    expect(component.isSavingPayment()).toBe(false);
+  });
+
+  it('guards terminal create while in flight', () => {
+    const api = stubApis();
+    const pending = new Subject<PosTerminal>();
+    api.create.mockReturnValue(pending);
+    const dialogs = TestBed.inject(DialogService);
+    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of({ label: 'Counter 2' }) } as any);
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.addTerminal();
+    expect(component.isCreatingTerminal()).toBe(true);
+    component.addTerminal();
+    expect(dialogs.open).toHaveBeenCalledTimes(1);
+    expect(api.create).toHaveBeenCalledTimes(1);
+
+    pending.error(new Error('fail'));
+    expect(component.isCreatingTerminal()).toBe(false);
+  });
+
+  it('guards terminal edit per row and disables that row while in flight', () => {
+    const api = stubApis();
+    const pending = new Subject<PosTerminal>();
+    api.update.mockReturnValue(pending);
+    const dialogs = TestBed.inject(DialogService);
+    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of({ label: 'Renamed' }) } as any);
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.editTerminal(terminal);
+    expect(component.isTerminalBusy('p-1')).toBe(true);
+    expect(component.isTerminalBusy('p-2')).toBe(false);
+    component.editTerminal(terminal);
+    expect(api.update).toHaveBeenCalledTimes(1);
+
+    fixture.detectChanges();
+    const rowButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('tbody .row-actions app-ui-button'),
+    ) as HTMLElement[];
+    expect(rowButtons.length).toBe(2);
+    expect(rowButtons.every((button) => button.hasAttribute('disabled'))).toBe(true);
+
+    pending.next(terminal);
+    pending.complete();
+    expect(component.isTerminalBusy('p-1')).toBe(false);
+  });
+
+  it('guards terminal delete per row and releases on failure', async () => {
+    const api = stubApis();
+    const pending = new Subject<void>();
+    api.remove.mockReturnValue(pending);
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    const dialogs = TestBed.inject(DialogService);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.deleteTerminal(terminal);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(component.isTerminalBusy('p-1')).toBe(true);
+    component.deleteTerminal(terminal);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(dialogs.confirm).toHaveBeenCalledTimes(1);
+    expect(api.remove).toHaveBeenCalledTimes(1);
+
+    pending.error({ serverMessage: 'In use' });
+    expect(component.isTerminalBusy('p-1')).toBe(false);
+    expect(toast).toHaveBeenCalledWith('In use', { warn: true });
   });
 });

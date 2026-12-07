@@ -15,6 +15,7 @@ import {
   PosTerminal,
   showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -179,7 +180,12 @@ export class PosTerminalDialogComponent {
         @case ('terminals') {
           <header>
             <strong>POS Terminals</strong>
-            <app-ui-button (click)="addTerminal()">Add Terminal</app-ui-button>
+            <app-ui-button
+              [disabled]="isCreatingTerminal()"
+              [loading]="isCreatingTerminal()"
+              (click)="addTerminal()"
+              >Add Terminal</app-ui-button
+            >
           </header>
           @if (loadingTerminals()) {
             <app-ui-skeleton height="56px" />
@@ -211,6 +217,7 @@ export class PosTerminalDialogComponent {
                           size="sm"
                           variant="secondary"
                           icon="edit"
+                          [disabled]="isTerminalBusy(terminal.id)"
                           (click)="editTerminal(terminal)"
                           >Edit</app-ui-button
                         >
@@ -218,6 +225,7 @@ export class PosTerminalDialogComponent {
                           size="sm"
                           variant="danger"
                           icon="trash"
+                          [disabled]="isTerminalBusy(terminal.id)"
                           (click)="deleteTerminal(terminal)"
                           >Delete</app-ui-button
                         >
@@ -271,7 +279,10 @@ export class PosTerminalDialogComponent {
             }}</app-ui-badge>
             <span class="muted">{{ readyCount() }} transfer account(s) configured</span>
           </div>
-          <app-ui-button [disabled]="isSavingPayment()" (click)="savePaymentSettings()"
+          <app-ui-button
+            [disabled]="isSavingPayment()"
+            [loading]="isSavingPayment()"
+            (click)="savePaymentSettings()"
             >Save Payment Settings</app-ui-button
           >
         }
@@ -282,7 +293,10 @@ export class PosTerminalDialogComponent {
             [value]="takeawayPolicy()"
             (valueChange)="takeawayPolicy.set($event)"
           />
-          <app-ui-button [disabled]="isSavingPayment()" (click)="savePaymentSettings()"
+          <app-ui-button
+            [disabled]="isSavingPayment()"
+            [loading]="isSavingPayment()"
+            (click)="savePaymentSettings()"
             >Save Policy</app-ui-button
           >
         }
@@ -345,6 +359,8 @@ export class PosManagementComponent implements OnInit {
   readonly providerSettings = signal<Record<string, Record<string, string>>>({});
   readonly takeawayPolicy = signal('prepay');
   readonly isSavingPayment = signal(false);
+  readonly isCreatingTerminal = signal(false);
+  readonly busyTerminalIds = signal<ReadonlySet<string>>(new Set());
   readonly policyOptions: readonly UiOption[] = [
     { value: 'prepay', label: 'Prepay' },
     { value: 'pay_on_pickup', label: 'Pay on pickup' },
@@ -368,11 +384,19 @@ export class PosManagementComponent implements OnInit {
         this.activeBranchId.set(localStorage.getItem('activeBranchId') || branches?.[0]?.id || '');
         this.loadPaymentSettings();
       },
-      error: () => this.branches.set([]),
+      error: (err) => {
+        this.branches.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load branches'), { warn: true });
+      },
     });
     this.branchesApi.getPlatformPaymentProviders().subscribe({
       next: (rows) => this.providers.set(rows ?? []),
-      error: () => this.providers.set([]),
+      error: (err) => {
+        this.providers.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load payment providers'), {
+          warn: true,
+        });
+      },
     });
   }
 
@@ -408,39 +432,67 @@ export class PosManagementComponent implements OnInit {
         this.providerSettings.set(settings.payment_providers ?? {});
         this.takeawayPolicy.set(settings.takeaway_payment_policy ?? 'prepay');
       },
-      error: () => undefined,
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load payment settings'), {
+          warn: true,
+        }),
+    });
+  }
+
+  isTerminalBusy(id: string): boolean {
+    return this.busyTerminalIds().has(id);
+  }
+
+  private setTerminalBusy(id: string, busy: boolean): void {
+    this.busyTerminalIds.update((ids) => {
+      const next = new Set(ids);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 
   addTerminal(): void {
+    if (this.isCreatingTerminal()) return;
     this.dialogs
       .open(PosTerminalDialogComponent, { terminal: null })
       .closed.subscribe((payload: any) => {
-        if (!payload) return;
-        this.api.create(payload).subscribe({
+        if (!payload || this.isCreatingTerminal()) return;
+        this.isCreatingTerminal.set(true);
+        this.api
+          .create(payload)
+          .pipe(finalize(() => this.isCreatingTerminal.set(false)))
+          .subscribe({
+            next: () => {
+              this.toasts.toast('Terminal saved');
+              this.loadTerminals();
+            },
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Save Failed'), { warn: true }),
+          });
+      });
+  }
+
+  editTerminal(terminal: PosTerminal): void {
+    if (this.isTerminalBusy(terminal.id)) return;
+    this.dialogs.open(PosTerminalDialogComponent, { terminal }).closed.subscribe((payload: any) => {
+      if (!payload || this.isTerminalBusy(terminal.id)) return;
+      this.setTerminalBusy(terminal.id, true);
+      this.api
+        .update(terminal.id, payload)
+        .pipe(finalize(() => this.setTerminalBusy(terminal.id, false)))
+        .subscribe({
           next: () => {
             this.toasts.toast('Terminal saved');
             this.loadTerminals();
           },
           error: (err) => this.toasts.toast(showApiErrorToast(err, 'Save Failed'), { warn: true }),
         });
-      });
-  }
-
-  editTerminal(terminal: PosTerminal): void {
-    this.dialogs.open(PosTerminalDialogComponent, { terminal }).closed.subscribe((payload: any) => {
-      if (!payload) return;
-      this.api.update(terminal.id, payload).subscribe({
-        next: () => {
-          this.toasts.toast('Terminal saved');
-          this.loadTerminals();
-        },
-        error: (err) => this.toasts.toast(showApiErrorToast(err, 'Save Failed'), { warn: true }),
-      });
     });
   }
 
   deleteTerminal(terminal: PosTerminal): void {
+    if (this.isTerminalBusy(terminal.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete POS Terminal?',
@@ -449,15 +501,19 @@ export class PosManagementComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.api.remove(terminal.id).subscribe({
-          next: () => {
-            this.toasts.toast('Terminal deleted');
-            this.loadTerminals();
-          },
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Delete Failed'), { warn: true }),
-        });
+        if (!confirmed || this.isTerminalBusy(terminal.id)) return;
+        this.setTerminalBusy(terminal.id, true);
+        this.api
+          .remove(terminal.id)
+          .pipe(finalize(() => this.setTerminalBusy(terminal.id, false)))
+          .subscribe({
+            next: () => {
+              this.toasts.toast('Terminal deleted');
+              this.loadTerminals();
+            },
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Delete Failed'), { warn: true }),
+          });
       });
   }
 
@@ -489,17 +545,18 @@ export class PosManagementComponent implements OnInit {
       payment_providers: JSON.parse(JSON.stringify(this.providerSettings())),
       takeaway_payment_policy: this.takeawayPolicy(),
     };
-    this.branchesApi.updateSettings(this.activeBranchId(), { settings }).subscribe({
-      next: () => {
-        this.isSavingPayment.set(false);
-        this.toasts.toast('Payment settings saved');
-      },
-      error: (err) => {
-        this.isSavingPayment.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Could not save payment settings'), {
-          warn: true,
-        });
-      },
-    });
+    this.branchesApi
+      .updateSettings(this.activeBranchId(), { settings })
+      .pipe(finalize(() => this.isSavingPayment.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Payment settings saved');
+        },
+        error: (err) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not save payment settings'), {
+            warn: true,
+          });
+        },
+      });
   }
 }
