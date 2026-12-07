@@ -1,0 +1,131 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
+import { AuditEntry, InventoryApiService } from '@ombria/shared';
+import { UiBadgeComponent, BadgeTone } from '../../../ui/badge.component';
+import { UiButtonComponent } from '../../../ui/button.component';
+import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
+import { UiSkeletonComponent } from '../../../ui/skeleton.component';
+
+@Component({
+  selector: 'app-inventory-audit',
+  imports: [
+    DatePipe,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiEmptyStateComponent,
+    UiSkeletonComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>Inventory Audit</h1>
+        <p>Compare book balances with physical stock.</p>
+      </div>
+      <div class="audit-actions">
+        <app-ui-button variant="secondary" (click)="goTo('/inventory')"
+          >Back to Inventory</app-ui-button
+        >
+        <app-ui-button (click)="load()">Refresh</app-ui-button>
+      </div>
+    </div>
+
+    @if (isLoading()) {
+      <section class="card audit-loading" aria-busy="true">
+        @for (line of [0, 1, 2]; track line) {
+          <app-ui-skeleton height="48px" />
+        }
+      </section>
+    } @else {
+      <section class="card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Initial</th>
+                <th>Restocked</th>
+                <th>Sold</th>
+                <th>Book</th>
+                <th>Actual</th>
+                <th>Slippage</th>
+                <th>Last restock</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of entries(); track entry.id) {
+                <tr>
+                  <td>{{ entry.itemName }}</td>
+                  <td class="num">{{ entry.initialStock }}</td>
+                  <td class="num">{{ entry.totalRestocked }}</td>
+                  <td class="num">{{ entry.totalSold }}</td>
+                  <td class="num">{{ entry.bookBalance }}</td>
+                  <td class="num">{{ entry.actualBalance }}</td>
+                  <td class="num">{{ slippage(entry) }}</td>
+                  <td>{{ entry.lastRestockDate | date: 'short' }}</td>
+                  <td>
+                    <app-ui-badge [tone]="statusTone(entry.status)">{{
+                      entry.status
+                    }}</app-ui-badge>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9"><app-ui-empty-state title="No audit records" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  `,
+  styles: `
+    .audit-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .audit-loading {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+    }
+  `,
+})
+export class AuditComponent implements OnInit {
+  private readonly api = inject(InventoryApiService);
+  private readonly router = inject(Router);
+  readonly entries = signal<readonly AuditEntry[]>([]);
+  readonly isLoading = signal(true);
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.api.getAudit().subscribe({
+      next: (rows) => {
+        this.entries.set(rows ?? []);
+        this.isLoading.set(false);
+      },
+      error: () => this.isLoading.set(false),
+    });
+  }
+
+  goTo(path: string): void {
+    void this.router.navigateByUrl(path);
+  }
+
+  slippage(entry: AuditEntry): string {
+    return entry.slippage > 0 ? `+${entry.slippage}` : String(entry.slippage);
+  }
+
+  statusTone(status: AuditEntry['status']): BadgeTone {
+    if (status === 'Balanced') return 'good';
+    if (status === 'Shortage') return 'bad';
+    if (status === 'Surplus') return 'info';
+    return 'neutral';
+  }
+}

@@ -1,0 +1,365 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  AuthService,
+  RealtimeSocketService,
+  Table,
+  TablesApiService,
+  User,
+  UserApiService,
+  WaiterCallDto,
+  WaiterCallEvent,
+  WaiterCallsApiService,
+} from '@ombria/shared';
+import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiButtonComponent } from '../../ui/button.component';
+import { UiEmptyStateComponent } from '../../ui/empty-state.component';
+import { UiOption, UiSelectComponent } from '../../ui/select.component';
+import { UiSkeletonComponent } from '../../ui/skeleton.component';
+
+const CALL_EVENTS: readonly WaiterCallEvent[] = [
+  'waiter.request.created',
+  'waiter.request.queued',
+  'waiter.request.assigned',
+  'waiter.request.accepted',
+  'waiter.request.arrived',
+  'waiter.request.resolved',
+  'waiter.request.cancelled',
+];
+
+@Component({
+  selector: 'app-waiter-calls',
+  imports: [
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiEmptyStateComponent,
+    UiSelectComponent,
+    UiSkeletonComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>Waiter Calls</h1>
+        <p>Live calls from tables and the waiting queue.</p>
+      </div>
+      <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
+    </div>
+
+    <section class="card awc-summary">
+      <div>
+        <span class="muted">Active</span><strong>{{ active().length }}</strong>
+      </div>
+      <div>
+        <span class="muted">Queued</span><strong>{{ queue().length }}</strong>
+      </div>
+      <div>
+        <span class="muted">Total</span><strong>{{ total() }}</strong>
+      </div>
+    </section>
+
+    @if (loading()) {
+      <section class="card awc-loading" aria-busy="true">
+        @for (line of [0, 1, 2]; track line) {
+          <app-ui-skeleton height="56px" />
+        }
+      </section>
+    } @else {
+      <section class="card">
+        <header><strong>Active Calls</strong></header>
+        @for (call of active(); track call.id) {
+          <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
+            <span
+              ><strong>{{ tableLabel(call) }}</strong>
+              <span class="muted">{{ formatTime(call.createdAt) }}</span></span
+            >
+            <span>{{ waiterName(call) }}</span>
+            <app-ui-badge [tone]="call.status === 'resolved' ? 'good' : 'info'">{{
+              call.status
+            }}</app-ui-badge>
+            @if (isActionable(call.status)) {
+              <div class="awc-actions">
+                <app-ui-button
+                  size="sm"
+                  variant="secondary"
+                  [disabled]="busyId() === call.id"
+                  (click)="resolveCall(call)"
+                  >Resolve</app-ui-button
+                >
+                <app-ui-button
+                  size="sm"
+                  variant="ghost"
+                  [disabled]="busyId() === call.id"
+                  (click)="openReassign(call)"
+                  >Reassign</app-ui-button
+                >
+                <app-ui-button
+                  size="sm"
+                  variant="ghost"
+                  [disabled]="busyId() === call.id"
+                  (click)="cancelCall(call)"
+                  >Cancel</app-ui-button
+                >
+              </div>
+            }
+            @if (reassigningId() === call.id) {
+              <div class="awc-picker">
+                <app-ui-select
+                  [options]="waiterOptions()"
+                  [value]="selectedWaiterId()"
+                  (valueChange)="selectedWaiterId.set($event)"
+                />
+                <app-ui-button
+                  size="sm"
+                  [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  (click)="confirmReassign(call)"
+                  >Confirm</app-ui-button
+                >
+                <app-ui-button size="sm" variant="secondary" (click)="reassigningId.set('')"
+                  >Close</app-ui-button
+                >
+              </div>
+            }
+          </div>
+        } @empty {
+          <app-ui-empty-state title="No active calls" />
+        }
+      </section>
+
+      <section class="card">
+        <header><strong>Queue</strong></header>
+        @for (call of queue(); track call.id) {
+          <div class="awc-row">
+            <span
+              ><strong>{{ tableLabel(call) }}</strong>
+              <span class="muted">{{ formatTime(call.createdAt) }}</span></span
+            >
+            <app-ui-badge tone="warn">Queued</app-ui-badge>
+            <div class="awc-actions">
+              <app-ui-button
+                size="sm"
+                variant="secondary"
+                [disabled]="busyId() === call.id"
+                (click)="openReassign(call)"
+                >Assign to</app-ui-button
+              >
+              <app-ui-button
+                size="sm"
+                variant="ghost"
+                [disabled]="busyId() === call.id"
+                (click)="cancelCall(call)"
+                >Cancel</app-ui-button
+              >
+            </div>
+            @if (reassigningId() === call.id) {
+              <div class="awc-picker">
+                <app-ui-select
+                  [options]="waiterOptions()"
+                  [value]="selectedWaiterId()"
+                  (valueChange)="selectedWaiterId.set($event)"
+                />
+                <app-ui-button
+                  size="sm"
+                  [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  (click)="confirmReassign(call)"
+                  >Confirm</app-ui-button
+                >
+                <app-ui-button size="sm" variant="secondary" (click)="reassigningId.set('')"
+                  >Close</app-ui-button
+                >
+              </div>
+            }
+          </div>
+        } @empty {
+          <app-ui-empty-state title="Queue is empty" />
+        }
+      </section>
+    }
+  `,
+  styles: `
+    .awc-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+    .awc-summary > div {
+      display: grid;
+      gap: 4px;
+      font-size: var(--fs-sm);
+    }
+    .awc-loading {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+    }
+    .awc-row {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .awc-row:last-child {
+      border-bottom: 0;
+    }
+    .awc-row--resolved {
+      opacity: 0.6;
+    }
+    .awc-actions,
+    .awc-picker {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 760px) {
+      .awc-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  `,
+})
+export class WaiterCallsComponent implements OnInit, OnDestroy {
+  private readonly api = inject(WaiterCallsApiService);
+  private readonly sockets = inject(RealtimeSocketService);
+  private readonly auth = inject(AuthService);
+  private readonly users = inject(UserApiService);
+  private readonly tablesApi = inject(TablesApiService);
+
+  readonly active = signal<readonly WaiterCallDto[]>([]);
+  readonly queue = signal<readonly WaiterCallDto[]>([]);
+  readonly tables = signal<readonly Table[]>([]);
+  readonly waiters = signal<readonly User[]>([]);
+  readonly loading = signal(true);
+  readonly busyId = signal('');
+  readonly reassigningId = signal('');
+  readonly selectedWaiterId = signal('');
+  readonly total = computed(() => this.active().length + this.queue().length);
+  readonly waiterOptions = computed<readonly UiOption[]>(() => [
+    { value: '', label: 'Select a waiter' },
+    ...this.waiters().map((w) => ({ value: w.id, label: w.fullName })),
+  ]);
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private socket: { off: (event: string, handler: () => void) => void } | null = null;
+  private readonly onEvent = () => this.refresh();
+
+  ngOnInit(): void {
+    void this.sockets.connect(this.auth.getToken() ?? '').then((socket) => {
+      this.socket = socket;
+      for (const event of CALL_EVENTS) socket.on(event, this.onEvent);
+    });
+    this.loadTableLabels();
+    this.loadWaiters();
+    this.refresh();
+    this.poll = setInterval(() => this.refresh(), 10000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.poll) clearInterval(this.poll);
+    for (const event of CALL_EVENTS) this.socket?.off(event, this.onEvent);
+  }
+
+  loadTableLabels(): void {
+    this.tablesApi.getAllTables().subscribe({
+      next: (rows) => this.tables.set(rows ?? []),
+      error: () => undefined,
+    });
+  }
+
+  loadWaiters(): void {
+    this.users.listWaiters().subscribe({
+      next: (rows) => this.waiters.set(rows ?? []),
+      error: () => this.waiters.set([]),
+    });
+  }
+
+  refresh(): void {
+    this.api.getActive().subscribe({
+      next: (rows) => {
+        this.active.set(rows ?? []);
+        this.loading.set(false);
+      },
+      error: () => undefined,
+    });
+    this.api.getQueue().subscribe({
+      next: (rows) => this.queue.set(rows ?? []),
+      error: () => undefined,
+    });
+  }
+
+  isActionable(status: WaiterCallDto['status']): boolean {
+    return (
+      status === 'pending' || status === 'queued' || status === 'accepted' || status === 'arrived'
+    );
+  }
+
+  tableLabel(call: WaiterCallDto): string {
+    const table = this.tables().find((t) => t.id === call.tableId);
+    return table?.label || table?.tableNumber || `Table ${call.tableId.slice(0, 8)}`;
+  }
+
+  waiterName(call: WaiterCallDto): string {
+    const id = (call.assignedWaiter as any)?.id ?? (call.assignedWaiter as any)?.waiterId;
+    return this.waiters().find((w) => w.id === id)?.fullName || '—';
+  }
+
+  formatTime(value?: string): string {
+    return value
+      ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : '';
+  }
+
+  resolveCall(call: WaiterCallDto): void {
+    if (this.busyId()) return;
+    this.busyId.set(call.id);
+    this.api.resolve(call.id).subscribe({
+      next: () => {
+        this.busyId.set('');
+        this.refresh();
+      },
+      error: () => this.busyId.set(''),
+    });
+  }
+
+  cancelCall(call: WaiterCallDto): void {
+    if (this.busyId()) return;
+    this.busyId.set(call.id);
+    this.api.cancel(call.id).subscribe({
+      next: () => {
+        this.busyId.set('');
+        this.refresh();
+      },
+      error: () => this.busyId.set(''),
+    });
+  }
+
+  openReassign(call: WaiterCallDto): void {
+    this.reassigningId.set(call.id);
+    this.selectedWaiterId.set((call.assignedWaiter as any)?.id ?? '');
+  }
+
+  confirmReassign(call: WaiterCallDto): void {
+    const waiterId = this.selectedWaiterId();
+    if (!waiterId || this.busyId()) return;
+    this.busyId.set(call.id);
+    this.api.reassign(call.id, waiterId).subscribe({
+      next: () => {
+        this.busyId.set('');
+        this.reassigningId.set('');
+        this.refresh();
+      },
+      error: () => {
+        this.busyId.set('');
+        this.reassigningId.set('');
+      },
+    });
+  }
+}

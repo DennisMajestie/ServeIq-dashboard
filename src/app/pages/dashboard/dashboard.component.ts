@@ -1,0 +1,660 @@
+import { DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import {
+  BranchesApiService,
+  DashboardStats,
+  PeakEfficiencyEntry,
+  PeakHoursEntry,
+  ReportsApiService,
+  TableVelocityEntry,
+  UserApiService,
+} from '@ombria/shared';
+import { interval } from 'rxjs';
+import { BranchContextService } from '../../core/branch-context.service';
+import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
+import { UiEmptyStateComponent } from '../../ui/empty-state.component';
+import { UiIconComponent } from '../../ui/icon.component';
+import { MoneyComponent } from '../../ui/money.component';
+import { UiSkeletonComponent } from '../../ui/skeleton.component';
+
+@Component({
+  selector: 'app-dashboard',
+  imports: [
+    DatePipe,
+    RouterLink,
+    MoneyComponent,
+    UiBadgeComponent,
+    UiChartComponent,
+    UiEmptyStateComponent,
+    UiIconComponent,
+    UiSkeletonComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>Executive Control</h1>
+        <p>
+          Real-time performance metrics for
+          <strong>{{ branchName() || 'Dashboard' }}</strong>
+        </p>
+      </div>
+      <div class="phead__actions">
+        <a class="btn btn--sm" routerLink="/reports">View full report</a>
+      </div>
+    </div>
+
+    @if (isLoading()) {
+      <div class="kpis" aria-busy="true">
+        @for (item of [0, 1, 2, 3]; track item) {
+          <div class="kpi kpi--skeleton">
+            <app-ui-skeleton width="96px" height="14px" />
+            <app-ui-skeleton width="130px" height="28px" />
+            <app-ui-skeleton width="70px" height="12px" />
+          </div>
+        }
+      </div>
+      <div class="dash-grid dash-grid--skeleton">
+        <section class="card">
+          <app-ui-skeleton width="160px" height="18px" />
+          <app-ui-skeleton height="240px" />
+        </section>
+        <section class="card">
+          <app-ui-skeleton width="140px" height="18px" />
+          <app-ui-skeleton height="240px" />
+        </section>
+      </div>
+    } @else {
+      @if (errorMessage()) {
+        <div class="dash-error" role="alert">
+          <app-ui-icon name="alert" [size]="18" />
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <div class="kpis">
+        <article class="kpi kpi--1">
+          <div class="kpi__label">
+            <app-ui-icon name="card" [size]="16" />
+            <span>Today's Revenue</span>
+          </div>
+          <div class="kpi__value num">
+            <app-money [kobo]="stats().realTimeSales" />
+          </div>
+          <div class="kpi__foot">
+            <span>{{ stats().realTimeSales > 0 ? 'Today' : 'Sales' }}</span>
+          </div>
+        </article>
+
+        <article class="kpi kpi--2">
+          <div class="kpi__label">
+            <app-ui-icon name="grid" [size]="16" />
+            <span>Active Tables</span>
+          </div>
+          <div class="kpi__value num">{{ stats().activeTables }}</div>
+          <div class="kpi__foot">
+            <span>of {{ stats().totalTables }} · {{ occupancyPercent() }}% busy</span>
+          </div>
+        </article>
+
+        <article class="kpi kpi--3">
+          <div class="kpi__label">
+            <app-ui-icon name="clock" [size]="16" />
+            <span>Open Tabs</span>
+          </div>
+          <div class="kpi__value num">{{ stats().openTabs }}</div>
+          <div class="kpi__foot">
+            <span>Current</span>
+          </div>
+        </article>
+
+        <article class="kpi kpi--4">
+          <div class="kpi__label">
+            <app-ui-icon name="check" [size]="16" />
+            <span>Tabs Completed</span>
+          </div>
+          <div class="kpi__value num">{{ stats().todayTabsCount }}</div>
+          <div class="kpi__foot">
+            <span>Today</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="dash-trio">
+        <section class="card">
+          <div class="chead">
+            <div class="chead__text">
+              <h2>Revenue Pulse</h2>
+              <p>Live sales &amp; hourly volume</p>
+            </div>
+            @if (stats().realTimeSales > 0) {
+              <app-ui-badge tone="good">Today</app-ui-badge>
+            }
+          </div>
+          <div class="pulse-value num">
+            <app-money [kobo]="stats().realTimeSales" />
+          </div>
+          @if (peakHours().length > 0) {
+            <app-ui-chart
+              type="line"
+              [labels]="peakHourLabels()"
+              [datasets]="sparklineDatasets()"
+              [showAxes]="false"
+              height="68px"
+              ariaLabel="Revenue pulse sparkline"
+            />
+          }
+        </section>
+
+        <section class="card">
+          <div class="chead">
+            <div class="chead__text">
+              <h2>Table Velocity</h2>
+              <p>Average dining duration</p>
+            </div>
+            <app-ui-badge tone="info" [dot]="true">
+              {{ peakEfficiencyLabel() ? 'Peak ' + peakEfficiencyLabel() : 'Peak Efficiency' }}
+            </app-ui-badge>
+          </div>
+          <div class="metric-big num">
+            {{ avgTableVelocity() }}
+            <small>avg.</small>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="chead">
+            <div class="chead__text">
+              <h2>Staff on Duty</h2>
+              <p>Active waiters this shift</p>
+            </div>
+          </div>
+          <div class="staff-row">
+            <span class="metric-big num">{{ staffOnDuty() }}</span>
+            <div class="avstack" aria-label="Active staff">
+              @for (wp of waiterPerformance().slice(0, 2); track wp.waiter.id) {
+                <span class="av" [title]="wp.waiter.fullName">
+                  @if (wp.waiter.avatarUrl) {
+                    <img [src]="wp.waiter.avatarUrl" [alt]="wp.waiter.fullName" />
+                  } @else {
+                    {{ getInitials(wp.waiter.fullName) }}
+                  }
+                </span>
+              }
+              @if (staffOnDuty() > 2) {
+                <span class="av av--more">+{{ staffOnDuty() - 2 }}</span>
+              }
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dash-grid">
+        <section class="card">
+          <div class="chead">
+            <div class="chead__text">
+              <h2>Peak Hours</h2>
+              <p>Hourly order volume from completed tabs</p>
+            </div>
+            <a class="linkbtn" routerLink="/reports">Full report</a>
+          </div>
+          @if (peakHours().length > 0) {
+            <app-ui-chart
+              type="bar"
+              [labels]="peakHourLabels()"
+              [datasets]="peakHourDatasets()"
+              height="260px"
+              ariaLabel="Peak hours order volume chart"
+            />
+          } @else {
+            <app-ui-empty-state
+              icon="clock"
+              title="No peak hours data yet"
+              message="Hourly order volume will appear once tabs are completed."
+            />
+          }
+        </section>
+
+        <div class="dash-side">
+          <section class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Recent Orders</h2>
+                <p>Latest branch activity</p>
+              </div>
+              <a class="linkbtn" routerLink="/tables">View All Orders</a>
+            </div>
+            @if (recentOrders().length > 0) {
+              <div class="order-list">
+                @for (order of recentOrders().slice(0, 5); track $index) {
+                  <a class="order-row" routerLink="/tables">
+                    <div class="order-row__meta">
+                      <strong>{{ order.menuItemName }}</strong>
+                      <small>x{{ order.quantity }} · {{ order.createdAt | date: 'short' }}</small>
+                    </div>
+                    <strong class="num">
+                      <app-money [kobo]="order.subtotalKobo" />
+                    </strong>
+                  </a>
+                }
+              </div>
+            } @else {
+              <app-ui-empty-state title="No orders yet today" />
+            }
+          </section>
+
+          <section class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Needs Attention</h2>
+                <p>Live operational items</p>
+              </div>
+            </div>
+            @if (needsAttention().length > 0) {
+              <div class="attention-list">
+                @for (item of needsAttention(); track item.label) {
+                  <a class="attention-row" [routerLink]="item.route">
+                    <div>
+                      <strong>{{ item.label }}</strong>
+                      <small>{{ item.sub }}</small>
+                    </div>
+                    <app-ui-icon name="chevronRight" [size]="16" />
+                  </a>
+                }
+              </div>
+            } @else {
+              <app-ui-empty-state
+                icon="check"
+                title="All clear"
+                message="Nothing needs your attention."
+              />
+            }
+          </section>
+        </div>
+      </div>
+    }
+  `,
+  styles: `
+    .kpi--skeleton {
+      gap: 12px;
+      justify-content: center;
+    }
+    .dash-error {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: var(--r-md);
+      background: var(--bad-soft);
+      color: var(--bad);
+      font-weight: 600;
+    }
+    .dash-trio {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gap);
+      margin-top: var(--gap);
+    }
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: var(--gap);
+      margin-top: var(--gap);
+      align-items: start;
+    }
+    .dash-grid--skeleton {
+      margin-top: var(--gap);
+    }
+    .dash-side {
+      display: grid;
+      gap: var(--gap);
+    }
+    .pulse-value {
+      font-size: var(--fs-3xl);
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--ink);
+    }
+    .metric-big {
+      font-size: var(--fs-4xl);
+      font-weight: 700;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .metric-big small {
+      font-size: var(--fs-md);
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .staff-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .avstack {
+      display: flex;
+      align-items: center;
+    }
+    .avstack .av {
+      border: 2px solid var(--panel);
+      margin-left: -8px;
+    }
+    .avstack .av:first-child {
+      margin-left: 0;
+    }
+    .av--more {
+      background: var(--card-3);
+      color: var(--ink);
+      font-size: var(--fs-2xs);
+    }
+    .order-list,
+    .attention-list {
+      display: grid;
+      gap: 8px;
+    }
+    .order-row,
+    .attention-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .order-row:hover,
+    .attention-row:hover {
+      background: var(--card-3);
+    }
+    .order-row__meta,
+    .attention-row > div {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+    .order-row__meta strong,
+    .attention-row strong {
+      font-size: var(--fs-md);
+      color: var(--ink);
+    }
+    .order-row__meta small,
+    .attention-row small {
+      color: var(--muted);
+      font-size: var(--fs-xs);
+    }
+    @media (max-width: 1024px) {
+      .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .dash-trio,
+      .dash-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  `,
+})
+export class DashboardComponent implements OnInit {
+  private readonly branchService = inject(BranchesApiService);
+  private readonly reportsService = inject(ReportsApiService);
+  private readonly userApi = inject(UserApiService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly branchContext = inject(BranchContextService);
+
+  readonly isLoading = signal(true);
+  readonly branchName = signal('');
+  readonly peakHours = signal<PeakHoursEntry[]>([]);
+  readonly tableVelocity = signal<TableVelocityEntry[]>([]);
+  readonly peakEfficiency = signal<PeakEfficiencyEntry[]>([]);
+  readonly stats = signal<DashboardStats>({
+    realTimeSales: 0,
+    activeTables: 0,
+    totalTables: 0,
+    openTabs: 0,
+    dailyRevenue: 0,
+    todayTabsCount: 0,
+    waiterPerformance: [],
+    recentOrders: [],
+  });
+  readonly errorMessage = signal<string | null>(null);
+
+  private initialized = false;
+  private lastBranchId = '';
+
+  readonly waiterPerformance = computed(() => (this.stats().waiterPerformance || []).slice(0, 5));
+  readonly recentOrders = computed(() => this.stats().recentOrders || []);
+  readonly activeTables = computed(() => this.stats().activeTables);
+  readonly totalTables = computed(() => this.stats().totalTables);
+  readonly staffCount = computed(() => (this.stats().waiterPerformance || []).length);
+  readonly staffOnDuty = computed(() => this.staffCount());
+
+  readonly occupancyPercent = computed(() => {
+    const total = this.totalTables();
+    if (total === 0) return 0;
+    return Math.round((this.activeTables() / total) * 100);
+  });
+
+  readonly avgTableVelocity = computed(() => {
+    const entries = this.tableVelocity();
+    if (entries.length === 0) return '—';
+    const avg = entries.reduce((sum, e) => sum + e.avgDurationMinutes, 0) / entries.length;
+    return `${Math.round(avg)}m`;
+  });
+
+  readonly peakEfficiencyLabel = computed(() => {
+    const entries = this.peakEfficiency();
+    if (entries.length === 0) return '';
+    const best = entries.reduce((a, b) => (a.totalCovers > b.totalCovers ? a : b));
+    return this.formatHour(best.hour);
+  });
+
+  readonly peakHourLabels = computed(() =>
+    this.peakHours().map((entry) => this.formatHour(entry.hour)),
+  );
+
+  readonly peakHourDatasets = computed<readonly UiChartDataset[]>(() => [
+    {
+      label: 'Orders',
+      data: this.peakHours().map((entry) => entry.orderCount),
+      colorToken: '--c2',
+    },
+  ]);
+
+  readonly sparklineDatasets = computed<readonly UiChartDataset[]>(() => [
+    {
+      label: 'Volume',
+      data: this.peakHours().map((entry) => entry.orderCount),
+      colorToken: '--c4',
+      fill: true,
+    },
+  ]);
+
+  readonly needsAttention = computed(() => {
+    const items: { label: string; sub: string; route: string }[] = [];
+    const s = this.stats();
+    if (s.openTabs > 0) {
+      items.push({
+        label: `${s.openTabs} open tab${s.openTabs === 1 ? '' : 's'}`,
+        sub: 'need service',
+        route: '/tabs',
+      });
+    }
+    if (s.activeTables > 0) {
+      items.push({
+        label: `${s.activeTables} active table${s.activeTables === 1 ? '' : 's'}`,
+        sub: 'currently seated',
+        route: '/tables',
+      });
+    }
+    if (this.staffOnDuty() === 0) {
+      items.push({
+        label: 'No staff on duty',
+        sub: 'shift may be empty',
+        route: '/shifts',
+      });
+    }
+    return items.slice(0, 4);
+  });
+
+  constructor() {
+    effect(() => {
+      const nextBranch = this.branchContext.activeBranchId();
+      if (!this.initialized || nextBranch === this.lastBranchId) return;
+      this.lastBranchId = nextBranch;
+      this.refreshAll();
+    });
+  }
+
+  ngOnInit(): void {
+    this.userApi
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => {
+          let role: string = user.role;
+          if (role === 'superadmin') role = 'super_admin';
+          if (role === 'super_admin') {
+            void this.router.navigate(['/admin/dashboard']);
+          } else {
+            this.initializeDashboard();
+          }
+        },
+        error: () => {
+          this.initializeDashboard();
+        },
+      });
+  }
+
+  private initializeDashboard(): void {
+    this.initialized = true;
+    this.lastBranchId = this.getBranchId();
+    this.refreshAll();
+    interval(30000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadStats();
+        this.loadPeakHours();
+        this.loadTableVelocity();
+        this.loadPeakEfficiency();
+      });
+  }
+
+  private refreshAll(): void {
+    this.loadBranchName();
+    this.loadStats();
+    this.loadPeakHours();
+    this.loadTableVelocity();
+    this.loadPeakEfficiency();
+  }
+
+  private getBranchId(): string {
+    try {
+      return localStorage.getItem('branchId') || '';
+    } catch {
+      return '';
+    }
+  }
+
+  loadBranchName(): void {
+    const branchId = this.getBranchId();
+    if (!branchId) {
+      this.branchName.set('');
+      return;
+    }
+    this.branchService
+      .getById(branchId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (branch) => this.branchName.set(branch.name),
+      });
+  }
+
+  loadStats(): void {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.branchService
+      .getStats()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (s: DashboardStats) => {
+          this.stats.set(s);
+          this.isLoading.set(false);
+        },
+        error: (error: { status?: number; statusCode?: number }) => {
+          this.isLoading.set(false);
+          const status = error?.status ?? error?.statusCode;
+          this.errorMessage.set(
+            status === 401
+              ? 'Unauthorized. Please login again.'
+              : 'Failed to load dashboard stats.',
+          );
+        },
+      });
+  }
+
+  loadPeakHours(): void {
+    const branchId = this.getBranchId();
+    if (!branchId) return;
+    this.reportsService
+      .getPeakHours(branchId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (entries) => this.peakHours.set(entries || []),
+        error: () => undefined,
+      });
+  }
+
+  loadTableVelocity(): void {
+    const branchId = this.getBranchId();
+    if (!branchId) return;
+    this.reportsService
+      .getTableVelocity(branchId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (entries) => this.tableVelocity.set(entries || []),
+        error: () => undefined,
+      });
+  }
+
+  loadPeakEfficiency(): void {
+    this.reportsService
+      .getPeakEfficiency()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (entries) => this.peakEfficiency.set(entries || []),
+        error: () => undefined,
+      });
+  }
+
+  formatHour(hour: number): string {
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const hour12 = hour % 12 || 12;
+    return `${hour12}${ampm}`;
+  }
+
+  getInitials(name: string | undefined | null): string {
+    if (!name) return '?';
+    return name
+      .split(' ')
+      .filter((n) => !!n)
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase();
+  }
+}

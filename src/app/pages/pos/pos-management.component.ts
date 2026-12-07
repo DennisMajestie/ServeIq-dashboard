@@ -1,0 +1,491 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  Branch,
+  BranchesApiService,
+  MoniepointErpApiService,
+  PosApiService,
+  PosTerminal,
+  showApiErrorToast,
+} from '@ombria/shared';
+import { ToastService } from '../../core/toast.service';
+import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiButtonComponent } from '../../ui/button.component';
+import { UiCheckboxComponent } from '../../ui/checkbox.component';
+import { UiDialogComponent } from '../../ui/dialog.component';
+import { DialogService } from '../../ui/dialog.service';
+import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiInputComponent } from '../../ui/input.component';
+import { UiOption, UiSelectComponent } from '../../ui/select.component';
+import { UiSkeletonComponent } from '../../ui/skeleton.component';
+import { UiTabsComponent, UiTabItem } from '../../ui/tabs.component';
+
+export interface PosTerminalDialogData {
+  readonly terminal: PosTerminal | null;
+}
+
+@Component({
+  selector: 'app-pos-terminal-dialog',
+  imports: [
+    UiButtonComponent,
+    UiCheckboxComponent,
+    UiDialogComponent,
+    UiFormFieldComponent,
+    UiInputComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-ui-dialog [title]="data.terminal ? 'Edit POS Terminal' : 'Add POS Terminal'">
+      <form class="pos-form" (submit)="submit($event)" novalidate>
+        <app-ui-form-field label="Label" for="pos-label" [required]="true">
+          <app-ui-input
+            id="pos-label"
+            [value]="label()"
+            [disabled]="submitting()"
+            (valueChange)="label.set($event)"
+          />
+        </app-ui-form-field>
+        <app-ui-form-field
+          label="Serial Number"
+          for="pos-serial"
+          hint="Required for Moniepoint push"
+        >
+          <app-ui-input
+            id="pos-serial"
+            [value]="serial()"
+            [disabled]="submitting()"
+            (valueChange)="serial.set($event)"
+          />
+        </app-ui-form-field>
+        <app-ui-form-field label="Account Number" for="pos-account">
+          <app-ui-input
+            id="pos-account"
+            maxlength="30"
+            [value]="account()"
+            [disabled]="submitting()"
+            (valueChange)="account.set($event)"
+          />
+        </app-ui-form-field>
+        <app-ui-checkbox
+          id="pos-active"
+          label="Active"
+          [checked]="active()"
+          [disabled]="submitting()"
+          (checkedChange)="active.set($event)"
+        />
+        @if (error()) {
+          <p class="pos-error" role="alert">{{ error() }}</p>
+        }
+        <div dialog-actions class="pos-actions">
+          <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
+          <app-ui-button
+            [disabled]="!label().trim() || submitting()"
+            [loading]="submitting()"
+            (click)="submit($event)"
+          >
+            Save
+          </app-ui-button>
+        </div>
+      </form>
+    </app-ui-dialog>
+  `,
+  styles: `
+    .pos-form {
+      display: grid;
+      gap: 12px;
+      min-width: min(420px, 84vw);
+    }
+    .pos-error {
+      margin: 0;
+      color: var(--bad);
+      font-size: var(--fs-sm);
+    }
+    .pos-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  `,
+})
+export class PosTerminalDialogComponent {
+  readonly data = inject<PosTerminalDialogData>(DIALOG_DATA);
+  private readonly ref = inject(DialogRef<any | undefined>);
+  readonly label = signal(this.data.terminal?.label ?? '');
+  readonly serial = signal(this.data.terminal?.serialNumber ?? '');
+  readonly account = signal(this.data.terminal?.accountNumber ?? '');
+  readonly active = signal(this.data.terminal?.isActive ?? true);
+  readonly submitting = signal(false);
+  readonly error = signal('');
+
+  close(value: any | undefined): void {
+    this.ref.close(value);
+  }
+
+  submit(event: Event): void {
+    event.preventDefault();
+    if (this.submitting()) return;
+    if (!this.label().trim()) return;
+    this.submitting.set(true);
+    this.close({
+      label: this.label().trim(),
+      is_active: this.active(),
+      serial_number: this.serial() || undefined,
+      account_number: this.account() || undefined,
+    });
+  }
+}
+
+@Component({
+  selector: 'app-pos-management',
+  imports: [
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCheckboxComponent,
+    UiInputComponent,
+    UiSelectComponent,
+    UiSkeletonComponent,
+    UiTabsComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>POS Management</h1>
+        <p>Terminals, payment providers and takeaway payment policy.</p>
+      </div>
+    </div>
+
+    @if (branchOptions().length > 1) {
+      <section class="card pos-branch">
+        <app-ui-select
+          [options]="branchOptions()"
+          [value]="activeBranchId()"
+          (valueChange)="setActiveBranch($event)"
+        />
+      </section>
+    }
+
+    <app-ui-tabs [items]="sections" [(active)]="activeSection" label="POS sections" />
+
+    <section class="card pos-section">
+      @switch (activeSection()) {
+        @case ('terminals') {
+          <header>
+            <strong>POS Terminals</strong>
+            <app-ui-button (click)="addTerminal()">Add Terminal</app-ui-button>
+          </header>
+          @if (loadingTerminals()) {
+            <app-ui-skeleton height="56px" />
+          } @else {
+            <table>
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>Serial</th>
+                  <th>Account</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (terminal of terminals(); track terminal.id) {
+                  <tr>
+                    <td>{{ terminal.label }}</td>
+                    <td>{{ terminal.serialNumber || '—' }}</td>
+                    <td>{{ terminal.accountNumber || '—' }}</td>
+                    <td>
+                      <app-ui-badge [tone]="terminal.isActive ? 'good' : 'neutral'">{{
+                        terminal.isActive ? 'Active' : 'Inactive'
+                      }}</app-ui-badge>
+                    </td>
+                    <td>
+                      <app-ui-button size="sm" variant="ghost" (click)="editTerminal(terminal)"
+                        >Edit</app-ui-button
+                      >
+                      <app-ui-button size="sm" variant="ghost" (click)="deleteTerminal(terminal)"
+                        >Delete</app-ui-button
+                      >
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5">No terminals yet.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+        @case ('payment-webhooks') {
+          <header><strong>Payment Providers &amp; Webhooks</strong></header>
+          @for (provider of providers(); track provider.name) {
+            <div class="pos-provider">
+              <app-ui-checkbox
+                [id]="'pos-provider-' + provider.name"
+                [label]="provider.label || provider.name"
+                [checked]="enabledProviders().has(provider.name)"
+                [disabled]="provider.type === 'manual'"
+                (checkedChange)="toggleProvider(provider.name, $event)"
+              />
+              @if (provider.verificationMethod === 'hmac-sha512') {
+                <app-ui-input
+                  type="password"
+                  placeholder="Webhook secret"
+                  [value]="providerConfig(provider.name)['webhook_secret'] || ''"
+                  (valueChange)="setProviderField(provider.name, 'webhook_secret', $event)"
+                />
+              } @else if (provider.verificationMethod === 'rsa') {
+                <app-ui-input
+                  placeholder="Public key"
+                  [value]="providerConfig(provider.name)['public_key'] || ''"
+                  (valueChange)="setProviderField(provider.name, 'public_key', $event)"
+                />
+              }
+              <app-ui-input
+                placeholder="Account number"
+                [value]="providerConfig(provider.name)['account_number'] || ''"
+                (valueChange)="setProviderField(provider.name, 'account_number', $event)"
+              />
+            </div>
+          }
+          <div class="pos-readiness">
+            <app-ui-badge [tone]="ready() ? 'good' : 'warn'">{{
+              ready() ? 'Ready' : 'Incomplete'
+            }}</app-ui-badge>
+            <span class="muted">{{ readyCount() }} transfer account(s) configured</span>
+          </div>
+          <app-ui-button [disabled]="isSavingPayment()" (click)="savePaymentSettings()"
+            >Save Payment Settings</app-ui-button
+          >
+        }
+        @case ('takeaway-policy') {
+          <header><strong>Takeaway Payment Policy</strong></header>
+          <app-ui-select
+            [options]="policyOptions"
+            [value]="takeawayPolicy()"
+            (valueChange)="takeawayPolicy.set($event)"
+          />
+          <app-ui-button [disabled]="isSavingPayment()" (click)="savePaymentSettings()"
+            >Save Policy</app-ui-button
+          >
+        }
+      }
+    </section>
+  `,
+  styles: `
+    .pos-branch {
+      margin-bottom: 16px;
+    }
+    .pos-section {
+      display: grid;
+      gap: 12px;
+    }
+    .pos-section > header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .pos-provider {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .pos-readiness {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--fs-sm);
+    }
+  `,
+})
+export class PosManagementComponent implements OnInit {
+  private readonly api = inject(PosApiService);
+  private readonly branchesApi = inject(BranchesApiService);
+  private readonly erp = inject(MoniepointErpApiService);
+  private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
+
+  readonly sections: readonly UiTabItem[] = [
+    { id: 'terminals', label: 'Terminals' },
+    { id: 'payment-webhooks', label: 'Payment & Webhooks' },
+    { id: 'takeaway-policy', label: 'Takeaway Policy' },
+  ];
+  readonly activeSection = signal('terminals');
+  readonly terminals = signal<readonly PosTerminal[]>([]);
+  readonly loadingTerminals = signal(true);
+  readonly branches = signal<readonly Branch[]>([]);
+  readonly activeBranchId = signal('');
+  readonly providers = signal<readonly any[]>([]);
+  readonly enabledProviders = signal<Set<string>>(new Set());
+  readonly providerSettings = signal<Record<string, Record<string, string>>>({});
+  readonly takeawayPolicy = signal('prepay');
+  readonly isSavingPayment = signal(false);
+  readonly policyOptions: readonly UiOption[] = [
+    { value: 'prepay', label: 'Prepay' },
+    { value: 'pay_on_pickup', label: 'Pay on pickup' },
+  ];
+  readonly branchOptions = computed<readonly UiOption[]>(() =>
+    this.branches().map((branch) => ({ value: branch.id, label: branch.name })),
+  );
+  readonly readyCount = computed(
+    () =>
+      Object.values(this.providerSettings()).filter((config) => config['account_number']).length,
+  );
+  readonly ready = computed(() => this.readyCount() > 0);
+
+  ngOnInit(): void {
+    this.loadTerminals();
+    this.erp.getCredential().subscribe({ next: () => undefined, error: () => undefined });
+    this.erp.listPushes({}).subscribe({ next: () => undefined, error: () => undefined });
+    this.branchesApi.list().subscribe({
+      next: (branches) => {
+        this.branches.set(branches ?? []);
+        this.activeBranchId.set(localStorage.getItem('activeBranchId') || branches?.[0]?.id || '');
+        this.loadPaymentSettings();
+      },
+      error: () => this.branches.set([]),
+    });
+    this.branchesApi.getPlatformPaymentProviders().subscribe({
+      next: (rows) => this.providers.set(rows ?? []),
+      error: () => this.providers.set([]),
+    });
+  }
+
+  loadTerminals(): void {
+    this.api.getAll().subscribe({
+      next: (rows) => {
+        this.terminals.set(rows ?? []);
+        this.loadingTerminals.set(false);
+      },
+      error: (err) => {
+        this.loadingTerminals.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load terminals'), { warn: true });
+      },
+    });
+  }
+
+  setActiveBranch(id: string): void {
+    this.activeBranchId.set(id);
+    localStorage.setItem('activeBranchId', id);
+    this.loadPaymentSettings();
+  }
+
+  loadPaymentSettings(): void {
+    const id = this.activeBranchId();
+    if (!id) return;
+    this.branchesApi.getById(id).subscribe({
+      next: (branch) => {
+        const settings = branch.settings ?? {};
+        const enabled = new Set<string>(['manual', ...(settings.enabled_providers ?? [])]);
+        if (!settings.enabled_providers && settings.payment_provider)
+          enabled.add(settings.payment_provider);
+        this.enabledProviders.set(enabled);
+        this.providerSettings.set(settings.payment_providers ?? {});
+        this.takeawayPolicy.set(settings.takeaway_payment_policy ?? 'prepay');
+      },
+      error: () => undefined,
+    });
+  }
+
+  addTerminal(): void {
+    this.dialogs
+      .open(PosTerminalDialogComponent, { terminal: null })
+      .closed.subscribe((payload: any) => {
+        if (!payload) return;
+        this.api.create(payload).subscribe({
+          next: () => {
+            this.toasts.toast('Terminal saved');
+            this.loadTerminals();
+          },
+          error: (err) => this.toasts.toast(showApiErrorToast(err, 'Save Failed'), { warn: true }),
+        });
+      });
+  }
+
+  editTerminal(terminal: PosTerminal): void {
+    this.dialogs.open(PosTerminalDialogComponent, { terminal }).closed.subscribe((payload: any) => {
+      if (!payload) return;
+      this.api.update(terminal.id, payload).subscribe({
+        next: () => {
+          this.toasts.toast('Terminal saved');
+          this.loadTerminals();
+        },
+        error: (err) => this.toasts.toast(showApiErrorToast(err, 'Save Failed'), { warn: true }),
+      });
+    });
+  }
+
+  deleteTerminal(terminal: PosTerminal): void {
+    void this.dialogs
+      .confirm({
+        title: 'Delete POS Terminal?',
+        message: `Delete ${terminal.label}?`,
+        confirmLabel: 'Delete',
+        tone: 'danger',
+      })
+      .then((confirmed) => {
+        if (!confirmed) return;
+        this.api.remove(terminal.id).subscribe({
+          next: () => {
+            this.toasts.toast('Terminal deleted');
+            this.loadTerminals();
+          },
+          error: (err) =>
+            this.toasts.toast(showApiErrorToast(err, 'Delete Failed'), { warn: true }),
+        });
+      });
+  }
+
+  providerConfig(name: string): Record<string, string> {
+    return this.providerSettings()[name] ?? {};
+  }
+
+  toggleProvider(name: string, enabled: boolean): void {
+    const next = new Set(this.enabledProviders());
+    if (enabled) next.add(name);
+    else next.delete(name);
+    this.enabledProviders.set(next);
+  }
+
+  setProviderField(name: string, field: string, value: string): void {
+    this.providerSettings.update((settings) => ({
+      ...settings,
+      [name]: { ...(settings[name] ?? {}), [field]: value },
+    }));
+  }
+
+  savePaymentSettings(): void {
+    if (this.isSavingPayment()) return;
+    this.isSavingPayment.set(true);
+    const enabled = [...this.enabledProviders()];
+    const settings = {
+      payment_provider: enabled.find((name) => name !== 'manual') ?? 'manual',
+      enabled_providers: enabled,
+      payment_providers: JSON.parse(JSON.stringify(this.providerSettings())),
+      takeaway_payment_policy: this.takeawayPolicy(),
+    };
+    this.branchesApi.updateSettings(this.activeBranchId(), { settings }).subscribe({
+      next: () => {
+        this.isSavingPayment.set(false);
+        this.toasts.toast('Payment settings saved');
+      },
+      error: (err) => {
+        this.isSavingPayment.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not save payment settings'), {
+          warn: true,
+        });
+      },
+    });
+  }
+}

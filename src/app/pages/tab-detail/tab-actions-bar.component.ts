@@ -1,0 +1,53 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { UiButtonComponent } from '../../ui/button.component';
+import { UiIconComponent } from '../../ui/icon.component';
+
+@Component({
+  selector: 'app-tab-actions-bar',
+  imports: [UiButtonComponent, UiIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="td-actions">
+      <app-ui-button variant="secondary" [disabled]="!canTransfer()" (click)="transfer.emit()">
+        <app-ui-icon name="arrowUp" [size]="14" />
+        Transfer
+      </app-ui-button>
+      @if (canMerge()) {
+        <app-ui-button variant="secondary" [disabled]="!hasOpenTabs()" (click)="merge.emit()">
+          <app-ui-icon name="grid" [size]="14" />
+          Merge
+        </app-ui-button>
+      }
+      <app-ui-button variant="danger" (click)="voidTab.emit()">
+        <app-ui-icon name="alert" [size]="14" />
+        Void
+      </app-ui-button>
+      <app-ui-button (click)="closeTab.emit()">
+        <app-ui-icon name="check" [size]="14" />
+        Close Tab
+      </app-ui-button>
+      <app-ui-button variant="secondary" (click)="viewBill.emit()">
+        <app-ui-icon name="info" [size]="14" />
+        View Bill
+      </app-ui-button>
+    </div>
+  `,
+  styles: `
+    .td-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  `,
+})
+export class TabActionsBarComponent {
+  readonly canTransfer = input(false);
+  readonly canMerge = input(false);
+  readonly hasOpenTabs = input(false);
+
+  readonly transfer = output<void>();
+  readonly merge = output<void>();
+  readonly voidTab = output<void>();
+  readonly closeTab = output<void>();
+  readonly viewBill = output<void>();
+}

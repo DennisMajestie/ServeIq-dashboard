@@ -1,0 +1,129 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { UiButtonComponent } from '../../ui/button.component';
+import { MoneyComponent } from '../../ui/money.component';
+
+@Component({
+  selector: 'app-table-order-summary',
+  imports: [UiButtonComponent, MoneyComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="card td-summary">
+      <div class="chead">
+        <h2>Order Summary</h2>
+      </div>
+
+      <dl class="td-summary__rows">
+        <div>
+          <dt>Subtotal</dt>
+          <dd><app-money [kobo]="subtotal()" /></dd>
+        </div>
+        <div>
+          <dt>VAT (7.5%)</dt>
+          <dd><app-money [kobo]="vat()" /></dd>
+        </div>
+        <div>
+          <dt>Service Charge ({{ serviceChargePercent() }}%)</dt>
+          <dd><app-money [kobo]="serviceCharge()" /></dd>
+        </div>
+        <div class="td-summary__total">
+          <dt>Total Amount</dt>
+          <dd><app-money [kobo]="total()" /></dd>
+        </div>
+      </dl>
+
+      <div class="td-summary__footer">
+        <app-ui-button (click)="closeTab.emit()" (submit)="closeTab.emit()">
+          Close Tab
+        </app-ui-button>
+        <app-ui-button variant="secondary" (click)="printBill.emit()" (submit)="printBill.emit()">
+          Print Bill
+        </app-ui-button>
+      </div>
+
+      <div class="td-summary__secondary">
+        <app-ui-button variant="danger" (click)="voidTab.emit()">Void Order</app-ui-button>
+        @if (canMerge() && hasTab()) {
+          <app-ui-button
+            variant="ghost"
+            [disabled]="openTabsCount() === 0"
+            (click)="mergeTab.emit()"
+          >
+            Merge Tables
+          </app-ui-button>
+        }
+      </div>
+    </section>
+  `,
+  styles: `
+    .chead {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .chead h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+      color: var(--ink);
+    }
+    .td-summary__rows {
+      display: grid;
+      gap: 12px;
+      margin: 0;
+      padding: 16px;
+    }
+    .td-summary__rows > div {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: var(--fs-md);
+    }
+    .td-summary__rows dt {
+      color: var(--muted);
+    }
+    .td-summary__rows dd {
+      margin: 0;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .td-summary__total {
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      align-items: flex-end;
+    }
+    .td-summary__total dt {
+      font-size: var(--fs-lg);
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .td-summary__total dd {
+      font-size: var(--fs-xl);
+      font-weight: 700;
+    }
+    .td-summary__footer {
+      display: grid;
+      gap: 8px;
+      padding: 16px;
+      background: var(--well);
+    }
+    .td-summary__secondary {
+      display: grid;
+      gap: 4px;
+      padding: 8px 16px 16px;
+    }
+  `,
+})
+export class TableOrderSummaryComponent {
+  readonly subtotal = input.required<number>();
+  readonly vat = input.required<number>();
+  readonly serviceCharge = input.required<number>();
+  readonly serviceChargePercent = input.required<number>();
+  readonly total = input.required<number>();
+  readonly canMerge = input(false);
+  readonly hasTab = input(false);
+  readonly openTabsCount = input(0);
+
+  readonly closeTab = output<void>();
+  readonly printBill = output<void>();
+  readonly voidTab = output<void>();
+  readonly mergeTab = output<void>();
+}

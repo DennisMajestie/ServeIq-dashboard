@@ -1,0 +1,658 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
+import {
+  AuditApiService,
+  AuditLog,
+  DepartmentsApiService,
+  OrderGroup,
+  OrdersApiService,
+  ShiftsApiService,
+  TablesApiService,
+  User,
+  UserApiService,
+} from '@ombria/shared';
+import { DialogService } from '../../ui/dialog.service';
+import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiButtonComponent } from '../../ui/button.component';
+import { MoneyComponent } from '../../ui/money.component';
+import { UiSkeletonComponent } from '../../ui/skeleton.component';
+import { OrderApproveDialogComponent, OrderApproveResult } from './order-approve-dialog.component';
+import { OrderDeclineDialogComponent } from './order-decline-dialog.component';
+import { OrderQueueActionsService } from './order-queue-actions.service';
+import { OrderQueueCardComponent, OrderQueueTab } from './order-queue-card.component';
+import { OrderTimelineDialogComponent } from './order-timeline-dialog.component';
+
+@Component({
+  selector: 'app-order-queue',
+  imports: [
+    DatePipe,
+    MoneyComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiSkeletonComponent,
+    OrderQueueCardComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>Order Queue</h1>
+        <p>Approve, track, and fulfill orders.</p>
+      </div>
+      <div class="oq-head-actions">
+        <app-ui-button variant="secondary" (click)="goBack()">Dashboard</app-ui-button>
+        <app-ui-button [disabled]="isRefreshing()" (click)="refreshAll()">Refresh</app-ui-button>
+      </div>
+    </div>
+
+    <section class="card oq-stats">
+      <div>
+        <span class="muted">Pending</span><strong>{{ pending().length }}</strong>
+      </div>
+      <div>
+        <span class="muted">In Progress</span><strong>{{ preparing().length }}</strong>
+      </div>
+      <div>
+        <span class="muted">Ready to serve</span><strong>{{ ready().length }}</strong>
+      </div>
+      <div>
+        <span class="muted">Avg Approval</span><strong>{{ avgApprovalTime() }}</strong>
+      </div>
+      <div>
+        <span class="muted">Cash at counter</span><strong>{{ cash().length }}</strong>
+      </div>
+    </section>
+
+    <div class="oq-widgets">
+      <section class="card oq-widget">
+        <header>
+          <strong>Table Floor Map</strong> <span class="muted">{{ tables().length }} tables</span>
+        </header>
+        <div class="oq-table-grid">
+          @for (table of tables(); track table.id) {
+            <div class="oq-table-cell" [title]="tableTooltip(table)">
+              <span>{{ table.tableNumber }}</span>
+              <span class="muted">{{ table.capacity }}p</span>
+              @if (tableOrderStatus(table); as status) {
+                <app-ui-badge [tone]="statusTone(status)">{{ status }}</app-ui-badge>
+              }
+            </div>
+          } @empty {
+            <span class="muted">No tables loaded</span>
+          }
+        </div>
+      </section>
+
+      <section class="card oq-widget">
+        <header><strong>Shift Snapshot</strong></header>
+        @if (currentShift(); as shift) {
+          <div>
+            <span class="muted">Opened</span><span>{{ shift.openedAt | date: 'short' }}</span>
+          </div>
+          <div>
+            <span class="muted">Duration</span><span>{{ shiftDuration(shift) }}</span>
+          </div>
+          <div>
+            <span class="muted">Starting Cash</span>
+            <app-money [kobo]="shift.startingCashKobo" />
+          </div>
+          <div>
+            <span class="muted">Waiters on duty</span><span>{{ waitersOnDuty().length }}</span>
+          </div>
+          <div class="oq-avatars">
+            @for (waiter of waitersOnDuty().slice(0, 8); track waiter.id) {
+              <img [src]="waiter.avatarUrl || avatarUrl(waiter.fullName)" [alt]="waiter.fullName" />
+            }
+            @if (waitersOnDuty().length > 8) {
+              <span>+{{ waitersOnDuty().length - 8 }}</span>
+            }
+          </div>
+        } @else {
+          <p class="muted">No active shift</p>
+        }
+      </section>
+    </div>
+
+    <section class="card">
+      <nav class="oq-tabs" aria-label="Order queue tabs">
+        @for (tab of tabs; track tab.id) {
+          <button
+            type="button"
+            [class.oq-tab--active]="activeTab() === tab.id"
+            (click)="switchTab(tab.id)"
+          >
+            {{ tab.label }}
+            @if (countFor(tab.id)) {
+              <app-ui-badge tone="info">{{ countFor(tab.id) }}</app-ui-badge>
+            }
+          </button>
+        }
+      </nav>
+
+      @if (loadingFor(activeTab())) {
+        <section class="oq-loading" aria-busy="true">
+          @for (line of [0, 1, 2]; track line) {
+            <app-ui-skeleton height="72px" />
+          }
+        </section>
+      } @else {
+        <div class="oq-list">
+          @for (group of groupsFor(activeTab()); track group.tabId + group.createdAt) {
+            <app-order-queue-card
+              [group]="group"
+              [tab]="activeTab()"
+              [tableLabel]="tableLabel(group)"
+              [waiterLabel]="waiterLabel(group)"
+              [selfService]="isSelfService(group)"
+              [progress]="actions.progressFor(group)"
+              [busy]="actions.isProcessingAction()"
+              [processingGroup]="actions.isProcessingGroup(group)"
+              [cashProcessing]="actions.cashProcessingTabId() === group.tabId"
+              [cashRemoving]="actions.cashRemovingTabId() === group.tabId"
+              [remainingSeconds]="remainingSeconds(group)"
+              [countdown]="formatCountdown(group)"
+              (approve)="approve(group)"
+              (decline)="decline(group)"
+              (timeline)="viewTimeline(group)"
+              (pickup)="pickup(group)"
+              (letGo)="letItGo(group)"
+              (cashConfirm)="confirmCash(group)"
+              (cashRemove)="removeCash(group)"
+              (retry)="retry(group)"
+            />
+          } @empty {
+            <p class="muted">No orders in this queue.</p>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="card oq-activity">
+      <header><strong>Your Recent Activity</strong></header>
+      @for (log of activityLogs(); track log.id) {
+        <div class="oq-activity-row">
+          <app-ui-badge [tone]="activityTone(log)">{{ activityAction(log) }}</app-ui-badge>
+          <span class="muted">{{ activityTime(log.createdAt) }}</span>
+        </div>
+      } @empty {
+        <p class="muted">No recent activity logged.</p>
+      }
+    </section>
+  `,
+  styles: `
+    .oq-head-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .oq-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+    .oq-stats > div {
+      display: grid;
+      gap: 4px;
+      font-size: var(--fs-sm);
+    }
+    .oq-widgets {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+      gap: 16px;
+    }
+    .oq-widget {
+      display: grid;
+      gap: 10px;
+    }
+    .oq-widget > div:not(.oq-table-grid):not(.oq-avatars) {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--fs-sm);
+    }
+    .oq-table-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 8px;
+    }
+    .oq-table-cell {
+      display: grid;
+      gap: 4px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+    }
+    .oq-avatars {
+      display: flex;
+      gap: 4px;
+    }
+    .oq-avatars img {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--r-full);
+      object-fit: cover;
+    }
+    .oq-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .oq-tabs button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-full);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .oq-tab--active {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .oq-loading {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+    }
+    .oq-list {
+      display: grid;
+      gap: 12px;
+    }
+    .oq-activity {
+      display: grid;
+      gap: 8px;
+    }
+    .oq-activity-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--fs-sm);
+    }
+    @media (max-width: 900px) {
+      .oq-widgets {
+        grid-template-columns: 1fr;
+      }
+    }
+  `,
+})
+export class OrderQueueComponent implements OnInit, OnDestroy {
+  private readonly orders = inject(OrdersApiService);
+  private readonly departmentsApi = inject(DepartmentsApiService);
+  private readonly tablesApi = inject(TablesApiService);
+  private readonly shiftsApi = inject(ShiftsApiService);
+  private readonly users = inject(UserApiService);
+  private readonly auditApi = inject(AuditApiService);
+  private readonly dialogs = inject(DialogService);
+  private readonly router = inject(Router);
+  readonly actions = inject(OrderQueueActionsService);
+
+  readonly tabs: readonly { id: OrderQueueTab; label: string }[] = [
+    { id: 'pending', label: 'Pending' },
+    { id: 'preparing', label: 'In Progress' },
+    { id: 'ready', label: 'Ready to serve' },
+    { id: 'cash', label: 'Cash @ counter' },
+  ];
+  readonly activeTab = signal<OrderQueueTab>('pending');
+  readonly pending = signal<readonly OrderGroup[]>([]);
+  readonly preparing = signal<readonly OrderGroup[]>([]);
+  readonly ready = signal<readonly OrderGroup[]>([]);
+  readonly cash = signal<readonly OrderGroup[]>([]);
+  readonly loading = signal<Record<OrderQueueTab, boolean>>({
+    pending: false,
+    preparing: false,
+    ready: false,
+    cash: false,
+  });
+  readonly isRefreshing = signal(false);
+  readonly departments = signal<readonly { id: string; name: string }[]>([]);
+  readonly tables = signal<
+    readonly { id: string; tableNumber: string; capacity: number; status: string }[]
+  >([]);
+  readonly currentShift = signal<any>(null);
+  readonly waiters = signal<readonly User[]>([]);
+  readonly currentUser = signal<User | null>(null);
+  readonly activityLogs = signal<readonly AuditLog[]>([]);
+  readonly avgApprovalTime = computed(() => {
+    const count = this.pending().length + this.preparing().length + this.ready().length;
+    return count === 0 ? '—' : '< 5m';
+  });
+  readonly waitersOnDuty = computed(() => this.waiters().filter((user) => user.isActive !== false));
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private tick: ReturnType<typeof setInterval> | null = null;
+  private now = signal(Date.now());
+
+  ngOnInit(): void {
+    this.loadAll();
+    this.poll = setInterval(() => {
+      this.loadPending();
+      this.loadPreparing();
+      this.loadReady();
+      this.loadCash();
+      this.loadTables();
+      this.loadShift();
+      this.loadActivity();
+    }, 15000);
+    this.tick = setInterval(() => this.now.set(Date.now()), 1000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.poll) clearInterval(this.poll);
+    if (this.tick) clearInterval(this.tick);
+  }
+
+  goBack(): void {
+    void this.router.navigate(['/dashboard']);
+  }
+
+  refreshAll(): void {
+    this.isRefreshing.set(true);
+    this.loadAll();
+    setTimeout(() => this.isRefreshing.set(false), 1000);
+  }
+
+  private loadAll(): void {
+    this.loadPending();
+    this.loadPreparing();
+    this.loadReady();
+    this.loadCash();
+    this.departmentsApi.getAll().subscribe({
+      next: (rows) => this.departments.set(rows ?? []),
+      error: () => this.departments.set([]),
+    });
+    this.loadTables();
+    this.loadShift();
+    this.users.listWaiters().subscribe({
+      next: (rows) => this.waiters.set(rows ?? []),
+      error: () => this.waiters.set([]),
+    });
+    this.users.getMe().subscribe({
+      next: (user) => {
+        this.currentUser.set(user as User);
+        this.loadActivity();
+      },
+      error: () => this.loadActivity(),
+    });
+  }
+
+  loadPending(): void {
+    this.loading.update((state) => ({ ...state, pending: true }));
+    this.orders.getPending().subscribe({
+      next: (rows) => {
+        this.pending.set(rows ?? []);
+        this.loading.update((state) => ({ ...state, pending: false }));
+      },
+      error: () => this.loading.update((state) => ({ ...state, pending: false })),
+    });
+  }
+
+  loadPreparing(): void {
+    this.loading.update((state) => ({ ...state, preparing: true }));
+    this.orders.getPreparing().subscribe({
+      next: (rows) => {
+        this.preparing.set(rows ?? []);
+        this.loading.update((state) => ({ ...state, preparing: false }));
+      },
+      error: () => this.loading.update((state) => ({ ...state, preparing: false })),
+    });
+  }
+
+  loadReady(): void {
+    this.loading.update((state) => ({ ...state, ready: true }));
+    this.orders.getReadyForPickup().subscribe({
+      next: (rows) => {
+        this.ready.set(rows ?? []);
+        this.loading.update((state) => ({ ...state, ready: false }));
+      },
+      error: () => this.loading.update((state) => ({ ...state, ready: false })),
+    });
+  }
+
+  loadCash(): void {
+    this.loading.update((state) => ({ ...state, cash: true }));
+    this.orders.getPendingCash().subscribe({
+      next: (rows) => {
+        this.cash.set(rows ?? []);
+        this.loading.update((state) => ({ ...state, cash: false }));
+      },
+      error: () => this.loading.update((state) => ({ ...state, cash: false })),
+    });
+  }
+
+  loadTables(): void {
+    this.tablesApi.getAllTables().subscribe({
+      next: (rows) => this.tables.set(rows ?? []),
+      error: () => undefined,
+    });
+  }
+
+  loadShift(): void {
+    this.shiftsApi.getCurrent().subscribe({
+      next: (shift) => this.currentShift.set(shift ?? null),
+      error: () => this.currentShift.set(null),
+    });
+  }
+
+  loadActivity(): void {
+    const id = this.currentUser()?.id;
+    if (id) {
+      this.auditApi.list({ user_id: id, limit: 20 }).subscribe({
+        next: (result: any) =>
+          this.activityLogs.set(Array.isArray(result) ? result : (result?.data ?? [])),
+        error: () => this.activityLogs.set([]),
+      });
+      return;
+    }
+    this.auditApi.recent().subscribe({
+      next: (logs) => this.activityLogs.set(logs ?? []),
+      error: () => this.activityLogs.set([]),
+    });
+  }
+
+  switchTab(tab: OrderQueueTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'pending') this.loadPending();
+    else if (tab === 'preparing') this.loadPreparing();
+    else if (tab === 'ready') this.loadReady();
+    else this.loadCash();
+  }
+
+  groupsFor(tab: OrderQueueTab): readonly OrderGroup[] {
+    if (tab === 'pending') return this.pending();
+    if (tab === 'preparing') return this.preparing();
+    if (tab === 'ready') return this.ready();
+    return this.cash();
+  }
+
+  loadingFor(tab: OrderQueueTab): boolean {
+    return this.loading()[tab];
+  }
+
+  countFor(tab: OrderQueueTab): number {
+    return this.groupsFor(tab).length;
+  }
+
+  tableLabel(group: OrderGroup): string {
+    return group.tabType === 'takeaway' ? 'Takeaway' : group.tableNumber || '—';
+  }
+
+  waiterLabel(group: OrderGroup): string {
+    return this.isSelfService(group) ? 'Self-service' : group.waiterName || 'Unknown Waiter';
+  }
+
+  isSelfService(group: OrderGroup): boolean {
+    return !group.waiterId;
+  }
+
+  tableOrderStatus(table: { id: string; tableNumber: string }): string | null {
+    const groups = [...this.pending(), ...this.preparing(), ...this.ready(), ...this.cash()];
+    const match = groups.find(
+      (group) => group.tableId === table.id || group.tableNumber === table.tableNumber,
+    );
+    const status = match?.items[0]?.orderStatus;
+    if (!status) return null;
+    if (status.includes('PENDING')) return 'pending';
+    if (status.includes('PREPARING') || status.includes('APPROVED') || status.includes('ASSIGNED'))
+      return 'preparing';
+    if (status.includes('READY')) return 'ready';
+    return status.toLowerCase();
+  }
+
+  statusTone(status: string): 'good' | 'bad' | 'info' | 'warn' | 'neutral' {
+    if (status === 'ready') return 'good';
+    if (status === 'pending') return 'warn';
+    if (status === 'preparing') return 'info';
+    return 'neutral';
+  }
+
+  tableTooltip(table: { id: string; tableNumber: string; status: string }): string {
+    const status = this.tableOrderStatus(table);
+    return status
+      ? `Table ${table.tableNumber} — ${status}`
+      : `Table ${table.tableNumber} — ${table.status || 'available'}`;
+  }
+
+  shiftDuration(shift: any): string {
+    if (!shift.openedAt) return '—';
+    const start = new Date(shift.openedAt).getTime();
+    const end = shift.closedAt ? new Date(shift.closedAt).getTime() : Date.now();
+    return `${Math.floor((end - start) / 3600000)}h ${Math.floor(((end - start) % 3600000) / 60000)}m`;
+  }
+
+  avatarUrl(name: string): string {
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'U')}&background=4be277&color=fff&size=32`;
+  }
+
+  remainingSeconds(group: OrderGroup): number {
+    return group.timerEndsAt
+      ? Math.max(0, Math.floor((new Date(group.timerEndsAt).getTime() - this.now()) / 1000))
+      : 0;
+  }
+
+  formatCountdown(group: OrderGroup): string {
+    const seconds = this.remainingSeconds(group);
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  approve(group: OrderGroup): void {
+    if (this.actions.isProcessingAction() || this.actions.isProcessingGroup(group)) return;
+    this.dialogs
+      .open(OrderApproveDialogComponent, { departments: this.departments() })
+      .closed.subscribe((value) => {
+        const result = value as OrderApproveResult | undefined;
+        if (!result) return;
+        this.actions.isProcessingAction.set(true);
+        void this.actions
+          .executeSequentially(group, 'approve', () => result as unknown as Record<string, unknown>)
+          .finally(() => {
+            this.actions.isProcessingAction.set(false);
+            this.loadPending();
+          });
+      });
+  }
+
+  decline(group: OrderGroup): void {
+    if (this.actions.isProcessingAction() || this.actions.isProcessingGroup(group)) return;
+    this.dialogs.open(OrderDeclineDialogComponent, {}).closed.subscribe((value) => {
+      const result = value as { declineReason: string } | undefined;
+      if (!result) return;
+      this.actions.isProcessingAction.set(true);
+      void this.actions
+        .executeSequentially(group, 'decline', () => result as unknown as Record<string, unknown>)
+        .finally(() => {
+          this.actions.isProcessingAction.set(false);
+          this.loadPending();
+        });
+    });
+  }
+
+  pickup(group: OrderGroup): void {
+    this.actions.confirmPickup(group, () => this.loadReady());
+  }
+
+  letItGo(group: OrderGroup): void {
+    if (this.actions.isProcessingAction() || this.actions.isProcessingGroup(group)) return;
+    void this.dialogs
+      .confirm({
+        title: 'Let this order go?',
+        message: `Mark the self-service takeaway order for ${this.tableLabel(group)} as served/delivered?`,
+        confirmLabel: 'Yes, clear it',
+      })
+      .then((confirmed) => {
+        if (!confirmed) return;
+        void this.actions.executeSequentially(group, 'deliver').finally(() => this.loadReady());
+      });
+  }
+
+  confirmCash(group: OrderGroup): void {
+    this.actions.confirmCash(group, () => {
+      this.loadCash();
+      this.loadPending();
+      this.loadPreparing();
+    });
+  }
+
+  removeCash(group: OrderGroup): void {
+    this.actions.removeCash(group, () => {
+      this.loadCash();
+      this.loadPending();
+    });
+  }
+
+  retry(group: OrderGroup): void {
+    this.actions.retryGroup();
+    void group;
+  }
+
+  viewTimeline(group: OrderGroup): void {
+    this.dialogs.open(OrderTimelineDialogComponent, {
+      groupId: group.items[0]?.id ?? '',
+      tableLabel: this.tableLabel(group),
+    });
+  }
+
+  activityTone(log: AuditLog): 'good' | 'bad' | 'info' | 'neutral' {
+    const action = log.action;
+    if (action.includes('approve')) return 'good';
+    if (action.includes('decline')) return 'bad';
+    if (action.includes('deliver')) return 'info';
+    return 'neutral';
+  }
+
+  activityAction(log: AuditLog): string {
+    const map: Record<string, string> = {
+      'order.approve': 'Approved order',
+      'order.decline': 'Declined order',
+      'order.deliver': 'Marked order delivered',
+      STAFF_PIN_RESET: 'Reset staff PIN',
+      WAITER_CREATED: 'Created waiter account',
+      SUPERVISOR_CREATED: 'Created supervisor account',
+      PROFILE_UPDATED: 'Updated profile',
+      USER_DEACTIVATED: 'Deactivated user',
+      USER_DELETED: 'Deleted user',
+      SUPERVISOR_DELETED: 'Deleted supervisor',
+    };
+    return map[log.action] || log.action.replaceAll('_', ' ');
+  }
+
+  activityTime(value: string): string {
+    const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60000);
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24
+      ? `${hours}h ago`
+      : new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+}

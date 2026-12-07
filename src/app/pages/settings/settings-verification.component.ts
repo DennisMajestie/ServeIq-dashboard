@@ -1,0 +1,74 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiButtonComponent } from '../../ui/button.component';
+import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiInputComponent } from '../../ui/input.component';
+import { SettingsFormService } from './settings-form.service';
+
+@Component({
+  selector: 'app-settings-verification',
+  imports: [UiBadgeComponent, UiButtonComponent, UiFormFieldComponent, UiInputComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="set-section">
+      <h2>Email Verification</h2>
+      <div class="set-card">
+        <p><span class="muted">Email:</span> {{ email() }}</p>
+        @if (verified()) {
+          <app-ui-badge tone="good">Verified</app-ui-badge>
+        } @else {
+          <app-ui-button variant="secondary" [disabled]="sending()" (click)="send()">
+            {{ sending() ? 'Sending...' : 'Send Code' }}
+          </app-ui-button>
+          @if (sent()) {
+            <app-ui-form-field label="Verification code" for="ver-code">
+              <app-ui-input id="ver-code" [value]="code()" (valueChange)="code.set($event)" />
+            </app-ui-form-field>
+            <app-ui-button (click)="verify()">Verify</app-ui-button>
+          }
+        }
+      </div>
+    </div>
+  `,
+  styles: `
+    .set-section {
+      display: grid;
+      gap: 12px;
+    }
+    .set-card {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--card);
+    }
+    p {
+      margin: 0;
+      font-size: var(--fs-sm);
+    }
+  `,
+})
+export class SettingsVerificationComponent {
+  readonly settings = inject(SettingsFormService);
+  readonly email = computed(() => this.settings.profile()?.email ?? '');
+  readonly code = signal('');
+  readonly sending = signal(false);
+  readonly sent = signal(false);
+  readonly verified = signal(false);
+
+  send(): void {
+    if (this.sending()) return;
+    this.sending.set(true);
+    this.settings.sendCode(() => {
+      this.sending.set(false);
+      this.sent.set(true);
+    });
+  }
+
+  verify(): void {
+    const otp = this.code();
+    if (!otp) return;
+    this.settings.verifyEmail(otp, () => this.verified.set(true));
+  }
+}

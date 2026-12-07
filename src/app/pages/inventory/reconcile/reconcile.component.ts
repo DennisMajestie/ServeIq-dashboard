@@ -1,0 +1,214 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import {
+  InventoryApiService,
+  MenuItem,
+  ReconcileAdjustment,
+  showApiErrorToast,
+} from '@ombria/shared';
+import { UiButtonComponent } from '../../../ui/button.component';
+import { UiDialogComponent } from '../../../ui/dialog.component';
+import { DialogService } from '../../../ui/dialog.service';
+import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
+import { UiInputComponent } from '../../../ui/input.component';
+import { UiSkeletonComponent } from '../../../ui/skeleton.component';
+import { ToastService } from '../../../core/toast.service';
+
+@Component({
+  selector: 'app-reconcile-result-dialog',
+  imports: [UiButtonComponent, UiDialogComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-ui-dialog title="Reconciliation complete">
+      <p>{{ adjustments().length }} adjustment(s) applied.</p>
+      @for (adjustment of adjustments(); track adjustment.movementId) {
+        <div class="rec-adjustment">
+          <span>{{ adjustment.menuItemId.slice(0, 8) }}</span>
+          <span class="num">{{ adjustment.delta > 0 ? '+' : '' }}{{ adjustment.delta }}</span>
+        </div>
+      }
+      <div dialog-actions><app-ui-button (click)="close()">Done</app-ui-button></div>
+    </app-ui-dialog>
+  `,
+  styles: `
+    p {
+      color: var(--muted);
+    }
+    .rec-adjustment {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--fs-sm);
+      padding: 4px 0;
+    }
+  `,
+})
+export class ReconcileResultDialogComponent {
+  readonly data = inject<{ adjustments: ReconcileAdjustment[] }>(DIALOG_DATA);
+  private readonly ref = inject(DialogRef);
+  readonly adjustments = signal(this.data.adjustments ?? []);
+
+  close(): void {
+    this.ref.close();
+  }
+}
+
+@Component({
+  selector: 'app-inventory-reconcile',
+  imports: [UiButtonComponent, UiEmptyStateComponent, UiInputComponent, UiSkeletonComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="phead">
+      <div class="phead__text">
+        <h1>Reconcile Stock</h1>
+        <p>Enter physical counts and post adjustments.</p>
+      </div>
+      <app-ui-button variant="secondary" (click)="goTo('/inventory')"
+        >Back to Inventory</app-ui-button
+      >
+    </div>
+
+    @if (isLoading()) {
+      <section class="card rec-loading" aria-busy="true">
+        @for (line of [0, 1, 2]; track line) {
+          <app-ui-skeleton height="48px" />
+        }
+      </section>
+    } @else {
+      <section class="card">
+        @for (item of items(); track item.id) {
+          <div class="rec-row">
+            <strong>{{ item.name }}</strong>
+            <span class="num">Book: {{ item.quantityInStock }}</span>
+            <app-ui-input
+              type="number"
+              [attr.aria-label]="'Physical count for ' + item.name"
+              [value]="countValue(item)"
+              (change)="onCount($event, item.id)"
+            />
+            <span class="num">Delta: {{ delta(item) }}</span>
+          </div>
+        } @empty {
+          <app-ui-empty-state title="No items to reconcile" />
+        }
+        @if (items().length) {
+          <div class="rec-actions">
+            <app-ui-button
+              [disabled]="isSubmitting()"
+              [loading]="isSubmitting()"
+              (click)="submit()"
+            >
+              {{ isSubmitting() ? 'Submitting...' : 'Submit Reconciliation' }}
+            </app-ui-button>
+          </div>
+        }
+      </section>
+    }
+  `,
+  styles: `
+    .rec-loading {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+    }
+    .rec-row {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) auto 120px auto;
+      gap: 12px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .rec-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    @media (max-width: 720px) {
+      .rec-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  `,
+})
+const RECONCILE_DRAFT_KEY = 'reconcile_draft_id';
+
+function readOrCreateReconcileId(): string {
+  const existing = sessionStorage.getItem(RECONCILE_DRAFT_KEY);
+  if (existing) return existing;
+  const fresh = crypto.randomUUID();
+  sessionStorage.setItem(RECONCILE_DRAFT_KEY, fresh);
+  return fresh;
+}
+
+export class ReconcileComponent implements OnInit {
+  private readonly api = inject(InventoryApiService);
+  private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
+  private readonly router = inject(Router);
+
+  readonly reconcileId = signal(readOrCreateReconcileId());
+  readonly items = signal<readonly MenuItem[]>([]);
+  readonly physicalCounts = signal<Record<string, string>>({});
+  readonly isLoading = signal(true);
+  readonly isSubmitting = signal(false);
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.isLoading.set(true);
+    this.api.list().subscribe({
+      next: (rows) => {
+        this.items.set(rows ?? []);
+        this.isLoading.set(false);
+      },
+      error: (err: unknown) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load inventory'), { warn: true });
+      },
+    });
+  }
+
+  goTo(path: string): void {
+    void this.router.navigateByUrl(path);
+  }
+
+  onCount(event: Event, id: string): void {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    this.physicalCounts.update((counts) => ({ ...counts, [id]: String(value) }));
+  }
+
+  countValue(item: MenuItem): string {
+    return this.physicalCounts()[item.id] ?? String(item.quantityInStock);
+  }
+
+  delta(item: MenuItem): number {
+    const physical = Number(this.physicalCounts()[item.id] ?? item.quantityInStock);
+    return physical - item.quantityInStock;
+  }
+
+  submit(): void {
+    if (this.isSubmitting()) return;
+    this.isSubmitting.set(true);
+    const counts = this.items().map((item) => ({
+      menu_item_id: item.id,
+      physical_count: Number(this.physicalCounts()[item.id] ?? item.quantityInStock),
+    }));
+    this.api.reconcile({ reconciliation_id: this.reconcileId(), counts }).subscribe({
+      next: (result) => {
+        this.isSubmitting.set(false);
+        sessionStorage.removeItem(RECONCILE_DRAFT_KEY);
+        this.reconcileId.set(readOrCreateReconcileId());
+        this.dialogs.open(ReconcileResultDialogComponent, {
+          adjustments: result.adjustments ?? [],
+        });
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not reconcile stock'), { warn: true });
+      },
+    });
+  }
+}

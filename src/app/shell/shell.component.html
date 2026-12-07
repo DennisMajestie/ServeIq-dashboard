@@ -1,0 +1,72 @@
+<div class="app">
+  @if (impersLoading()) {
+    <div class="impersonate-overlay" role="status" aria-live="polite">
+      <div class="impersonate-loader pane">
+        <div class="impersonate-spinner" aria-hidden="true"></div>
+        <p>Returning to Super Admin dashboard…</p>
+      </div>
+    </div>
+  }
+
+  <app-sidebar
+    [activeId]="activeId()"
+    [rail]="rail()"
+    [mobileOpen]="mobileNavOpen()"
+    [homePath]="homePath()"
+    [items]="sidebarItems()"
+    (railToggle)="toggleRail()"
+    (mobileClose)="closeMobileNav()"
+    (logoutRequested)="logout()"
+  />
+
+  <div class="frame">
+    <app-header
+      [title]="title()"
+      [homePath]="homePath()"
+      [userName]="profile().fullName || 'Admin'"
+      [roleLabel]="roleLabel()"
+      [avatarUrl]="profile().avatarUrl || ''"
+      [isSuperAdmin]="currentRole() === 'super_admin'"
+      [hasNotifications]="hasNotifications()"
+      [notifLoading]="notifLoading()"
+      [canViewNotifications]="canViewNotifications()"
+      (railToggle)="toggleRail()"
+      (mobileMenuToggle)="toggleMobileNav()"
+      (notificationsClick)="openNotifications()"
+    />
+
+    <app-subscription-banner [subscription]="subService.subscription()" [role]="currentRole()" />
+
+    @if (impersonating(); as target) {
+      <div class="impersonation-banner" role="region" aria-label="Impersonation active">
+        <span
+          >Viewing <strong>{{ target }}</strong> dashboard</span
+        >
+        <button type="button" class="back-to-admin-btn" (click)="stopImpersonating()">
+          Back to Admin
+        </button>
+      </div>
+    }
+
+    <main class="main pane" id="main">
+      <div class="view">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+
+  <app-mobile-tabbar
+    [activeId]="activeId()"
+    [mobileOpen]="mobileNavOpen()"
+    [tabs]="mobileTabs()"
+    (moreClicked)="toggleMobileNav()"
+  />
+  <app-finder />
+  <app-overlays
+    [userName]="profile().fullName || 'Admin'"
+    [roleLabel]="roleLabel()"
+    [homePath]="homePath()"
+    (logoutRequested)="logout()"
+  />
+  <app-feedback-widget />
+</div>

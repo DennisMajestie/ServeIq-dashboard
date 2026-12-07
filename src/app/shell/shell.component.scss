@@ -1,0 +1,72 @@
+:host {
+  display: contents;
+}
+
+.impersonation-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--line);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.back-to-admin-btn {
+  margin-left: auto;
+  padding: 6px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--card-2);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back-to-admin-btn:hover {
+  background: var(--card-3);
+}
+
+.impersonate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--glass-edge);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+}
+
+.impersonate-loader {
+  background: var(--panel);
+  border-radius: var(--r-lg);
+  padding: 28px 36px;
+  text-align: center;
+}
+
+.impersonate-loader p {
+  margin: 12px 0 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.impersonate-spinner {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  border: 3px solid var(--line-2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: shell-spin 0.7s linear infinite;
+}
+
+@keyframes shell-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,201 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { OrderItem } from '@ombria/shared';
+import { UiButtonComponent } from '../../ui/button.component';
+import { UiEmptyStateComponent } from '../../ui/empty-state.component';
+import { UiIconComponent } from '../../ui/icon.component';
+import { MoneyComponent } from '../../ui/money.component';
+
+export interface TabQuantityChange {
+  readonly item: OrderItem;
+  readonly quantity: number;
+}
+
+@Component({
+  selector: 'app-tab-orders-table',
+  imports: [MoneyComponent, UiButtonComponent, UiEmptyStateComponent, UiIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="card td-orders">
+      <div class="chead">
+        <div class="chead__text">
+          <h2>Orders</h2>
+        </div>
+        <app-ui-button size="sm" [disabled]="addDisabled()" (click)="addItems.emit()">
+          + Add Items
+        </app-ui-button>
+      </div>
+
+      @if (orders().length === 0) {
+        <app-ui-empty-state icon="grid" title="No items yet" message="Click + Add Items to start.">
+          <app-ui-button size="sm" [disabled]="addDisabled()" (click)="addItems.emit()">
+            Add First Item
+          </app-ui-button>
+        </app-ui-empty-state>
+      } @else {
+        <div class="td-orders__scroll">
+          <table class="td-orders__table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Qty</th>
+                <th scope="col">Price</th>
+                <th scope="col">Subtotal</th>
+                <th scope="col">Notes</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of orders(); track item.id) {
+                <tr>
+                  <td data-label="Item">
+                    <strong>{{ item.menuItemName }}</strong>
+                  </td>
+                  <td data-label="Qty">
+                    <div class="td-qty">
+                      <app-ui-button
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Decrease quantity"
+                        [disabled]="(item.quantity || 1) <= 1"
+                        (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) - 1 })"
+                      >
+                        −
+                      </app-ui-button>
+                      <input
+                        class="td-qty__input"
+                        type="number"
+                        min="1"
+                        [value]="item.quantity || 1"
+                        (change)="onQtyInput($event, item)"
+                      />
+                      <app-ui-button
+                        variant="secondary"
+                        size="sm"
+                        aria-label="Increase quantity"
+                        (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) + 1 })"
+                      >
+                        +
+                      </app-ui-button>
+                    </div>
+                  </td>
+                  <td data-label="Price">
+                    <span class="num"><app-money [kobo]="item.priceKobo || 0" /></span>
+                  </td>
+                  <td data-label="Subtotal">
+                    <span class="num">
+                      <app-money [kobo]="(item.priceKobo || 0) * (item.quantity || 1)" />
+                    </span>
+                  </td>
+                  <td data-label="Notes" class="td-notes">{{ item.notes || '—' }}</td>
+                  <td data-label="Actions">
+                    <div class="td-row-actions">
+                      <app-ui-button
+                        variant="danger"
+                        size="sm"
+                        aria-label="Remove item"
+                        (click)="remove.emit(item)"
+                      >
+                        <app-ui-icon name="trash" [size]="14" />
+                      </app-ui-button>
+                      @if (trackingCode()) {
+                        <app-ui-button
+                          variant="secondary"
+                          size="sm"
+                          aria-label="Copy tracking code"
+                          (click)="copyTracking.emit()"
+                        >
+                          <app-ui-icon name="grid" [size]="14" />
+                        </app-ui-button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .td-orders {
+      display: grid;
+      gap: 12px;
+    }
+    .chead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+      color: var(--ink);
+    }
+    .td-orders__scroll {
+      overflow-x: auto;
+    }
+    .td-orders__table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--fs-md);
+    }
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .td-qty {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .td-qty__input {
+      width: 56px;
+      height: 32px;
+      padding: 0 6px;
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-sm);
+      background: var(--sheet);
+      color: var(--ink);
+      font: inherit;
+    }
+    .td-notes {
+      color: var(--muted);
+    }
+    .td-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    @media (max-width: 720px) {
+      .td-orders__scroll {
+        display: none;
+      }
+    }
+  `,
+})
+export class TabOrdersTableComponent {
+  readonly orders = input<readonly OrderItem[]>([]);
+  readonly trackingCode = input<string | null | undefined>(null);
+  readonly addDisabled = input(false);
+
+  readonly addItems = output<void>();
+  readonly qtyChange = output<TabQuantityChange>();
+  readonly remove = output<OrderItem>();
+  readonly copyTracking = output<void>();
+
+  onQtyInput(event: Event, item: OrderItem): void {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    this.qtyChange.emit({ item, quantity: value });
+  }
+}

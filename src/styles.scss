@@ -1,0 +1,49 @@
+.lrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.lrow__text {
+  display: grid;
+  gap: 2px;
+}
+
+.lrow__text small {
+  color: var(--muted);
+}
+
+.cdk-overlay-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.cdk-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--glass-edge);
+  backdrop-filter: blur(2px);
+}
+
+.ui-dialog-panel,
+.ui-bottom-sheet-panel {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.ui-bottom-sheet-panel {
+  width: 100%;
+  max-width: none;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}

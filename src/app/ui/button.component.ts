@@ -1,0 +1,112 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+@Component({
+  selector: 'app-ui-button',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    role: 'button',
+    tabindex: '0',
+    '[class]': '"ui-btn ui-btn--" + variant() + " ui-btn--" + size()',
+    '[attr.disabled]': 'disabled() || loading() ? "" : null',
+    '[attr.aria-disabled]': 'disabled() || loading() ? "true" : null',
+    '[attr.aria-busy]': 'loading()',
+    '(keydown)': 'onKey($event)',
+  },
+  template: `
+    @if (loading()) {
+      <span class="ui-btn__spinner" aria-hidden="true"></span>
+    }
+    <ng-content />
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition:
+        background var(--ease) 0.18s,
+        color var(--ease) 0.18s;
+    }
+    :host([disabled]) {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    :host(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .ui-btn--sm {
+      height: 32px;
+      padding: 0 10px;
+      font-size: var(--fs-xs);
+    }
+    .ui-btn--md {
+      height: 40px;
+      padding: 0 16px;
+      font-size: var(--fs-md);
+    }
+    .ui-btn--lg {
+      height: 48px;
+      padding: 0 22px;
+      font-size: var(--fs-lg);
+    }
+    .ui-btn--primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .ui-btn--secondary {
+      background: var(--card);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+    .ui-btn--ghost {
+      background: transparent;
+      color: var(--ink);
+    }
+    .ui-btn--danger {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border-color: var(--bad-soft);
+    }
+    .ui-btn__spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      animation: ui-spin 0.7s linear infinite;
+    }
+    @keyframes ui-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  `,
+})
+export class UiButtonComponent {
+  /** Visual style of the button. */
+  readonly variant = input<ButtonVariant>('primary');
+  /** Height and padding preset. */
+  readonly size = input<ButtonSize>('md');
+  /** Blocks interaction and applies the disabled state. */
+  readonly disabled = input(false);
+  /** Shows a spinner, sets aria-busy and blocks interaction. */
+  readonly loading = input(false);
+
+  onKey(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (this.disabled() || this.loading()) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).click();
+  }
+}

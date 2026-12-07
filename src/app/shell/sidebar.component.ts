@@ -1,0 +1,187 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NAV_GROUPS, NavItem, getNavItemsForContext } from '../core/nav.config';
+import { PermissionService } from '../core/permission.service';
+
+@Component({
+  selector: 'app-sidebar',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (mobileOpen()) {
+      <div class="side-scrim" aria-hidden="true" (click)="mobileClose.emit()"></div>
+    }
+    <aside class="side pane" [class.is-mobile-open]="mobileOpen()" aria-label="Primary navigation">
+      <div class="side__head">
+        <a class="brand" [routerLink]="homePath()" aria-label="Home" (click)="onNavClick()">
+          <span class="mark" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 11 12 4.5l8.5 6.5"></path>
+              <circle cx="12" cy="14.5" r="5"></circle>
+              <path d="M12 9.5v10"></path>
+              <path d="M12 11.5h3.6M12 14.5h5M12 17.5h3.6"></path>
+            </svg>
+          </span>
+          <span class="brand__text"><b>ServeIQ</b><small>Management Portal</small></span>
+        </a>
+        <button
+          type="button"
+          class="side__fold"
+          (click)="railToggle.emit()"
+          [attr.aria-label]="rail() ? 'Expand sidebar' : 'Collapse sidebar'"
+          [attr.aria-expanded]="!rail()"
+          aria-keyshortcuts="["
+        >
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect>
+            <path d="M9.5 4.5v15M16 10l-2 2 2 2"></path>
+          </svg>
+        </button>
+        @if (mobileOpen()) {
+          <button
+            type="button"
+            class="side__close ibtn ibtn--sm"
+            aria-label="Close navigation menu"
+            (click)="mobileClose.emit()"
+          >
+            ✕
+          </button>
+        }
+      </div>
+
+      <nav class="side__nav" aria-label="Sections">
+        @for (section of sections(); track section.id) {
+          <span class="side__label">{{ section.label }}</span>
+          @for (item of section.items; track item.id) {
+            <a
+              class="side__item"
+              [routerLink]="item.path"
+              [attr.aria-current]="activeId() === item.id ? 'page' : null"
+              (click)="onNavClick()"
+            >
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path [attr.d]="item.icon"></path>
+              </svg>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        }
+      </nav>
+
+      <div class="side__foot">
+        <button
+          type="button"
+          class="side__item side__logout"
+          aria-label="Logout"
+          (click)="logoutRequested.emit()"
+        >
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l5-5-5-5M15 12H3M20 4v16"></path>
+          </svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+  `,
+  styles: `
+    .side__item[aria-current='page'] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      box-shadow: 0 10px 22px -14px var(--accent-glow);
+    }
+    .side__foot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+    .side__logout {
+      width: 100%;
+      color: var(--bad);
+    }
+    .side__logout:hover {
+      background: var(--bad-soft);
+      color: var(--bad);
+    }
+    .side__close {
+      display: none;
+    }
+    .side-scrim {
+      display: none;
+    }
+    @media (max-width: 760px) {
+      .side-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 61;
+        background: var(--glass-edge);
+        backdrop-filter: blur(2px);
+      }
+      .side.is-mobile-open {
+        display: flex;
+        z-index: 62;
+        width: min(280px, calc(100vw - 20px));
+        top: 10px;
+        bottom: 10px;
+        left: 10px;
+        background: var(--panel);
+      }
+      .side.is-mobile-open .brand__text,
+      .side.is-mobile-open .side__item span,
+      .side.is-mobile-open .side__label {
+        display: block;
+      }
+      .side.is-mobile-open .side__item {
+        justify-content: flex-start;
+        padding: 0 12px;
+      }
+      .side.is-mobile-open .side__head {
+        flex-direction: row;
+        padding: 2px 2px 8px 4px;
+      }
+      .side.is-mobile-open .side__close {
+        display: grid;
+      }
+    }
+  `,
+})
+export class SidebarComponent {
+  private readonly permissions = inject(PermissionService);
+
+  readonly activeId = input.required<string>();
+  readonly rail = input.required<boolean>();
+  readonly mobileOpen = input(false);
+  readonly homePath = input('/dashboard');
+  readonly items = input<readonly NavItem[] | undefined>(undefined);
+
+  readonly railToggle = output<void>();
+  readonly mobileClose = output<void>();
+  readonly logoutRequested = output<void>();
+
+  private readonly resolvedItems = computed(() => {
+    const provided = this.items();
+    if (provided !== undefined) return provided;
+    return getNavItemsForContext(
+      {
+        role: this.permissions.getRole(),
+        hasPermission: (code) => this.permissions.hasPermission(code),
+      },
+      { sidebarOnly: true },
+    );
+  });
+
+  readonly sections = computed(() => {
+    const list = this.resolvedItems();
+    return NAV_GROUPS.map((group) => ({
+      id: group.id,
+      label: group.label,
+      items: list.filter((item) => item.group === group.id),
+    })).filter((section) => section.items.length > 0);
+  });
+
+  onNavClick(): void {
+    if (this.mobileOpen()) {
+      this.mobileClose.emit();
+    }
+  }
+}
