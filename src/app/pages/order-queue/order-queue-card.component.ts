@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { OrderGroup } from '@ombria/shared';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { MoneyComponent } from '../../ui/money.component';
-import { GroupProgress } from './order-queue-actions.service';
+import { GroupProgress, PickupFailure } from './order-queue-actions.service';
 
 export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
 
@@ -68,6 +68,20 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
         </div>
       }
 
+      @if (pickupFailures().length > 0) {
+        <div class="oq-progress oq-progress--error" role="alert">
+          <span>
+            Pickup not confirmed for {{ pickupFailures().length }} of
+            {{ group().items.length }} items:
+            @for (failure of pickupFailures(); track failure.item.id) {
+              <span class="oq-failure"
+                >{{ failure.item.menuItemName }} — {{ failure.message }}</span
+              >
+            }
+          </span>
+        </div>
+      }
+
       <footer class="oq-card__actions">
         @switch (tab()) {
           @case ('pending') {
@@ -98,15 +112,26 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
               </app-ui-button>
               <app-ui-badge tone="info">Self-service</app-ui-badge>
             } @else {
-              <app-ui-button size="sm" [disabled]="busy()" (click)="pickup.emit()">
-                Confirm Pickup
+              <app-ui-button
+                size="sm"
+                [disabled]="pickingUp() || processingGroup()"
+                [loading]="pickingUp()"
+                (click)="pickup.emit()"
+              >
+                {{
+                  pickingUp()
+                    ? 'Confirming...'
+                    : pickupFailures().length > 0
+                      ? 'Retry Failed Pickups'
+                      : 'Confirm Pickup'
+                }}
               </app-ui-button>
             }
           }
           @case ('cash') {
             <app-ui-button
               size="sm"
-              [disabled]="busy() || cashProcessing() || cashRemoving()"
+              [disabled]="cashProcessing() || cashRemoving()"
               (click)="cashConfirm.emit()"
             >
               {{ cashProcessing() ? 'Confirming...' : 'Confirm Cash Payment' }}
@@ -114,7 +139,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             <app-ui-button
               size="sm"
               variant="secondary"
-              [disabled]="busy() || cashProcessing() || cashRemoving()"
+              [disabled]="cashProcessing() || cashRemoving()"
               (click)="cashRemove.emit()"
             >
               {{ cashRemoving() ? 'Removing...' : 'Remove' }}
@@ -175,6 +200,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
     .oq-progress--error {
       color: var(--bad);
     }
+    .oq-failure {
+      display: block;
+    }
     .oq-card__actions {
       justify-content: flex-end;
       padding-top: 4px;
@@ -193,6 +221,15 @@ export class OrderQueueCardComponent {
   readonly processingGroup = input(false);
   readonly cashProcessing = input(false);
   readonly cashRemoving = input(false);
+  readonly pickingUp = input(false);
+  /** Item id -> backend message for failed pickups (shared across the queue). */
+  readonly pickupErrors = input<ReadonlyMap<string, string>>(new Map());
+  readonly pickupFailures = computed<readonly PickupFailure[]>(() => {
+    const errors = this.pickupErrors();
+    return this.group()
+      .items.filter((item) => !item._actionDone && errors.has(item.id))
+      .map((item) => ({ item, message: errors.get(item.id) ?? '' }));
+  });
   readonly remainingSeconds = input(0);
   readonly countdown = input('');
   readonly approve = output<void>();

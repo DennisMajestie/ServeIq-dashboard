@@ -19,7 +19,10 @@ import {
   TablesApiService,
   User,
   UserApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { Observable } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -56,7 +59,8 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
 
     <section class="stat-row oq-stats" aria-label="Order queue summary">
       <div class="stat">
-        <span class="stat__label">Pending</span><strong class="stat__value">{{ pending().length }}</strong>
+        <span class="stat__label">Pending</span
+        ><strong class="stat__value">{{ pending().length }}</strong>
       </div>
       <div class="stat">
         <span class="stat__label">In Progress</span
@@ -160,8 +164,10 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
               [progress]="actions.progressFor(group)"
               [busy]="actions.isProcessingAction()"
               [processingGroup]="actions.isProcessingGroup(group)"
-              [cashProcessing]="actions.cashProcessingTabId() === group.tabId"
-              [cashRemoving]="actions.cashRemovingTabId() === group.tabId"
+              [cashProcessing]="actions.isConfirmingCash(group.tabId)"
+              [cashRemoving]="actions.isRemovingCash(group.tabId)"
+              [pickingUp]="actions.isPickingUp(group)"
+              [pickupErrors]="actions.pickupFailures()"
               [remainingSeconds]="remainingSeconds(group)"
               [countdown]="formatCountdown(group)"
               (approve)="approve(group)"
@@ -287,6 +293,9 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   private readonly shiftsApi = inject(ShiftsApiService);
   private readonly users = inject(UserApiService);
   private readonly auditApi = inject(AuditApiService);
+  private readonly toasts = inject(ToastService);
+  /** Queues whose current failure streak has already been surfaced (polling repeats every 15 s). */
+  private readonly loadErrorNotified = new Set<OrderQueueTab>();
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
   readonly actions = inject(OrderQueueActionsService);
@@ -380,46 +389,45 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   }
 
   loadPending(): void {
-    this.loading.update((state) => ({ ...state, pending: true }));
-    this.orders.getPending().subscribe({
-      next: (rows) => {
-        this.pending.set(rows ?? []);
-        this.loading.update((state) => ({ ...state, pending: false }));
-      },
-      error: () => this.loading.update((state) => ({ ...state, pending: false })),
-    });
+    this.loadQueue('pending', this.orders.getPending(), 'Could not load pending orders');
   }
 
   loadPreparing(): void {
-    this.loading.update((state) => ({ ...state, preparing: true }));
-    this.orders.getPreparing().subscribe({
-      next: (rows) => {
-        this.preparing.set(rows ?? []);
-        this.loading.update((state) => ({ ...state, preparing: false }));
-      },
-      error: () => this.loading.update((state) => ({ ...state, preparing: false })),
-    });
+    this.loadQueue('preparing', this.orders.getPreparing(), 'Could not load orders in progress');
   }
 
   loadReady(): void {
-    this.loading.update((state) => ({ ...state, ready: true }));
-    this.orders.getReadyForPickup().subscribe({
-      next: (rows) => {
-        this.ready.set(rows ?? []);
-        this.loading.update((state) => ({ ...state, ready: false }));
-      },
-      error: () => this.loading.update((state) => ({ ...state, ready: false })),
-    });
+    this.loadQueue(
+      'ready',
+      this.orders.getReadyForPickup(),
+      'Could not load orders ready to serve',
+    );
   }
 
   loadCash(): void {
-    this.loading.update((state) => ({ ...state, cash: true }));
-    this.orders.getPendingCash().subscribe({
+    this.loadQueue('cash', this.orders.getPendingCash(), 'Could not load cash-at-counter requests');
+  }
+
+  private loadQueue(tab: OrderQueueTab, request: Observable<OrderGroup[]>, fallback: string): void {
+    const target = {
+      pending: this.pending,
+      preparing: this.preparing,
+      ready: this.ready,
+      cash: this.cash,
+    }[tab];
+    this.loading.update((state) => ({ ...state, [tab]: true }));
+    request.subscribe({
       next: (rows) => {
-        this.cash.set(rows ?? []);
-        this.loading.update((state) => ({ ...state, cash: false }));
+        target.set(rows ?? []);
+        this.loading.update((state) => ({ ...state, [tab]: false }));
+        this.loadErrorNotified.delete(tab);
       },
-      error: () => this.loading.update((state) => ({ ...state, cash: false })),
+      error: (err: unknown) => {
+        this.loading.update((state) => ({ ...state, [tab]: false }));
+        if (this.loadErrorNotified.has(tab)) return;
+        this.loadErrorNotified.add(tab);
+        this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+      },
     });
   }
 

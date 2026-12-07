@@ -14,9 +14,10 @@ import {
   User,
   UserApiService,
 } from '@ombria/shared';
-import { Observable, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { OrderApproveDialogComponent } from './order-approve-dialog.component';
 import { OrderQueueActionsService } from './order-queue-actions.service';
@@ -43,6 +44,29 @@ describe('OrderQueueComponent', () => {
       },
     ],
   };
+
+  const apiError = (message: string) => ({
+    message: 'Server Error 400: Bad Request',
+    statusCode: 400,
+    serverMessage: message,
+    timestamp: new Date().toISOString(),
+  });
+
+  function readyGroup(tabId = 'tab-9'): OrderGroup {
+    return {
+      ...group,
+      tabId,
+      items: ['o-1', 'o-2', 'o-3'].map((id, index) => ({
+        ...group.items[0],
+        id: `${tabId}-${id}`,
+        menuItemName: ['Jollof', 'Suya', 'Chapman'][index],
+        orderStatus: 'READY',
+        _actionDone: false,
+      })),
+    };
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -174,6 +198,148 @@ describe('OrderQueueComponent', () => {
     expect(fixture.componentInstance.activityAction({ action: 'order.approve' } as any)).toBe(
       'Approved order',
     );
+    fixture.destroy();
+  });
+
+  it('surfaces the backend message when a sequential approve fails', async () => {
+    const api = stubApis();
+    api.approve.mockReturnValue(throwError(() => apiError('Department is closed')));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const actions = TestBed.inject(OrderQueueActionsService);
+    const target = {
+      ...group,
+      items: group.items.map((item) => ({ ...item, _actionDone: false })),
+    };
+
+    await actions.executeSequentially(target, 'approve', () => ({ department: 'd-1' }));
+
+    expect(actions.groupProgress()).toEqual(
+      expect.objectContaining({ failed: true, errorMessage: 'Department is closed' }),
+    );
+    expect(toast).toHaveBeenCalledWith('Department is closed', { warn: true });
+    expect(actions.isProcessingGroup(target)).toBe(false);
+  });
+
+  it('surfaces a queue load error once per failure streak', () => {
+    const api = stubApis();
+    api.ready.mockReturnValue(throwError(() => apiError('Branch not found')));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(OrderQueueComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.loadReady();
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith('Branch not found', { warn: true });
+    expect(fixture.componentInstance.loadingFor('ready')).toBe(false);
+    fixture.destroy();
+  });
+
+  it('reports partial pickup failures, keeps successes and retries only the failed items', async () => {
+    const api = stubApis();
+    const target = readyGroup();
+    const pickup = vi
+      .spyOn(api.orders, 'confirmPickup')
+      .mockImplementation((id: string) =>
+        id === 'tab-9-o-2' ? throwError(() => apiError('Order is not ready')) : of({} as any),
+      );
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const actions = TestBed.inject(OrderQueueActionsService);
+    const onDone = vi.fn();
+
+    actions.confirmPickup(target, onDone);
+    await flush();
+
+    expect(pickup.mock.calls.map(([id]) => id)).toEqual(['tab-9-o-1', 'tab-9-o-2', 'tab-9-o-3']);
+    expect(target.items.map((item) => !!item._actionDone)).toEqual([true, false, true]);
+    expect(actions.pickupFailures().get('tab-9-o-2')).toBe('Order is not ready');
+    expect(actions.isPickingUp(target)).toBe(false);
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('Pickup not confirmed for 1 of 3 items (Suya: Order is not ready)'),
+      { warn: true },
+    );
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    pickup.mockClear();
+    pickup.mockReturnValue(of({} as any));
+    actions.confirmPickup(target, onDone);
+    await flush();
+
+    expect(pickup.mock.calls.map(([id]) => id)).toEqual(['tab-9-o-2']);
+    expect(target.items.every((item) => item._actionDone)).toBe(true);
+    expect(actions.pickupFailures().size).toBe(0);
+  });
+
+  it('fires one pickup request per item on double click', async () => {
+    const api = stubApis();
+    const target = readyGroup('tab-8');
+    const pending = new Subject<any>();
+    const pickup = vi.spyOn(api.orders, 'confirmPickup').mockReturnValue(pending.asObservable());
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    const actions = TestBed.inject(OrderQueueActionsService);
+
+    actions.confirmPickup(target, () => undefined);
+    actions.confirmPickup(target, () => undefined);
+    await flush();
+    actions.confirmPickup(target, () => undefined);
+    await flush();
+
+    expect(pickup).toHaveBeenCalledTimes(3);
+    expect(actions.isPickingUp(target)).toBe(true);
+    pending.next({});
+    pending.complete();
+    expect(actions.isPickingUp(target)).toBe(false);
+  });
+
+  it('guards cash confirm and remove per row instead of across the tab', async () => {
+    const api = stubApis();
+    const first = new Subject<any>();
+    api.confirmCash.mockImplementation((tabId: string) =>
+      tabId === 'tab-1' ? first.asObservable() : of({} as any),
+    );
+    api.removeCash.mockReturnValue(throwError(() => apiError('Cash request already settled')));
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const actions = TestBed.inject(OrderQueueActionsService);
+    const other = { ...group, tabId: 'tab-2' };
+
+    actions.confirmCash(group, () => undefined);
+    await flush();
+    actions.confirmCash(group, () => undefined);
+    actions.removeCash(group, () => undefined);
+    actions.confirmCash(other, () => undefined);
+    await flush();
+
+    expect(api.confirmCash.mock.calls.map(([tabId]) => tabId)).toEqual(['tab-1', 'tab-2']);
+    expect(api.removeCash).not.toHaveBeenCalled();
+    expect(actions.isConfirmingCash('tab-1')).toBe(true);
+    expect(actions.isConfirmingCash('tab-2')).toBe(false);
+
+    first.error(apiError('Bill already paid'));
+    expect(actions.isConfirmingCash('tab-1')).toBe(false);
+    expect(toast).toHaveBeenCalledWith('Bill already paid', { warn: true });
+
+    actions.removeCash(other, () => undefined);
+    await flush();
+    expect(toast).toHaveBeenCalledWith('Cash request already settled', { warn: true });
+    expect(actions.isRemovingCash('tab-2')).toBe(false);
+  });
+
+  it('renders failed pickups on the card with a retry action', () => {
+    const api = stubApis();
+    const target = readyGroup('tab-7');
+    api.ready.mockReturnValue(of([target]));
+    const actions = TestBed.inject(OrderQueueActionsService);
+    actions.pickupFailures.set(new Map([['tab-7-o-3', 'Waiter not on shift']]));
+    const fixture = TestBed.createComponent(OrderQueueComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.switchTab('ready');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Pickup not confirmed for 1 of 3 items');
+    expect(host.textContent).toContain('Chapman — Waiter not on shift');
+    expect(host.textContent).toContain('Retry Failed Pickups');
     fixture.destroy();
   });
 });

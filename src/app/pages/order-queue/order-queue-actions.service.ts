@@ -4,10 +4,11 @@ import {
   AuditLog,
   BillsApiService,
   OrderGroup,
+  OrderGroupItem,
   OrdersApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { firstValueFrom } from 'rxjs';
+import { catchError, finalize, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
@@ -22,6 +23,27 @@ export interface GroupProgress {
 export type QueueAction = 'approve' | 'decline' | 'deliver';
 export type QueueBody = Record<string, unknown>;
 
+export interface PickupFailure {
+  readonly item: OrderGroupItem;
+  readonly message: string;
+}
+
+const ACTION_FALLBACK: Record<QueueAction, string> = {
+  approve: 'Could not approve this order. Retry the remaining items.',
+  decline: 'Could not decline this order. Retry the remaining items.',
+  deliver: 'Could not clear this order. Retry the remaining items.',
+};
+
+function withId(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(set).add(id);
+}
+
+function withoutId(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  next.delete(id);
+  return next;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrderQueueActionsService {
   private readonly api = inject(OrdersApiService);
@@ -34,8 +56,13 @@ export class OrderQueueActionsService {
   readonly processingGroupId = signal<string | null>(null);
   readonly groupProgress = signal<GroupProgress | null>(null);
   readonly isProcessingAction = signal(false);
-  readonly cashProcessingTabId = signal<string | null>(null);
-  readonly cashRemovingTabId = signal<string | null>(null);
+  /** Order item ids whose pickup confirmation is in flight. */
+  readonly pickupInFlight = signal<ReadonlySet<string>>(new Set());
+  /** Order item id -> backend message for pickups that failed and can be retried. */
+  readonly pickupFailures = signal<ReadonlyMap<string, string>>(new Map());
+  /** Tab ids whose cash confirmation / cash-request removal is in flight. */
+  readonly cashConfirmingTabIds = signal<ReadonlySet<string>>(new Set());
+  readonly cashRemovingTabIds = signal<ReadonlySet<string>>(new Set());
 
   groupKey(group: OrderGroup): string {
     return group.tabId + group.createdAt;
@@ -48,6 +75,30 @@ export class OrderQueueActionsService {
   progressFor(group: OrderGroup): GroupProgress | null {
     if (!this.isProcessingGroup(group)) return null;
     return this.groupProgress();
+  }
+
+  isPickingUp(group: OrderGroup): boolean {
+    const inFlight = this.pickupInFlight();
+    return group.items.some((item) => inFlight.has(item.id));
+  }
+
+  pickupFailuresFor(group: OrderGroup): readonly PickupFailure[] {
+    const failures = this.pickupFailures();
+    return group.items
+      .filter((item) => !item._actionDone && failures.has(item.id))
+      .map((item) => ({ item, message: failures.get(item.id) ?? '' }));
+  }
+
+  isConfirmingCash(tabId: string): boolean {
+    return this.cashConfirmingTabIds().has(tabId);
+  }
+
+  isRemovingCash(tabId: string): boolean {
+    return this.cashRemovingTabIds().has(tabId);
+  }
+
+  private isCashBusy(tabId: string): boolean {
+    return this.isConfirmingCash(tabId) || this.isRemovingCash(tabId);
   }
 
   retryGroup(): void {
@@ -83,13 +134,15 @@ export class OrderQueueActionsService {
           await firstValueFrom(this.api.deliverOrder(item.id));
         }
         item._actionDone = true;
-      } catch {
+      } catch (err) {
+        const message = showApiErrorToast(err, ACTION_FALLBACK[action]);
         this.groupProgress.set({
           total: group.items.length,
           completed: group.items.filter((entry) => entry._actionDone).length,
           failed: true,
-          errorMessage: 'An error occurred',
+          errorMessage: message,
         });
+        this.toasts.toast(message, { warn: true });
         this.processingGroupId.set(null);
         return;
       }
@@ -103,8 +156,14 @@ export class OrderQueueActionsService {
     this.processingGroupId.set(null);
   }
 
+  /**
+   * Confirms waiter pickup with one request per item (unchanged API usage). Each item has its
+   * own in-flight guard; once all requests settle, succeeded items stay confirmed and failed
+   * items are recorded with the backend message so only they are sent again on retry.
+   */
   confirmPickup(group: OrderGroup, onDone: () => void): void {
-    if (this.isProcessingAction() || this.isProcessingGroup(group)) return;
+    if (this.isProcessingGroup(group) || this.isPickingUp(group)) return;
+    if (this.pickupTargets(group).length === 0) return;
     void this.dialogs
       .confirm({
         title: 'Confirm Waiter Pickup?',
@@ -112,32 +171,61 @@ export class OrderQueueActionsService {
         confirmLabel: 'Yes, Picked Up',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.isProcessingAction.set(true);
-        const items = group.items.filter((item) => !item._actionDone);
-        let completed = 0;
-        items.forEach((item) => {
-          this.api.confirmPickup(item.id).subscribe({
-            next: () => {
-              item._actionDone = true;
-              completed++;
-              if (completed === items.length) {
-                this.isProcessingAction.set(false);
-                onDone();
-              }
-            },
-            error: (err) => {
-              this.isProcessingAction.set(false);
-              this.toasts.toast(showApiErrorToast(err, 'Failed to confirm pickup'), { warn: true });
-            },
-          });
+        if (!confirmed || this.isPickingUp(group)) return;
+        const items = this.pickupTargets(group);
+        if (items.length === 0) return;
+        this.pickupInFlight.update((set) => new Set([...set, ...items.map((item) => item.id)]));
+        this.pickupFailures.update((failures) => {
+          const next = new Map(failures);
+          items.forEach((item) => next.delete(item.id));
+          return next;
+        });
+        forkJoin(
+          items.map((item) =>
+            this.api.confirmPickup(item.id).pipe(
+              map(() => ({ item, error: null as string | null })),
+              catchError((err: unknown) =>
+                of({ item, error: showApiErrorToast(err, 'Failed to confirm pickup') }),
+              ),
+              finalize(() => this.pickupInFlight.update((set) => withoutId(set, item.id))),
+            ),
+          ),
+        ).subscribe((results) => {
+          const failed: PickupFailure[] = [];
+          for (const result of results) {
+            if (result.error === null) result.item._actionDone = true;
+            else failed.push({ item: result.item, message: result.error });
+          }
+          if (failed.length > 0) {
+            this.pickupFailures.update((failures) => {
+              const next = new Map(failures);
+              failed.forEach((entry) => next.set(entry.item.id, entry.message));
+              return next;
+            });
+            const detail = failed
+              .map((entry) => `${entry.item.menuItemName}: ${entry.message}`)
+              .join('; ');
+            this.toasts.toast(
+              `Pickup not confirmed for ${failed.length} of ${results.length} items (${detail}). Retry to send only the failed items.`,
+              { warn: true },
+            );
+          }
+          if (failed.length < results.length) onDone();
         });
       });
   }
 
+  /** Items still to confirm: only the previously failed ones when a retry is pending. */
+  private pickupTargets(group: OrderGroup): readonly OrderGroupItem[] {
+    const open = group.items.filter((item) => !item._actionDone);
+    const failures = this.pickupFailures();
+    const failed = open.filter((item) => failures.has(item.id));
+    return failed.length > 0 ? failed : open;
+  }
+
   confirmCash(group: OrderGroup, onDone: () => void): void {
-    if (this.isProcessingAction() || this.isProcessingGroup(group) || this.cashProcessingTabId())
-      return;
+    const tabId = group.tabId;
+    if (this.isProcessingGroup(group) || this.isCashBusy(tabId)) return;
     void this.dialogs
       .confirm({
         title: 'Confirm Cash Payment?',
@@ -145,26 +233,28 @@ export class OrderQueueActionsService {
         confirmLabel: 'Yes, Confirm Cash',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.cashProcessingTabId.set(group.tabId);
-        this.billsApi.confirmCash(group.tabId).subscribe({
-          next: () => {
-            this.cashProcessingTabId.set(null);
-            this.toasts.toast('Payment Confirmed — cash received');
-            onDone();
-          },
-          error: (err) => {
-            this.cashProcessingTabId.set(null);
-            this.toasts.toast(showApiErrorToast(err, 'Failed to confirm cash payment'), {
-              warn: true,
-            });
-          },
-        });
+        if (!confirmed || this.isCashBusy(tabId)) return;
+        this.cashConfirmingTabIds.update((set) => withId(set, tabId));
+        this.billsApi
+          .confirmCash(tabId)
+          .pipe(finalize(() => this.cashConfirmingTabIds.update((set) => withoutId(set, tabId))))
+          .subscribe({
+            next: () => {
+              this.toasts.toast('Payment Confirmed — cash received');
+              onDone();
+            },
+            error: (err) => {
+              this.toasts.toast(showApiErrorToast(err, 'Failed to confirm cash payment'), {
+                warn: true,
+              });
+            },
+          });
       });
   }
 
   removeCash(group: OrderGroup, onDone: () => void): void {
-    if (this.isProcessingAction() || this.cashProcessingTabId() || this.cashRemovingTabId()) return;
+    const tabId = group.tabId;
+    if (this.isCashBusy(tabId)) return;
     void this.dialogs
       .confirm({
         title: 'Remove Cash Request?',
@@ -173,21 +263,22 @@ export class OrderQueueActionsService {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.cashRemovingTabId.set(group.tabId);
-        this.billsApi.removeCashRequest(group.tabId).subscribe({
-          next: () => {
-            this.cashRemovingTabId.set(null);
-            this.toasts.toast('Request Removed — cash request cleared');
-            onDone();
-          },
-          error: (err) => {
-            this.cashRemovingTabId.set(null);
-            this.toasts.toast(showApiErrorToast(err, 'Failed to remove cash request'), {
-              warn: true,
-            });
-          },
-        });
+        if (!confirmed || this.isCashBusy(tabId)) return;
+        this.cashRemovingTabIds.update((set) => withId(set, tabId));
+        this.billsApi
+          .removeCashRequest(tabId)
+          .pipe(finalize(() => this.cashRemovingTabIds.update((set) => withoutId(set, tabId))))
+          .subscribe({
+            next: () => {
+              this.toasts.toast('Request Removed — cash request cleared');
+              onDone();
+            },
+            error: (err) => {
+              this.toasts.toast(showApiErrorToast(err, 'Failed to remove cash request'), {
+                warn: true,
+              });
+            },
+          });
       });
   }
 
