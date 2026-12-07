@@ -131,6 +131,35 @@ describe('DepartmentsComponent', () => {
     expect(removeSpy).toHaveBeenCalledWith('d-1');
   });
 
+  it('blocks a second delete for the same row while one is in flight', async () => {
+    const api = TestBed.inject(DepartmentsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const remove$ = new Subject<void>();
+
+    vi.spyOn(api, 'getAll').mockReturnValue(
+      of([{ id: 'd-1', branchId: 'br-1', name: 'Kitchen', isActive: true }]),
+    );
+    const removeSpy = vi.spyOn(api, 'remove').mockReturnValue(remove$);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const dept = fixture.componentInstance.departments()[0];
+    const first = fixture.componentInstance.deleteDepartment(dept);
+    const second = fixture.componentInstance.deleteDepartment(dept);
+    await Promise.all([first, second]);
+
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    remove$.next(undefined);
+    remove$.complete();
+    await Promise.all([first, second]);
+
+    expect(fixture.componentInstance.departments().length).toBe(0);
+  });
+
   it('surfaces load errors cleanly', async () => {
     const api = TestBed.inject(DepartmentsApiService);
     vi.spyOn(api, 'getAll').mockReturnValue(throwError(() => new Error('Network error')));
