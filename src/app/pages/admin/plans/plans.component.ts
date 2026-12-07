@@ -4,6 +4,7 @@ import {
   AdminBillingInterval,
   AdminPlan,
   CreatePlanPayload,
+  showApiErrorToast,
   SubscriptionsApiService,
   UpdatePlanPayload,
 } from '@ombria/shared';
@@ -460,6 +461,8 @@ export class PlansComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
+  private readonly busyIds = new Set<string>();
+
   readonly plans = signal<AdminPlan[]>([]);
   readonly isLoading = signal(true);
 
@@ -495,13 +498,24 @@ export class PlansComponent implements OnInit {
   }
 
   toggleActive(p: AdminPlan): void {
+    // Guard against concurrent toggles for the same plan (double-click).
+    if (this.busyIds.has(p.id)) return;
+    this.busyIds.add(p.id);
     this.subApi.togglePlanActive(p.id).subscribe({
-      next: () => this.load(),
-      error: () => this.toasts.toast('Update Failed', { warn: true }),
+      next: () => {
+        this.busyIds.delete(p.id);
+        this.load();
+      },
+      error: () => {
+        this.busyIds.delete(p.id);
+        this.toasts.toast('Update Failed', { warn: true });
+      },
     });
   }
 
   async remove(p: AdminPlan): Promise<void> {
+    // Guard against concurrent deletes for the same plan (double-click).
+    if (this.busyIds.has(p.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete plan?',
       message: `"${p.name}" (${p.currency}) will be removed. Active subscriptions on this plan will be affected.`,
@@ -510,13 +524,19 @@ export class PlansComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
+    if (this.busyIds.has(p.id)) return;
+    this.busyIds.add(p.id);
 
     this.subApi.deletePlan(p.id).subscribe({
       next: () => {
+        this.busyIds.delete(p.id);
         this.toasts.toast('Plan Deleted');
         this.load();
       },
-      error: () => this.toasts.toast('Delete Failed', { warn: true }),
+      error: () => {
+        this.busyIds.delete(p.id);
+        this.toasts.toast('Delete Failed', { warn: true });
+      },
     });
   }
 
@@ -527,7 +547,10 @@ export class PlansComponent implements OnInit {
         this.plans.set(Array.isArray(list) ? list : []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load plans'), { warn: true });
+      },
     });
   }
 }

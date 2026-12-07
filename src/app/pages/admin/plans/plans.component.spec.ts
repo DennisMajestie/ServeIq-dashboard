@@ -146,6 +146,49 @@ describe('PlansComponent', () => {
     expect(deleteSpy).toHaveBeenCalledWith('plan-1');
   });
 
+  it('surfaces a load error and guards concurrent toggle/delete per plan', async () => {
+    const subApi = TestBed.inject(SubscriptionsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(subApi, 'getAllPlans').mockReturnValue(throwError(() => ({ status: 500 })));
+    const toggleSubject = new Subject<AdminPlan>();
+    const toggleSpy = vi
+      .spyOn(subApi, 'togglePlanActive')
+      .mockReturnValue(toggleSubject.asObservable());
+    const deleteSubject = new Subject<{ success: boolean }>();
+    const deleteSpy = vi.spyOn(subApi, 'deletePlan').mockReturnValue(deleteSubject.asObservable());
+
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const loadMessages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(loadMessages).toContain('Failed to load plans');
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+
+    // Double toggle for the same plan only fires once while in-flight.
+    fixture.componentInstance.toggleActive(samplePlans[0]);
+    fixture.componentInstance.toggleActive(samplePlans[0]);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    toggleSubject.next(samplePlans[0]);
+    toggleSubject.complete();
+    fixture.componentInstance.toggleActive(samplePlans[0]);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+
+    // Double delete for the same plan only fires the request once.
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const first = fixture.componentInstance.remove(samplePlans[0]);
+    const second = fixture.componentInstance.remove(samplePlans[0]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    deleteSubject.next({ success: true });
+    deleteSubject.complete();
+    await Promise.all([first, second]);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('surfaces mutation errors and enforces superAdminGuard', async () => {
     const subApi = TestBed.inject(SubscriptionsApiService);
     const toasts = TestBed.inject(ToastService);
