@@ -15,7 +15,7 @@ import {
   normalizeCategory,
   showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, of } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -258,12 +258,17 @@ export class TableAddItemsDialogComponent implements OnInit {
     this.isLoadingMenu.set(true);
     this.menuApi
       .getAllItems()
-      .pipe(catchError(() => of([] as MenuItem[])))
+      .pipe(
+        catchError((err: unknown) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not load menu items'), { warn: true });
+          return of([] as MenuItem[]);
+        }),
+        finalize(() => this.isLoadingMenu.set(false)),
+      )
       .subscribe((items) => {
         const menu = Array.isArray(items) ? items : [];
         this.menuItems.set(menu);
         this.categories.set(['All', ...groupCategoryNames(menu.map((item) => item.category))]);
-        this.isLoadingMenu.set(false);
       });
   }
 
@@ -305,16 +310,16 @@ export class TableAddItemsDialogComponent implements OnInit {
       notes: selection.notes || '',
     }));
 
-    this.ordersApi.addItems(tabId, items).subscribe({
-      next: () => {
-        this.isAddingItems.set(false);
-        this.ref.close(true);
-        this.toasts.toast('Items Added');
-      },
-      error: (err) => {
-        this.isAddingItems.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Failed to add items'), { warn: true });
-      },
-    });
+    this.ordersApi
+      .addItems(tabId, items)
+      .pipe(finalize(() => this.isAddingItems.set(false)))
+      .subscribe({
+        next: () => {
+          this.ref.close(true);
+          this.toasts.toast('Items Added');
+        },
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Failed to add items'), { warn: true }),
+      });
   }
 }

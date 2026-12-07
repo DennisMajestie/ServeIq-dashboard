@@ -4,6 +4,8 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import {
+  Bill,
+  BillsApiService,
   Business,
   BusinessApiService,
   ENVIRONMENT_CONFIG,
@@ -15,7 +17,7 @@ import {
   TablesApiService,
   TabsApiService,
 } from '@ombria/shared';
-import { Subject, of } from 'rxjs';
+import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { PermissionService } from '../../core/permission.service';
@@ -23,6 +25,7 @@ import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { TableAddItemsDialogComponent } from './table-add-items-dialog.component';
 import { TableChoiceDialogComponent } from './table-choice-dialog.component';
+import { TableEditDialogComponent } from './table-edit-dialog.component';
 import { MergeTab, TableDetailComponent } from './table-detail.component';
 
 const sampleTable: Table = {
@@ -213,6 +216,285 @@ describe('TableDetailComponent', () => {
       options: [{ value: 'tab-2', label: 'Table 6 — Tunde Waiter' }],
     });
   });
+
+  describe('load errors (defect #28)', () => {
+    function warnToasts() {
+      return vi.spyOn(TestBed.inject(ToastService), 'toast');
+    }
+
+    it('surfaces a failed table load and clears the skeleton', () => {
+      const api = stubApis();
+      const toastSpy = warnToasts();
+      vi.mocked(api.tables.getTable).mockReturnValue(throwError(() => ({})));
+
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(toastSpy).toHaveBeenCalledWith('Could not load this table', { warn: true });
+      expect(fixture.componentInstance.isLoading()).toBe(false);
+    });
+
+    it('surfaces failed open-tab loads (both calls) and clears the skeleton', () => {
+      const api = stubApis();
+      const toastSpy = warnToasts();
+      api.getAllTabs.mockReturnValue(throwError(() => ({})));
+
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(toastSpy).toHaveBeenCalledWith('Could not load the open tab for this table', {
+        warn: true,
+      });
+      expect(toastSpy).toHaveBeenCalledWith('Could not load open tabs', { warn: true });
+      expect(fixture.componentInstance.isLoading()).toBe(false);
+    });
+
+    it('surfaces a failed order load with the server message and clears the skeleton', () => {
+      const api = stubApis();
+      const toastSpy = warnToasts();
+      api.getAllTabs.mockReturnValue(of([sampleTab]));
+      api.getByTab.mockReturnValue(throwError(() => ({ serverMessage: 'Orders service down' })));
+
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(toastSpy).toHaveBeenCalledWith('Orders service down', { warn: true });
+      expect(fixture.componentInstance.orders()).toEqual([]);
+      expect(fixture.componentInstance.isLoading()).toBe(false);
+    });
+
+    it('clears the skeleton when the order load completes without emitting', () => {
+      const api = stubApis();
+      api.getAllTabs.mockReturnValue(of([sampleTab]));
+      api.getByTab.mockReturnValue(EMPTY);
+
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isLoading()).toBe(false);
+    });
+
+    it('surfaces a failed business settings load and keeps the default service charge', () => {
+      const api = stubApis();
+      const toastSpy = warnToasts();
+      vi.mocked(api.business.getBusiness).mockReturnValue(throwError(() => ({})));
+
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(toastSpy).toHaveBeenCalledWith('Could not load business settings', { warn: true });
+      expect(fixture.componentInstance.serviceChargePercent()).toBe(10);
+    });
+  });
+
+  describe('double-submit guards (defect #28)', () => {
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    function findButton(host: HTMLElement, text: string): Element | undefined {
+      return Array.from(host.querySelectorAll('app-ui-button')).find((button) =>
+        button.textContent?.includes(text),
+      );
+    }
+
+    function createWithTab() {
+      const api = stubApis();
+      api.getAllTabs.mockReturnValue(of([sampleTab, candidateTab]));
+      api.getByTab.mockReturnValue(of([sampleOrder]));
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+      return { api, fixture, component: fixture.componentInstance };
+    }
+
+    it('removes an item once on a double click and releases the row afterwards', async () => {
+      const { api, component } = createWithTab();
+      vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+      const delete$ = new Subject<void>();
+      const deleteSpy = vi.spyOn(api.orders, 'deleteItem').mockReturnValue(delete$);
+
+      component.removeOrderItem(sampleOrder);
+      component.removeOrderItem(sampleOrder);
+      await flush();
+      component.removeOrderItem(sampleOrder);
+      await flush();
+
+      expect(deleteSpy).toHaveBeenCalledTimes(1);
+      expect(component.removingIds().has('o-1')).toBe(true);
+
+      delete$.complete();
+      expect(component.removingIds().has('o-1')).toBe(false);
+    });
+
+    it('surfaces a failed remove with the API message', async () => {
+      const { api, component } = createWithTab();
+      vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+      vi.spyOn(api.orders, 'deleteItem').mockReturnValue(throwError(() => ({})));
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+      component.removeOrderItem(sampleOrder);
+      await flush();
+
+      expect(toastSpy).toHaveBeenCalledWith('Remove Failed', { warn: true });
+      expect(component.removingIds().size).toBe(0);
+      expect(component.orders()).toHaveLength(1);
+    });
+
+    it('generates and closes once on a double click and disables Close Tab meanwhile', () => {
+      const { api, fixture, component } = createWithTab();
+      const bills = TestBed.inject(BillsApiService);
+      const generate$ = new Subject<Bill>();
+      const generateSpy = vi.spyOn(bills, 'generate').mockReturnValue(generate$);
+      const closeSpy = vi.spyOn(api.tabs, 'closeTab').mockReturnValue(of(sampleTab));
+
+      component.closeTab();
+      component.closeTab();
+      fixture.detectChanges();
+
+      expect(generateSpy).toHaveBeenCalledTimes(1);
+      expect(findButton(fixture.nativeElement, 'Close Tab')?.hasAttribute('disabled')).toBe(true);
+
+      // A response that completes without emitting must not leave the lock held.
+      generate$.complete();
+      fixture.detectChanges();
+      expect(closeSpy).not.toHaveBeenCalled();
+      expect(component.closingTab()).toBe(false);
+      expect(findButton(fixture.nativeElement, 'Close Tab')?.hasAttribute('disabled')).toBe(false);
+    });
+
+    it('holds the close lock across both requests and surfaces a failed close', () => {
+      const { api, component } = createWithTab();
+      const bills = TestBed.inject(BillsApiService);
+      const generateSpy = vi
+        .spyOn(bills, 'generate')
+        .mockReturnValue(of({ id: 'b-1', totalKobo: 11750 } as Bill));
+      const close$ = new Subject<typeof sampleTab>();
+      const closeSpy = vi.spyOn(api.tabs, 'closeTab').mockReturnValue(close$);
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+      component.closeTab();
+      component.closeTab();
+      expect(generateSpy).toHaveBeenCalledTimes(1);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(component.closingTab()).toBe(true);
+
+      close$.error({});
+      expect(toastSpy).toHaveBeenCalledWith('Failed to Close Tab', { warn: true });
+      expect(component.closingTab()).toBe(false);
+    });
+
+    it('surfaces a failed bill generation without closing the tab', () => {
+      const { api, component } = createWithTab();
+      vi.spyOn(TestBed.inject(BillsApiService), 'generate').mockReturnValue(throwError(() => ({})));
+      const closeSpy = vi.spyOn(api.tabs, 'closeTab');
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+      component.closeTab();
+
+      expect(toastSpy).toHaveBeenCalledWith('Failed to Generate Bill', { warn: true });
+      expect(closeSpy).not.toHaveBeenCalled();
+      expect(component.closingTab()).toBe(false);
+    });
+
+    it('voids once on a double click and disables Void Order meanwhile', async () => {
+      const { api, fixture, component } = createWithTab();
+      vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+      const void$ = new Subject<typeof sampleTab>();
+      const voidSpy = vi.spyOn(api.tabs, 'voidTab').mockReturnValue(void$);
+
+      component.voidTab();
+      component.voidTab();
+      await flush();
+      component.voidTab();
+      fixture.detectChanges();
+
+      expect(voidSpy).toHaveBeenCalledTimes(1);
+      expect(findButton(fixture.nativeElement, 'Void Order')?.hasAttribute('disabled')).toBe(true);
+
+      void$.error({});
+      expect(component.voidingTab()).toBe(false);
+    });
+
+    it('merges once on a double click and disables Merge Tables meanwhile', () => {
+      const { api, fixture, component } = createWithTab();
+      vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
+        closed: of('tab-2'),
+      } as ReturnType<DialogService['open']>);
+      const merge$ = new Subject<typeof sampleTab>();
+      const mergeSpy = vi.spyOn(api.tabs, 'mergeTab').mockReturnValue(merge$);
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+      component.mergeTab();
+      component.mergeTab();
+      fixture.detectChanges();
+
+      expect(mergeSpy).toHaveBeenCalledTimes(1);
+      expect(mergeSpy).toHaveBeenCalledWith('tab-1', 'tab-2');
+      expect(findButton(fixture.nativeElement, 'Merge Tables')?.hasAttribute('disabled')).toBe(
+        true,
+      );
+
+      merge$.error({});
+      expect(toastSpy).toHaveBeenCalledWith('Merge Failed', { warn: true });
+      expect(component.mergingTab()).toBe(false);
+    });
+  });
+});
+
+describe('TableEditDialogComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TableEditDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+        { provide: DIALOG_DATA, useValue: { tableId: 't-1', tableNumber: '5', capacity: 4 } },
+      ],
+    }).compileComponents();
+  });
+
+  it('saves once on a double click and disables Save meanwhile', () => {
+    const tables = TestBed.inject(TablesApiService);
+    const update$ = new Subject<Table>();
+    const updateSpy = vi.spyOn(tables, 'updateTable').mockReturnValue(update$);
+
+    const fixture = TestBed.createComponent(TableEditDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.submit(new Event('submit'));
+    component.submit(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledWith('t-1', { tableNumber: '5', capacity: 4 });
+    const save = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-ui-button'),
+    ).find((button) => button.textContent?.includes('Save'));
+    expect(save?.hasAttribute('disabled')).toBe(true);
+
+    update$.next(sampleTable);
+    update$.complete();
+    expect(component.saving()).toBe(false);
+    expect(TestBed.inject(DialogRef).close).toHaveBeenCalledWith(sampleTable);
+  });
+
+  it('surfaces a failed save and releases the lock', () => {
+    const tables = TestBed.inject(TablesApiService);
+    vi.spyOn(tables, 'updateTable').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Table number already in use' })),
+    );
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    const fixture = TestBed.createComponent(TableEditDialogComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.submit(new Event('submit'));
+
+    expect(toastSpy).toHaveBeenCalledWith('Table number already in use', { warn: true });
+    expect(fixture.componentInstance.saving()).toBe(false);
+  });
 });
 
 describe('TableAddItemsDialogComponent', () => {
@@ -276,5 +558,17 @@ describe('TableAddItemsDialogComponent', () => {
     fixture.componentInstance.confirmAddItems();
 
     expect(addSpy).not.toHaveBeenCalled();
+  });
+  it('surfaces a failed menu load and clears the menu skeleton', () => {
+    const menu = TestBed.inject(MenuApiService);
+    vi.spyOn(menu, 'getAllItems').mockReturnValue(throwError(() => ({})));
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    const fixture = TestBed.createComponent(TableAddItemsDialogComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Could not load menu items', { warn: true });
+    expect(fixture.componentInstance.isLoadingMenu()).toBe(false);
+    expect(fixture.componentInstance.menuItems()).toEqual([]);
   });
 });

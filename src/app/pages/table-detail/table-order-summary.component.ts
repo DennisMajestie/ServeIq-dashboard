@@ -32,7 +32,11 @@ import { MoneyComponent } from '../../ui/money.component';
       </dl>
 
       <div class="td-summary__footer">
-        <app-ui-button (click)="closeTab.emit()" (submit)="closeTab.emit()">
+        <app-ui-button
+          [loading]="closePending()"
+          (click)="closeTab.emit()"
+          (submit)="closeTab.emit()"
+        >
           Close Tab
         </app-ui-button>
         <app-ui-button variant="secondary" (click)="printBill.emit()" (submit)="printBill.emit()">
@@ -41,11 +45,14 @@ import { MoneyComponent } from '../../ui/money.component';
       </div>
 
       <div class="td-summary__secondary">
-        <app-ui-button variant="danger" (click)="voidTab.emit()">Void Order</app-ui-button>
+        <app-ui-button variant="danger" [loading]="voidPending()" (click)="voidTab.emit()"
+          >Void Order</app-ui-button
+        >
         @if (canMerge() && hasTab()) {
           <app-ui-button
             variant="ghost"
             [disabled]="openTabsCount() === 0"
+            [loading]="mergePending()"
             (click)="mergeTab.emit()"
           >
             Merge Tables
@@ -121,6 +128,9 @@ export class TableOrderSummaryComponent {
   readonly canMerge = input(false);
   readonly hasTab = input(false);
   readonly openTabsCount = input(0);
+  readonly closePending = input(false);
+  readonly voidPending = input(false);
+  readonly mergePending = input(false);
 
   readonly closeTab = output<void>();
   readonly printBill = output<void>();

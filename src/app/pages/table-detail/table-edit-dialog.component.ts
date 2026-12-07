@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Table, TablesApiService } from '@ombria/shared';
+import { Table, TablesApiService, showApiErrorToast } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -53,7 +54,7 @@ export interface TableEditDialogData {
 
         <div dialog-actions>
           <app-ui-button variant="secondary" (click)="ref.close(undefined)">Cancel</app-ui-button>
-          <app-ui-button (click)="submit($event)">Save</app-ui-button>
+          <app-ui-button [loading]="saving()" (click)="submit($event)">Save</app-ui-button>
         </div>
       </form>
     </app-ui-dialog>
@@ -76,9 +77,11 @@ export class TableEditDialogComponent {
   readonly capacity = signal(this.data.capacity ? String(this.data.capacity) : '');
   readonly numberError = signal('');
   readonly capacityError = signal('');
+  readonly saving = signal(false);
 
   submit(event: Event): void {
     event.preventDefault();
+    if (this.saving()) return;
     const tableNumber = this.tableNumber();
     const parsedCapacity = parseInt(this.capacity(), 10);
 
@@ -86,14 +89,17 @@ export class TableEditDialogComponent {
     this.capacityError.set(parsedCapacity >= 1 ? '' : 'Capacity must be at least 1');
     if (!tableNumber || parsedCapacity < 1) return;
 
+    this.saving.set(true);
     this.tablesApi
       .updateTable(this.data.tableId, { tableNumber, capacity: parsedCapacity })
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (updated) => {
           this.ref.close(updated);
           this.toasts.toast('Table Updated');
         },
-        error: () => this.toasts.toast('Update Failed', { warn: true }),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Update Failed'), { warn: true }),
       });
   }
 }

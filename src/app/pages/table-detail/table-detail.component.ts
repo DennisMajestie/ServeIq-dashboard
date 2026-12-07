@@ -19,7 +19,7 @@ import {
   TabsApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, of } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, map, of, switchMap, tap } from 'rxjs';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -95,6 +95,9 @@ export interface MergeTab extends Tab {
               [canMerge]="canMerge()"
               [hasTab]="!!tab()"
               [openTabsCount]="openTabs().length"
+              [closePending]="closingTab()"
+              [voidPending]="voidingTab()"
+              [mergePending]="mergingTab()"
               (closeTab)="closeTab()"
               (printBill)="printBill()"
               (voidTab)="voidTab()"
@@ -175,6 +178,11 @@ export class TableDetailComponent implements OnInit {
   readonly openTabs = signal<MergeTab[]>([]);
   readonly isLoading = signal(true);
   readonly serviceChargePercent = signal(10);
+  /** Order item ids with a remove request in flight (double-submit guard). */
+  readonly removingIds = signal<ReadonlySet<string>>(new Set());
+  readonly closingTab = signal(false);
+  readonly voidingTab = signal(false);
+  readonly mergingTab = signal(false);
 
   readonly canMerge = computed(() => this.permissions.hasPermission('merge_tables'));
   readonly subtotal = computed(() => this.getSubtotal());
@@ -196,7 +204,11 @@ export class TableDetailComponent implements OnInit {
   loadBusinessSettings(): void {
     this.businessApi
       .getBusiness()
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError((err: unknown) =>
+          this.loadFailed(err, 'Could not load business settings', null),
+        ),
+      )
       .subscribe((business) => {
         if (business?.serviceChargePercent != null) {
           this.serviceChargePercent.set(business.serviceChargePercent);
@@ -208,17 +220,20 @@ export class TableDetailComponent implements OnInit {
     this.isLoading.set(true);
     const id = this.tableId();
 
+    // The skeleton covers the table, its open tab and that tab's orders; clear it once
+    // the whole chain has settled, whether it succeeded or failed (defect #28).
     this.tablesApi
       .getTable(id)
-      .pipe(catchError(() => of(null)))
-      .subscribe((table) => {
-        if (table) {
+      .pipe(
+        catchError((err: unknown) => this.loadFailed(err, 'Could not load this table', null)),
+        switchMap((table) => {
+          if (!table) return of(null);
           this.table.set(table);
-          this.loadTabForTable(id);
-        } else {
-          this.isLoading.set(false);
-        }
-      });
+          return this.loadTabForTable(id);
+        }),
+        finalize(() => this.isLoading.set(false)),
+      )
+      .subscribe();
 
     this.loadOpenTabs();
   }
@@ -226,7 +241,11 @@ export class TableDetailComponent implements OnInit {
   loadOpenTabs(): void {
     this.tabsApi
       .getAllTabs({ status: 'open' })
-      .pipe(catchError(() => of([] as MergeTab[])))
+      .pipe(
+        catchError((err: unknown) =>
+          this.loadFailed(err, 'Could not load open tabs', [] as MergeTab[]),
+        ),
+      )
       .subscribe((tabs) => {
         this.openTabs.set(
           (tabs || []).filter(
@@ -237,38 +256,46 @@ export class TableDetailComponent implements OnInit {
       });
   }
 
-  loadTabForTable(tableId: string): void {
-    this.tabsApi
-      .getAllTabs({ status: 'open' })
-      .pipe(catchError(() => of([] as MergeTab[])))
-      .subscribe({
-        next: (tabs) => {
-          const openTab = (tabs || []).find((tab) => tab.tableId === tableId);
-          if (openTab) {
-            this.tab.set(openTab);
-            this.loadOrders(openTab.id);
-            this.openTabs.set(
-              tabs.filter(
-                (tab) =>
-                  tab.id !== openTab.id && tab.status === 'open' && tab.tabType !== 'takeaway',
-              ),
-            );
-          } else {
-            this.isLoading.set(false);
-          }
-        },
-        error: () => this.isLoading.set(false),
-      });
+  loadTabForTable(tableId: string): Observable<unknown> {
+    return this.tabsApi.getAllTabs({ status: 'open' }).pipe(
+      catchError((err: unknown) =>
+        this.loadFailed(err, 'Could not load the open tab for this table', [] as MergeTab[]),
+      ),
+      switchMap((tabs) => {
+        const openTab = (tabs || []).find((tab) => tab.tableId === tableId);
+        if (!openTab) return of(null);
+        this.tab.set(openTab);
+        this.openTabs.set(
+          tabs.filter(
+            (tab) => tab.id !== openTab.id && tab.status === 'open' && tab.tabType !== 'takeaway',
+          ),
+        );
+        return this.loadOrders(openTab.id);
+      }),
+    );
   }
 
-  loadOrders(tabId: string): void {
-    this.ordersApi
-      .getByTab(tabId)
-      .pipe(catchError(() => of([] as OrderItem[])))
-      .subscribe((items) => {
-        this.orders.set(items || []);
-        this.isLoading.set(false);
-      });
+  loadOrders(tabId: string): Observable<unknown> {
+    return this.ordersApi.getByTab(tabId).pipe(
+      catchError((err: unknown) =>
+        this.loadFailed(err, 'Could not load orders for this table', [] as OrderItem[]),
+      ),
+      tap((items) => this.orders.set(items || [])),
+    );
+  }
+
+  private loadFailed<T>(err: unknown, fallback: string, value: T): Observable<T> {
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+    return of(value);
+  }
+
+  private setRemoving(id: string, removing: boolean): void {
+    this.removingIds.update((ids) => {
+      const next = new Set(ids);
+      if (removing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   goBack(): void {
@@ -295,11 +322,13 @@ export class TableDetailComponent implements OnInit {
     this.dialogs
       .open(TableAddItemsDialogComponent, { tabId: this.tab()?.id ?? null })
       .closed.subscribe((added) => {
-        if (added === true && this.tab()) this.loadOrders(this.tab()!.id);
+        if (added === true && this.tab()) this.loadOrders(this.tab()!.id).subscribe();
       });
   }
 
   removeOrderItem(item: OrderItem): void {
+    // The shared table cannot disable a single row's action, so the guard lives here.
+    if (this.removingIds().has(item.id)) return;
     const name = item.menuItemName || item.menu_item_name;
     void this.dialogs
       .confirm({
@@ -310,37 +339,56 @@ export class TableDetailComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.ordersApi.deleteItem(item.id).subscribe({
-          next: () => this.orders.update((items) => items.filter((order) => order.id !== item.id)),
-          error: () => this.toasts.toast('Remove Failed', { warn: true }),
-        });
+        if (!confirmed || this.removingIds().has(item.id)) return;
+        this.setRemoving(item.id, true);
+        this.ordersApi
+          .deleteItem(item.id)
+          .pipe(finalize(() => this.setRemoving(item.id, false)))
+          .subscribe({
+            next: () =>
+              this.orders.update((items) => items.filter((order) => order.id !== item.id)),
+            error: (err: unknown) =>
+              this.toasts.toast(showApiErrorToast(err, 'Remove Failed'), { warn: true }),
+          });
       });
   }
 
   closeTab(): void {
     const tab = this.tab();
-    if (!tab) return;
+    if (!tab || this.closingTab()) return;
 
-    this.billsApi.generate(tab.id).subscribe({
-      next: (bill) => {
-        this.tabsApi.closeTab(tab.id).subscribe({
-          next: () => {
-            const data: TableBillDialogData = {
-              subtotalKobo: bill.subtotalKobo,
-              serviceChargePercent: bill.serviceChargePercent,
-              totalKobo: bill.totalKobo,
-            };
-            this.dialogs.open(TableBillDialogComponent, data).closed.subscribe((viewBills) => {
-              if (viewBills === true) void this.router.navigate(['/bills']);
-              else this.loadData();
-            });
-          },
-          error: () => this.toasts.toast('Failed to Close Tab', { warn: true }),
+    // Generate-then-close is not atomic and carries no idempotency key; that needs a
+    // backend change. Until then the lock spans both requests so one click sends one pair.
+    this.closingTab.set(true);
+    this.billsApi
+      .generate(tab.id)
+      .pipe(
+        catchError((err: unknown) => {
+          this.toasts.toast(showApiErrorToast(err, 'Failed to Generate Bill'), { warn: true });
+          return EMPTY;
+        }),
+        switchMap((bill) =>
+          this.tabsApi.closeTab(tab.id).pipe(
+            catchError((err: unknown) => {
+              this.toasts.toast(showApiErrorToast(err, 'Failed to Close Tab'), { warn: true });
+              return EMPTY;
+            }),
+            map(() => bill),
+          ),
+        ),
+        finalize(() => this.closingTab.set(false)),
+      )
+      .subscribe((bill) => {
+        const data: TableBillDialogData = {
+          subtotalKobo: bill.subtotalKobo,
+          serviceChargePercent: bill.serviceChargePercent,
+          totalKobo: bill.totalKobo,
+        };
+        this.dialogs.open(TableBillDialogComponent, data).closed.subscribe((viewBills) => {
+          if (viewBills === true) void this.router.navigate(['/bills']);
+          else this.loadData();
         });
-      },
-      error: () => this.toasts.toast('Failed to Generate Bill', { warn: true }),
-    });
+      });
   }
 
   printBill(): void {
@@ -349,7 +397,7 @@ export class TableDetailComponent implements OnInit {
 
   voidTab(): void {
     const tab = this.tab();
-    if (!tab) return;
+    if (!tab || this.voidingTab()) return;
 
     const orderCount = this.orders().length;
     const itemsText =
@@ -366,22 +414,28 @@ export class TableDetailComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.tabsApi.voidTab(tab.id).subscribe({
-          next: () => {
-            const successText =
-              orderCount > 0
-                ? `Tab Voided — stock restored for ${orderCount} item${orderCount > 1 ? 's' : ''}`
-                : 'Tab Voided';
-            this.toasts.toast(successText);
-            void this.router.navigate(['/tables']);
-          },
-          error: () => this.toasts.toast('Void Failed', { warn: true }),
-        });
+        if (!confirmed || this.voidingTab()) return;
+        this.voidingTab.set(true);
+        this.tabsApi
+          .voidTab(tab.id)
+          .pipe(finalize(() => this.voidingTab.set(false)))
+          .subscribe({
+            next: () => {
+              const successText =
+                orderCount > 0
+                  ? `Tab Voided — stock restored for ${orderCount} item${orderCount > 1 ? 's' : ''}`
+                  : 'Tab Voided';
+              this.toasts.toast(successText);
+              void this.router.navigate(['/tables']);
+            },
+            error: (err: unknown) =>
+              this.toasts.toast(showApiErrorToast(err, 'Void Failed'), { warn: true }),
+          });
       });
   }
 
   mergeTab(): void {
+    if (this.mergingTab()) return;
     const currentId = this.tab()?.id;
     if (!currentId) {
       this.dialogs.open(UiDialogComponent, { title: 'No open tab on this table' });
@@ -405,16 +459,22 @@ export class TableDetailComponent implements OnInit {
     });
 
     this.dialogs.open(TableChoiceDialogComponent, { options }).closed.subscribe((targetId) => {
-      if (typeof targetId !== 'string' || !targetId) return;
-      this.tabsApi.mergeTab(currentId, targetId).subscribe({
-        next: (mergedTab) => {
-          const target = mergedTab as MergeTab;
-          const targetLabel = target?.table?.tableNumber || target?.table?.table_number || 'target';
-          this.toasts.toast(`Orders moved to Table ${targetLabel}. This table was released.`);
-          void this.router.navigate(['/tables']);
-        },
-        error: (err) => this.toasts.toast(showApiErrorToast(err, 'Merge Failed'), { warn: true }),
-      });
+      if (typeof targetId !== 'string' || !targetId || this.mergingTab()) return;
+      this.mergingTab.set(true);
+      this.tabsApi
+        .mergeTab(currentId, targetId)
+        .pipe(finalize(() => this.mergingTab.set(false)))
+        .subscribe({
+          next: (mergedTab) => {
+            const target = mergedTab as MergeTab;
+            const targetLabel =
+              target?.table?.tableNumber || target?.table?.table_number || 'target';
+            this.toasts.toast(`Orders moved to Table ${targetLabel}. This table was released.`);
+            void this.router.navigate(['/tables']);
+          },
+          error: (err: unknown) =>
+            this.toasts.toast(showApiErrorToast(err, 'Merge Failed'), { warn: true }),
+        });
     });
   }
 
