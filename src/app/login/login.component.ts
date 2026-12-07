@@ -1,9 +1,10 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, NETWORK_ERROR_MESSAGE } from '@ombria/shared';
 import { PermissionService } from '../core/permission.service';
+import { ThemeService } from '../core/theme.service';
 import { ToastService } from '../core/toast.service';
 import { UiButtonComponent } from '../ui/button.component';
 import { UiCheckboxComponent } from '../ui/checkbox.component';
@@ -137,7 +138,7 @@ export class ForgotPasswordDialogComponent {
       } @else {
         <form class="card" (submit)="onSubmit($event)" novalidate>
           <div class="head">
-            <img class="logo" src="/apple-touch-icon.png" alt="ServeIQ" />
+            <img class="logo" [src]="logoSrc()" alt="ServeIQ" />
             <h1>Welcome back</h1>
             <p>Enter your credentials to manage your floor.</p>
           </div>
@@ -248,8 +249,9 @@ export class ForgotPasswordDialogComponent {
       text-align: center;
     }
     .logo {
-      width: 96px;
-      height: 96px;
+      height: 128px;
+      width: auto;
+      max-width: 100%;
       object-fit: contain;
       margin-bottom: 6px;
     }
@@ -388,7 +390,11 @@ export class LoginComponent {
   private readonly permissions = inject(PermissionService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly theme = inject(ThemeService);
 
+  readonly logoSrc = computed(() =>
+    this.theme.mode() === 'dark' ? '/serveiq-dark-logo.png' : '/serveiq-logo.png',
+  );
   readonly email = signal('');
   readonly password = signal('');
   readonly emailError = signal('');
