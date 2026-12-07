@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../core/toast.service';
 import { BranchContextService } from '../../core/branch-context.service';
+import { PermissionService } from '../../core/permission.service';
 import { DialogService } from '../../ui/dialog.service';
 import { PosManagementComponent, PosTerminalDialogComponent } from './pos-management.component';
 
@@ -62,7 +63,9 @@ describe('PosManagementComponent', () => {
     const updateSettings = vi.spyOn(branches, 'updateSettings').mockReturnValue(of(branch));
     vi.spyOn(erp, 'getCredential').mockReturnValue(of({ enrolled: false, credential: null }));
     vi.spyOn(erp, 'listPushes').mockReturnValue(of({ pushes: [] }));
-    return { api, branches, erp, list, create, update, remove, updateSettings };
+    const canEdit = vi.spyOn(TestBed.inject(PermissionService), 'isManagerOrOwner');
+    canEdit.mockReturnValue(true);
+    return { api, branches, erp, list, create, update, remove, updateSettings, canEdit };
   }
 
   it('loads unscoped terminals and restores the active branch', () => {
@@ -183,6 +186,107 @@ describe('PosManagementComponent', () => {
     component.savePaymentSettings();
     expect(branches.updateSettings).toHaveBeenCalledTimes(2);
     expect(component.isSavingPayment()).toBe(false);
+  });
+
+  it('does not load the unreachable Moniepoint ERP section', () => {
+    const { erp } = stubApis();
+    TestBed.createComponent(PosManagementComponent).detectChanges();
+    expect(erp.getCredential).not.toHaveBeenCalled();
+    expect(erp.listPushes).not.toHaveBeenCalled();
+  });
+
+  it('makes payment settings read-only for roles below manager', async () => {
+    const { canEdit, updateSettings } = stubApis();
+    canEdit.mockReturnValue(false);
+    vi.mocked(TestBed.inject(BranchesApiService).getPlatformPaymentProviders).mockReturnValue(
+      of([{ name: 'opay', label: 'OPay', type: 'webhook' }] as any),
+    );
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.activeSection.set('payment-webhooks');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('Only owners and managers can change payment settings.');
+    expect(
+      Array.from(host.querySelectorAll('app-ui-button')).some((b) =>
+        (b.textContent ?? '').includes('Save Payment Settings'),
+      ),
+    ).toBe(false);
+    const account = host.querySelector<HTMLInputElement>('#pos-account-opay');
+    expect(account?.disabled).toBe(true);
+
+    await fixture.componentInstance.savePaymentSettings();
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('blocks saving an account number that is not 10 digits', async () => {
+    const { updateSettings } = stubApis();
+    vi.mocked(TestBed.inject(BranchesApiService).getPlatformPaymentProviders).mockReturnValue(
+      of([{ name: 'opay', label: 'OPay', type: 'webhook' }] as any),
+    );
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.setProviderField('opay', 'account_number', '12345');
+    expect(component.accountNumberError('opay')).toBe('Account number must be exactly 10 digits.');
+    await component.savePaymentSettings();
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('Fix the account number for OPay first.', { warn: true });
+
+    component.setProviderField('opay', 'account_number', '');
+    expect(component.accountNumberError('opay')).toBe('');
+  });
+
+  it('asks for confirmation before changing a payment account and sends it trimmed', async () => {
+    const { branches, updateSettings } = stubApis();
+    vi.mocked(branches.getById).mockReturnValue(
+      of({
+        ...branch,
+        settings: {
+          enabled_providers: ['opay'],
+          payment_providers: { opay: { account_number: '0123456789' } },
+        },
+      }),
+    );
+    const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm');
+    const fixture = TestBed.createComponent(PosManagementComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Unchanged account: no confirmation needed.
+    await component.savePaymentSettings();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+
+    component.setProviderField('opay', 'account_number', ' 9876543210 ');
+    confirm.mockResolvedValueOnce(false);
+    await component.savePaymentSettings();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Change payment account?',
+        message: expect.stringContaining('opay: 0123456789 → 9876543210'),
+      }),
+    );
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+
+    confirm.mockResolvedValueOnce(true);
+    await component.savePaymentSettings();
+    expect(updateSettings).toHaveBeenCalledTimes(2);
+    expect(updateSettings).toHaveBeenLastCalledWith(
+      'br-1',
+      expect.objectContaining({
+        settings: expect.objectContaining({
+          payment_providers: { opay: { account_number: '9876543210' } },
+        }),
+      }),
+    );
+
+    // Saved: the same value no longer asks again.
+    await component.savePaymentSettings();
+    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it('guards terminal create while in flight', () => {

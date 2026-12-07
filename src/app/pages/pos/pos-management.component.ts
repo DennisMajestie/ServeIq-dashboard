@@ -10,13 +10,13 @@ import {
 import {
   Branch,
   BranchesApiService,
-  MoniepointErpApiService,
   PosApiService,
   PosTerminal,
   showApiErrorToast,
 } from '@ombria/shared';
 import { finalize } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
+import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -244,31 +244,41 @@ export class PosTerminalDialogComponent {
         }
         @case ('payment-webhooks') {
           <header><strong>Payment Providers &amp; Webhooks</strong></header>
+          @if (!canEditPayments()) {
+            <p class="pos-readonly" role="note">
+              Only owners and managers can change payment settings.
+            </p>
+          }
           @for (provider of providers(); track provider.name) {
             <div class="pos-provider">
               <app-ui-checkbox
                 [id]="'pos-provider-' + provider.name"
                 [label]="provider.label || provider.name"
                 [checked]="enabledProviders().has(provider.name)"
-                [disabled]="provider.type === 'manual'"
+                [disabled]="provider.type === 'manual' || !canEditPayments()"
                 (checkedChange)="toggleProvider(provider.name, $event)"
               />
               @if (provider.verificationMethod === 'hmac-sha512') {
                 <app-ui-input
                   type="password"
                   placeholder="Webhook secret"
+                  [disabled]="!canEditPayments()"
                   [value]="providerConfig(provider.name)['webhook_secret'] || ''"
                   (valueChange)="setProviderField(provider.name, 'webhook_secret', $event)"
                 />
               } @else if (provider.verificationMethod === 'rsa') {
                 <app-ui-input
                   placeholder="Public key"
+                  [disabled]="!canEditPayments()"
                   [value]="providerConfig(provider.name)['public_key'] || ''"
                   (valueChange)="setProviderField(provider.name, 'public_key', $event)"
                 />
               }
               <app-ui-input
                 placeholder="Account number"
+                [id]="'pos-account-' + provider.name"
+                [disabled]="!canEditPayments()"
+                [error]="accountNumberError(provider.name)"
                 [value]="providerConfig(provider.name)['account_number'] || ''"
                 (valueChange)="setProviderField(provider.name, 'account_number', $event)"
               />
@@ -280,26 +290,35 @@ export class PosTerminalDialogComponent {
             }}</app-ui-badge>
             <span class="muted">{{ readyCount() }} transfer account(s) configured</span>
           </div>
-          <app-ui-button
-            [disabled]="isSavingPayment()"
-            [loading]="isSavingPayment()"
-            (click)="savePaymentSettings()"
-            >Save Payment Settings</app-ui-button
-          >
+          @if (canEditPayments()) {
+            <app-ui-button
+              [disabled]="isSavingPayment()"
+              [loading]="isSavingPayment()"
+              (click)="savePaymentSettings()"
+              >Save Payment Settings</app-ui-button
+            >
+          }
         }
         @case ('takeaway-policy') {
           <header><strong>Takeaway Payment Policy</strong></header>
           <app-ui-select
             [options]="policyOptions"
             [value]="takeawayPolicy()"
+            [disabled]="!canEditPayments()"
             (valueChange)="takeawayPolicy.set($event)"
           />
-          <app-ui-button
-            [disabled]="isSavingPayment()"
-            [loading]="isSavingPayment()"
-            (click)="savePaymentSettings()"
-            >Save Policy</app-ui-button
-          >
+          @if (canEditPayments()) {
+            <app-ui-button
+              [disabled]="isSavingPayment()"
+              [loading]="isSavingPayment()"
+              (click)="savePaymentSettings()"
+              >Save Policy</app-ui-button
+            >
+          } @else {
+            <p class="pos-readonly" role="note">
+              Only owners and managers can change payment settings.
+            </p>
+          }
         }
       }
     </section>
@@ -329,6 +348,11 @@ export class PosTerminalDialogComponent {
       padding: 14px 0;
       border-bottom: 1px solid var(--line);
     }
+    .pos-readonly {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--fs-sm);
+    }
     .pos-readiness {
       display: flex;
       align-items: center;
@@ -341,10 +365,15 @@ export class PosTerminalDialogComponent {
 export class PosManagementComponent implements OnInit {
   private readonly api = inject(PosApiService);
   private readonly branchesApi = inject(BranchesApiService);
-  private readonly erp = inject(MoniepointErpApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly branchContext = inject(BranchContextService);
+  private readonly permissions = inject(PermissionService);
+
+  /** Payment settings decide where customers send money: owners and managers only. */
+  readonly canEditPayments = computed(() => this.permissions.isManagerOrOwner());
+  /** Account numbers as last loaded or saved, to confirm any change before saving. */
+  private readonly savedAccounts = signal<Record<string, string>>({});
 
   readonly sections: readonly UiTabItem[] = [
     { id: 'terminals', label: 'Terminals' },
@@ -378,8 +407,6 @@ export class PosManagementComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTerminals();
-    this.erp.getCredential().subscribe({ next: () => undefined, error: () => undefined });
-    this.erp.listPushes({}).subscribe({ next: () => undefined, error: () => undefined });
     this.branchesApi.list().subscribe({
       next: (branches) => {
         this.branches.set(branches ?? []);
@@ -438,6 +465,7 @@ export class PosManagementComponent implements OnInit {
           enabled.add(settings.payment_provider);
         this.enabledProviders.set(enabled);
         this.providerSettings.set(settings.payment_providers ?? {});
+        this.savedAccounts.set(accountNumbersOf(settings.payment_providers ?? {}));
         this.takeawayPolicy.set(settings.takeaway_payment_policy ?? 'prepay');
       },
       error: (err) =>
@@ -543,14 +571,49 @@ export class PosManagementComponent implements OnInit {
     }));
   }
 
-  savePaymentSettings(): void {
-    if (this.isSavingPayment()) return;
+  /** A Nigerian (NUBAN) account number is exactly 10 digits. Empty means not set. */
+  accountNumberError(name: string): string {
+    const value = (this.providerConfig(name)['account_number'] ?? '').trim();
+    return value && !/^\d{10}$/.test(value) ? 'Account number must be exactly 10 digits.' : '';
+  }
+
+  async savePaymentSettings(): Promise<void> {
+    if (this.isSavingPayment() || !this.canEditPayments()) return;
+    const invalid = this.providers().find((p) => this.accountNumberError(p.name));
+    if (invalid) {
+      this.toasts.toast(`Fix the account number for ${invalid.label || invalid.name} first.`, {
+        warn: true,
+      });
+      return;
+    }
+    const before = this.savedAccounts();
+    const after = accountNumbersOf(this.providerSettings());
+    const changes = Object.keys({ ...before, ...after })
+      .filter((name) => (before[name] ?? '') !== (after[name] ?? ''))
+      .map((name) => `${name}: ${before[name] || 'none'} → ${after[name] || 'none'}`);
+    if (changes.length > 0) {
+      const confirmed = await this.dialogs.confirm({
+        title: 'Change payment account?',
+        message: `Customers will be told to pay into the new account. ${changes.join('; ')}`,
+        confirmLabel: 'Change account',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      });
+      if (!confirmed || this.isSavingPayment()) return;
+    }
     this.isSavingPayment.set(true);
     const enabled = [...this.enabledProviders()];
     const settings = {
       payment_provider: enabled.find((name) => name !== 'manual') ?? 'manual',
       enabled_providers: enabled,
-      payment_providers: JSON.parse(JSON.stringify(this.providerSettings())),
+      payment_providers: Object.fromEntries(
+        Object.entries(this.providerSettings()).map(([name, config]) => [
+          name,
+          config['account_number'] != null
+            ? { ...config, account_number: config['account_number'].trim() }
+            : { ...config },
+        ]),
+      ),
       takeaway_payment_policy: this.takeawayPolicy(),
     };
     this.branchesApi
@@ -558,6 +621,7 @@ export class PosManagementComponent implements OnInit {
       .pipe(finalize(() => this.isSavingPayment.set(false)))
       .subscribe({
         next: () => {
+          this.savedAccounts.set(after);
           this.toasts.toast('Payment settings saved');
         },
         error: (err) => {
@@ -567,4 +631,15 @@ export class PosManagementComponent implements OnInit {
         },
       });
   }
+}
+
+function accountNumbersOf(
+  settings: Record<string, Record<string, string>>,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, config] of Object.entries(settings ?? {})) {
+    const value = (config?.['account_number'] ?? '').trim();
+    if (value) result[name] = value;
+  }
+  return result;
 }
