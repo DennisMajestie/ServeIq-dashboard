@@ -1,4 +1,4 @@
-import { Dialog } from '@angular/cdk/dialog';
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -17,7 +17,10 @@ import { PermissionService } from '../../../core/permission.service';
 import { superAdminGuard } from '../../../core/super-admin.guard';
 import { ToastService } from '../../../core/toast.service';
 import { DialogService } from '../../../ui/dialog.service';
-import { PaymentProvidersComponent } from './payment-providers.component';
+import {
+  PaymentProviderDialogComponent,
+  PaymentProvidersComponent,
+} from './payment-providers.component';
 
 describe('PaymentProvidersComponent', () => {
   let tick: () => void;
@@ -214,5 +217,39 @@ describe('PaymentProvidersComponent', () => {
         ),
       ),
     ).toBe(true);
+  });
+});
+
+describe('PaymentProviderDialogComponent provider key', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PaymentProviderDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DIALOG_DATA, useValue: { provider: null } },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+  });
+
+  it('accepts only lowercase keys so branch settings survive key-case conversion', () => {
+    const create = vi
+      .spyOn(TestBed.inject(AdminApiService), 'createPaymentProvider')
+      .mockReturnValue(of({} as AdminPaymentProvider));
+    const dialog = TestBed.createComponent(PaymentProviderDialogComponent).componentInstance;
+    dialog.label.set('OPay');
+
+    for (const bad of ['OPay', 'opay-ng', '2opay', 'op ay']) {
+      dialog.name.set(bad);
+      dialog.submit(new Event('submit'));
+      expect(dialog.error()).toContain('lowercase');
+    }
+    expect(create).not.toHaveBeenCalled();
+
+    dialog.name.set('opay_ng');
+    dialog.submit(new Event('submit'));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'opay_ng' }));
   });
 });

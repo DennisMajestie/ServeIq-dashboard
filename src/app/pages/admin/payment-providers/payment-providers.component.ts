@@ -49,7 +49,7 @@ export interface PaymentProviderDialogData {
         <app-ui-form-field label="Provider Key (unique)" for="pp-name">
           <app-ui-input
             id="pp-name"
-            placeholder="e.g. stripe, paystack"
+            placeholder="e.g. opay, monnify"
             [disabled]="isEdit"
             [value]="name()"
             (valueChange)="name.set($event)"
@@ -166,6 +166,14 @@ export class PaymentProviderDialogComponent {
     }
     if (this.isEdit && !trimmedLabel) {
       this.error.set('Label is required');
+      return;
+    }
+    // Branch settings are keyed by this name, and the API layer converts key casing in both
+    // directions, so capitals or symbols would silently lose a branch's settings.
+    if (!this.isEdit && !/^[a-z][a-z0-9_]*$/.test(trimmedName)) {
+      this.error.set(
+        'Provider key must start with a lowercase letter and use only lowercase letters, digits and underscores (e.g. opay, monnify).',
+      );
       return;
     }
 
