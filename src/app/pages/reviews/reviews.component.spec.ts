@@ -14,11 +14,12 @@ import {
   ReviewsApiService,
   ReviewsResponse,
 } from '@ombria/shared';
-import { Observable, firstValueFrom, of } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { ReviewsComponent } from './reviews.component';
 
 describe('ReviewsComponent', () => {
@@ -141,5 +142,24 @@ describe('ReviewsComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('surfaces both load errors instead of swallowing them', async () => {
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const reviewsApi = TestBed.inject(ReviewsApiService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+    vi.spyOn(reviewsApi, 'getReviews').mockReturnValue(throwError(() => ({ status: 500 })));
+
+    const fixture = TestBed.createComponent(ReviewsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const messages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(messages).toContain('Failed to load branches');
+    expect(messages).toContain('Failed to load reviews');
+    expect(fixture.componentInstance.loading()).toBe(false);
   });
 });

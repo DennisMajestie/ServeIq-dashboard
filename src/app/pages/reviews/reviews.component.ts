@@ -13,7 +13,9 @@ import {
   ReviewItem,
   ReviewsApiService,
   ReviewsResponse,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { UiPaginationComponent } from '../../ui/pagination.component';
@@ -200,6 +202,7 @@ const RATING_OPTIONS: readonly UiOption[] = [
 export class ReviewsComponent implements OnInit {
   private readonly reviewsApi = inject(ReviewsApiService);
   private readonly branchesApi = inject(BranchesApiService);
+  private readonly toasts = inject(ToastService);
 
   readonly ratingOptions = RATING_OPTIONS;
   readonly response = signal<ReviewsResponse | null>(null);
@@ -217,7 +220,8 @@ export class ReviewsComponent implements OnInit {
   ngOnInit(): void {
     this.branchesApi.list().subscribe({
       next: (branches) => this.branches.set(Array.isArray(branches) ? branches : []),
-      error: () => undefined,
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load branches'), { warn: true }),
     });
     this.load(1);
   }
@@ -247,7 +251,10 @@ export class ReviewsComponent implements OnInit {
           this.reviews.set(res?.data ?? []);
           this.loading.set(false);
         },
-        error: () => this.loading.set(false),
+        error: (err) => {
+          this.loading.set(false);
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load reviews'), { warn: true });
+        },
       });
   }
 }
