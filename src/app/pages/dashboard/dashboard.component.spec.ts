@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
@@ -145,6 +146,24 @@ describe('DashboardComponent', () => {
     expect(fixture.componentInstance.errorMessage()).toBe('Unauthorized. Please login again.');
   });
 
+  it('does not re-show the skeleton on background poll ticks', async () => {
+    vi.useFakeTimers();
+    stubApis('owner');
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const cmp = fixture.componentInstance;
+    const setSpy = vi.spyOn(cmp.isLoading, 'set');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cmp.isLoading()).toBe(false);
+
+    setSpy.mockClear();
+    await vi.advanceTimersByTimeAsync(30000);
+    fixture.detectChanges();
+
+    expect(setSpy).not.toHaveBeenCalledWith(true);
+    expect(cmp.isLoading()).toBe(false);
+  });
+
   it('redirects super_admin to /admin/dashboard and enforces view_dashboard permission guard', async () => {
     stubApis('super_admin');
     const router = TestBed.inject(Router);
@@ -172,5 +191,25 @@ describe('DashboardComponent', () => {
       ),
     );
     expect(blocked).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('surfaces a toast when the reports loaders fail instead of swallowing the error', async () => {
+    const { peakHoursSpy, velocitySpy, effSpy } = stubApis('owner');
+    peakHoursSpy.mockReturnValue(throwError(() => ({ status: 500 })));
+    velocitySpy.mockReturnValue(throwError(() => ({ status: 500 })));
+    effSpy.mockReturnValue(throwError(() => ({ status: 500 })));
+
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toastSpy).toHaveBeenCalledTimes(3);
+    const messages = toastSpy.mock.calls.map((call) => call[0]);
+    expect(messages).toContain('Failed to load peak hours.');
+    expect(messages).toContain('Failed to load table velocity.');
+    expect(messages).toContain('Failed to load peak efficiency.');
   });
 });
