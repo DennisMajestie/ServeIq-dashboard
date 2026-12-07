@@ -352,6 +352,8 @@ export class SuppliersComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
+  private readonly deletingIds = new Set<string>();
+
   readonly suppliers = signal<Supplier[]>([]);
   readonly isLoading = signal(true);
 
@@ -400,6 +402,8 @@ export class SuppliersComponent implements OnInit {
   }
 
   async deleteSupplier(supplier: Supplier): Promise<void> {
+    // Guard against concurrent deletes for the same row (double-click / double confirm).
+    if (this.deletingIds.has(supplier.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Supplier',
       message: `Are you sure you want to delete ${supplier.name}? This cannot be undone.`,
@@ -408,13 +412,17 @@ export class SuppliersComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
+    if (this.deletingIds.has(supplier.id)) return;
+    this.deletingIds.add(supplier.id);
 
     this.suppliersApi.removeById(supplier.id).subscribe({
       next: () => {
         this.suppliers.set(this.suppliers().filter((s) => s.id !== supplier.id));
+        this.deletingIds.delete(supplier.id);
         this.toasts.toast('Supplier Deleted');
       },
       error: () => {
+        this.deletingIds.delete(supplier.id);
         this.toasts.toast('Delete Failed', { warn: true });
       },
     });

@@ -133,6 +133,42 @@ describe('SuppliersComponent', () => {
     expect(removeSpy).toHaveBeenCalledWith('s-1');
   });
 
+  it('blocks a second delete for the same row while one is in flight', async () => {
+    const api = TestBed.inject(SuppliersApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const remove$ = new Subject<void>();
+
+    vi.spyOn(api, 'list').mockReturnValue(
+      of([
+        {
+          id: 's-1',
+          businessId: 'b-1',
+          name: 'Fresh Farms',
+          createdAt: new Date(),
+        },
+      ]),
+    );
+    const removeSpy = vi.spyOn(api, 'removeById').mockReturnValue(remove$);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(SuppliersComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const supplier = fixture.componentInstance.suppliers()[0];
+    const first = fixture.componentInstance.deleteSupplier(supplier);
+    const second = fixture.componentInstance.deleteSupplier(supplier);
+    await Promise.all([first, second]);
+
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    remove$.next(undefined);
+    remove$.complete();
+    await Promise.all([first, second]);
+
+    expect(fixture.componentInstance.suppliers().length).toBe(0);
+  });
+
   it('surfaces load errors via toast and guards route with manage_suppliers permission', async () => {
     const api = TestBed.inject(SuppliersApiService);
     const toasts = TestBed.inject(ToastService);
