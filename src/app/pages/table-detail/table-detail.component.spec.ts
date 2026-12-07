@@ -135,6 +135,28 @@ describe('TableDetailComponent', () => {
     expect(fixture.componentInstance.table()?.tableNumber).toBe('5');
   });
 
+  it('drops a closed tab and its orders on reload, but keeps them if the reload fails', () => {
+    const api = stubApis();
+    const openTab = { ...sampleTab, tableId: 't-1' };
+    api.getAllTabs.mockReturnValue(of([openTab]));
+    api.getByTab.mockReturnValue(of([sampleOrder]));
+    const fixture = TestBed.createComponent(TableDetailComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.tab()?.id).toBe(openTab.id);
+    expect(page.orders().length).toBe(1);
+
+    api.getAllTabs.mockReturnValue(throwError(() => ({ serverMessage: 'Network down' })));
+    page.loadData();
+    expect(page.tab()?.id).toBe(openTab.id);
+    expect(page.orders().length).toBe(1);
+
+    api.getAllTabs.mockReturnValue(of([]));
+    page.loadData();
+    expect(page.tab()).toBeNull();
+    expect(page.orders()).toEqual([]);
+  });
+
   it('renders money through app-money and computes subtotal, VAT, service charge and total', () => {
     const api = stubApis();
     api.getAllTabs.mockReturnValue(of([sampleTab]));

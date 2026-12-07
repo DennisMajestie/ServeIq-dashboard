@@ -259,11 +259,18 @@ export class TableDetailComponent implements OnInit {
   loadTabForTable(tableId: string): Observable<unknown> {
     return this.tabsApi.getAllTabs({ status: 'open' }).pipe(
       catchError((err: unknown) =>
-        this.loadFailed(err, 'Could not load the open tab for this table', [] as MergeTab[]),
+        this.loadFailed<MergeTab[] | null>(err, 'Could not load the open tab for this table', null),
       ),
       switchMap((tabs) => {
+        // A failed load keeps the last known tab, so an error never makes the table look free.
+        if (tabs === null) return of(null);
         const openTab = (tabs || []).find((tab) => tab.tableId === tableId);
-        if (!openTab) return of(null);
+        if (!openTab) {
+          // The tab was closed (e.g. after Close Tab): drop it and its orders.
+          this.tab.set(null);
+          this.orders.set([]);
+          return of(null);
+        }
         this.tab.set(openTab);
         this.openTabs.set(
           tabs.filter(
