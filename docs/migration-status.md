@@ -96,6 +96,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11a (parity audit) | 2026-12-07 | — (uncommitted working tree) | Pass, 457.12 kB, no warnings | Pass | Pass, 183/183 | No |
 | 11b (defect hardening) | 2026-12-07 | main @ 31eb4f9 (baseline; Git initialised after the fixes, so no per-fix commits) | Pass, 459.38 kB, no warnings | Pass | Pass, 231/231 | No |
 | 11b (#30) | 2026-12-07 | phase-11b-defect-30 | Pass, 459.38 kB, no warnings | Pass | Pass, 233/233 | No |
+| 11b (high defects) | 2026-12-07 | phase-11b-high-defects | Pass, 459.38 kB, no warnings | Pass | Pass, 295/295 | No |
 
 ## Phase 1 summary
 
@@ -282,6 +283,15 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | 9–19 | Departments, Suppliers, Riders, Reviews, Notifications, Customers, Reservations, Audit Logs, Admin Feedback, Plans, Payment Providers | Load errors now surface via `showApiErrorToast` + `ToastService`; per-row in-flight guards added for toggle/delete/mark/status mutations. |
 | 20 | Ads `deleteAd()` had no in-flight guard | Added a per-ad in-flight guard (double-click protection). |
 | 30 | Tab Detail skeleton never cleared; loads swallowed errors | Skeleton clears once the tab and its orders settle; all five loads surface errors. Approved 2026-12-07. |
+| 31 | Tab Detail totals and inputs | Grand total subtracts the discount (matches `bills.generate`), close preview shows it; discount reloads tab+orders; Add Items search filters; quantity input rejects 0/negative/blank/fractional. Also fixed a #30 regression (transfer/add-items reloads). Left: VAT 7.5% hardcoded, ignored `reason` field (request shape). |
+| 28 | Table Detail | All six loads surface errors; skeleton clears via one chained load; guards on edit, remove, close (spans generate+close), void, merge. Left: unscoped loads; "Open New Tab" never calls `createTab()` (product decision); non-atomic close (backend); Remove button not visually disabled (shared table lacks per-row disable). |
+| 37 | Menu | Category/unit/toggle/image-upload/branch-lookup errors surface; guards on toggle, delete, CSV import, create, new category, new unit. Left: client `branchId` still sent; "Price (₦)" label; optimistic category/unit add. |
+| 40 | Inventory Reconcile | Pending `reconciliation_id` persists in sessionStorage until the backend confirms (key `serveiq_inventory_reconcile_pending_id`); load/submit release in `finalize()`. Left: page guard `reconcile_inventory` vs backend `ADJUST_STOCK` (decision). |
+| 41 | Staff | PIN reset sends a manager-entered 4-digit PIN (dialog with validation) instead of `1234`; row Reset PIN now opens that dialog. Left: phone not sent (no field in `User`), `avatar_url` casing, branchId→businessId create fallback. Mock stats / View All Statuses already gone. |
+| 51 | Settings | All loads and logo upload surface errors; backend messages on PIN reset/activate/deactivate; guards on branch delete, PIN reset, status change, send code, verify; branch id read via `BranchContextService` and Set Active Branch syncs the header. Left: `isEmailVerified` local-only (no API returns it). |
+| 46 | Delivery Board | Guards release in `finalize()`; all Accept / Handed Over buttons disabled while one is in flight; clearer toggle error. Most of #46 was already fixed. Left: client-side earnings, `rider_online` re-sync, `myJobs` filter, polling (no API / out of scope). |
+| 50 | Order Queue | Per-item pickup guards; partial failures reported with backend messages and retry of failed items only; per-row cash guards; approve/decline/let-go show backend messages; queue load errors toast once per failure streak. Left: `en-US` time format, auxiliary loads (departments, waiters, tables, shift, activity) still swallow errors. |
+| 54 | POS Management | Branch, provider and payment-settings load errors surface; guards on terminal create/edit/delete and settings save. Left: unscoped requests, `activeBranchId`-only branch key, combined provider+takeaway save, unreachable Moniepoint ERP (decision). |
 
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 
