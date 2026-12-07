@@ -18,7 +18,7 @@ import {
   resolveImageUrl,
   showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -124,7 +124,7 @@ export interface MenuItemDialogData {
             id="menu-category"
             [options]="categoryOptions()"
             [value]="category()"
-            [disabled]="submitting()"
+            [disabled]="submitting() || creatingCategory()"
             (valueChange)="onCategory($event)"
           />
         </app-ui-form-field>
@@ -142,7 +142,7 @@ export interface MenuItemDialogData {
             id="menu-unit"
             [options]="unitOptions()"
             [value]="unit()"
-            [disabled]="submitting()"
+            [disabled]="submitting() || creatingUnit()"
             (valueChange)="onUnit($event)"
           />
         </app-ui-form-field>
@@ -219,6 +219,8 @@ export class MenuItemDialogComponent {
   readonly imageUrl = signal('');
   readonly error = signal('');
   readonly submitting = signal(false);
+  readonly creatingCategory = signal(false);
+  readonly creatingUnit = signal(false);
   readonly prepOptions: readonly UiOption[] = [
     { value: 'instant', label: 'Instant' },
     { value: 'cook', label: 'Cook to order' },
@@ -242,6 +244,7 @@ export class MenuItemDialogComponent {
       this.category.set(value);
       return;
     }
+    if (this.creatingCategory()) return;
     this.dialogs
       .open(MenuPromptDialogComponent, {
         title: 'New Category',
@@ -253,10 +256,16 @@ export class MenuItemDialogComponent {
         if (!name) return;
         this.categories.update((list) => [...list, name]);
         this.category.set(name);
-        this.menuApi.createCategory(name).subscribe({
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not create category'), { warn: true }),
-        });
+        this.creatingCategory.set(true);
+        this.menuApi
+          .createCategory(name)
+          .pipe(finalize(() => this.creatingCategory.set(false)))
+          .subscribe({
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not create category'), {
+                warn: true,
+              }),
+          });
       });
   }
 
@@ -265,6 +274,7 @@ export class MenuItemDialogComponent {
       this.unit.set(value);
       return;
     }
+    if (this.creatingUnit()) return;
     this.dialogs
       .open(MenuPromptDialogComponent, {
         title: 'New Unit',
@@ -276,10 +286,14 @@ export class MenuItemDialogComponent {
         if (!name) return;
         this.units.update((list) => [...list, name]);
         this.unit.set(name);
-        this.menuApi.createUnit(name).subscribe({
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not create unit'), { warn: true }),
-        });
+        this.creatingUnit.set(true);
+        this.menuApi
+          .createUnit(name)
+          .pipe(finalize(() => this.creatingUnit.set(false)))
+          .subscribe({
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not create unit'), { warn: true }),
+          });
       });
   }
 
@@ -311,44 +325,63 @@ export class MenuItemDialogComponent {
     this.submitting.set(true);
     this.error.set('');
     const stored = localStorage.getItem('branchId') || '';
-    const branch$ = stored
+    const branch$: Observable<readonly { id: string }[]> = stored
       ? of([{ id: stored }])
-      : this.branchesApi.list().pipe(catchError(() => of([] as { id: string }[])));
-    branch$.subscribe((branches) => {
-      const branchId = stored || branches[0]?.id || '';
-      if (branchId) localStorage.setItem('branchId', branchId);
-      const finish = (imageUrl: string | undefined) => {
-        const payload: CreateMenuItemRequest = {
-          branchId,
-          name: this.name().trim(),
-          category: this.category(),
-          priceKobo: Math.round(naira * 100),
-          unit: this.unit(),
-          prepType: this.prepType(),
-          imageUrl,
-        };
-        this.menuApi.createItem(payload).subscribe({
-          next: (item) => {
-            this.submitting.set(false);
-            this.toasts.toast('Menu item added');
-            this.close(item);
-          },
-          error: (err) => {
-            this.submitting.set(false);
-            this.error.set(showApiErrorToast(err, 'Could not add menu item'));
-          },
-        });
-      };
-      const file = this.imageFile();
-      if (!file) {
-        finish(undefined);
-        return;
-      }
-      this.uploads.uploadFile(file).subscribe({
-        next: (result) => finish(result.url),
-        error: () => finish(undefined),
+      : this.branchesApi.list().pipe(
+          catchError((err: unknown) => {
+            this.toasts.toast(showApiErrorToast(err, 'Could not look up your branch'), {
+              warn: true,
+            });
+            return of([] as { id: string }[]);
+          }),
+        );
+    branch$
+      .pipe(
+        switchMap((branches) => {
+          const branchId = stored || branches[0]?.id || '';
+          if (branchId) localStorage.setItem('branchId', branchId);
+          return this.uploadImage().pipe(
+            switchMap((imageUrl) => {
+              const payload: CreateMenuItemRequest = {
+                branchId,
+                name: this.name().trim(),
+                category: this.category(),
+                priceKobo: Math.round(naira * 100),
+                unit: this.unit(),
+                prepType: this.prepType(),
+                imageUrl,
+              };
+              return this.menuApi.createItem(payload);
+            }),
+          );
+        }),
+        finalize(() => this.submitting.set(false)),
+      )
+      .subscribe({
+        next: (item) => {
+          this.toasts.toast('Menu item added');
+          this.close(item);
+        },
+        error: (err: unknown) => {
+          this.error.set(showApiErrorToast(err, 'Could not add menu item'));
+        },
       });
-    });
+  }
+
+  /** Uploads the selected image; on failure the item is still saved without one, as before. */
+  private uploadImage(): Observable<string | undefined> {
+    const file = this.imageFile();
+    if (!file) return of(undefined);
+    return this.uploads.uploadFile(file).pipe(
+      map((result): string | undefined => result.url),
+      catchError((err: unknown) => {
+        this.toasts.toast(
+          showApiErrorToast(err, 'Could not upload the image. Saving the item without it.'),
+          { warn: true },
+        );
+        return of(undefined);
+      }),
+    );
   }
 }
 
@@ -392,7 +425,11 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
             <app-ui-icon name="list" [size]="16" /> List
           </button>
         </div>
-        <app-ui-file-upload accept=".csv" (filesChange)="importCsv($event)" />
+        <app-ui-file-upload
+          accept=".csv"
+          [disabled]="importing()"
+          (filesChange)="importCsv($event)"
+        />
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
           >Add to Inventory</app-ui-button
         >
@@ -427,7 +464,9 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
               @if (item.imageUrl) {
                 <img class="menu-card__img" [src]="imageSrc(item)" [alt]="item.name" />
               } @else {
-                <div class="menu-card__placeholder" aria-hidden="true">{{ item.name.charAt(0) }}</div>
+                <div class="menu-card__placeholder" aria-hidden="true">
+                  {{ item.name.charAt(0) }}
+                </div>
               }
             </div>
             <div class="menu-card__body">
@@ -447,11 +486,20 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
                 [icon]="item.isAvailable ? 'ban' : 'check'"
                 [variant]="item.isAvailable ? 'warning' : 'success'"
                 size="sm"
+                [disabled]="togglingIds().has(item.id)"
+                [loading]="togglingIds().has(item.id)"
                 (click)="toggleAvailability(item)"
               >
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
-              <app-ui-button icon="trash" variant="danger" size="sm" (click)="deleteItem(item)">
+              <app-ui-button
+                icon="trash"
+                variant="danger"
+                size="sm"
+                [disabled]="deletingIds().has(item.id)"
+                [loading]="deletingIds().has(item.id)"
+                (click)="deleteItem(item)"
+              >
                 Delete
               </app-ui-button>
             </footer>
@@ -486,11 +534,20 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
                 [icon]="item.isAvailable ? 'ban' : 'check'"
                 [variant]="item.isAvailable ? 'warning' : 'success'"
                 size="sm"
+                [disabled]="togglingIds().has(item.id)"
+                [loading]="togglingIds().has(item.id)"
                 (click)="toggleAvailability(item)"
               >
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
-              <app-ui-button icon="trash" variant="danger" size="sm" (click)="deleteItem(item)">
+              <app-ui-button
+                icon="trash"
+                variant="danger"
+                size="sm"
+                [disabled]="deletingIds().has(item.id)"
+                [loading]="deletingIds().has(item.id)"
+                (click)="deleteItem(item)"
+              >
                 Delete
               </app-ui-button>
             </div>
@@ -661,6 +718,9 @@ export class MenuManagementComponent implements OnInit {
   readonly items = signal<readonly MenuItem[]>([]);
   readonly apiCategories = signal<readonly string[]>([]);
   readonly apiUnits = signal<readonly string[]>([]);
+  readonly togglingIds = signal<ReadonlySet<string>>(new Set());
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
+  readonly importing = signal(false);
 
   readonly categories = computed<readonly string[]>(() => {
     const set = new Set<string>(['All', ...DEFAULT_CATEGORIES, ...this.apiCategories()]);
@@ -695,12 +755,17 @@ export class MenuManagementComponent implements OnInit {
   loadCategoriesAndUnits(): void {
     this.menuApi
       .getCategories()
-      .pipe(catchError(() => of([])))
+      .pipe(catchError((err: unknown) => this.loadFailed(err, 'Could not load categories', [])))
       .subscribe((categories) => this.apiCategories.set((categories ?? []).map((c) => c.name)));
     this.menuApi
       .getUnits()
-      .pipe(catchError(() => of([])))
+      .pipe(catchError((err: unknown) => this.loadFailed(err, 'Could not load units', [])))
       .subscribe((units) => this.apiUnits.set((units ?? []).map((u) => u.name)));
+  }
+
+  private loadFailed<T>(err: unknown, fallback: string, value: T): Observable<T> {
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+    return of(value);
   }
 
   selectCategory(category: string): void {
@@ -732,14 +797,25 @@ export class MenuManagementComponent implements OnInit {
   }
 
   toggleAvailability(item: MenuItem): void {
-    this.menuApi.toggleAvailability(item.id).subscribe(() => {
-      this.items.update((list) =>
-        list.map((i) => (i.id === item.id ? { ...i, isAvailable: !item.isAvailable } : i)),
-      );
-    });
+    if (this.togglingIds().has(item.id)) return;
+    this.togglingIds.update((ids) => withId(ids, item.id));
+    this.menuApi
+      .toggleAvailability(item.id)
+      .pipe(finalize(() => this.togglingIds.update((ids) => withoutId(ids, item.id))))
+      .subscribe({
+        next: () =>
+          this.items.update((list) =>
+            list.map((i) => (i.id === item.id ? { ...i, isAvailable: !item.isAvailable } : i)),
+          ),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not update availability'), {
+            warn: true,
+          }),
+      });
   }
 
   deleteItem(item: MenuItem): void {
+    if (this.deletingIds().has(item.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete item?',
@@ -748,24 +824,42 @@ export class MenuManagementComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.menuApi.deleteItem(item.id).subscribe({
-          next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
-        });
+        if (!confirmed || this.deletingIds().has(item.id)) return;
+        this.deletingIds.update((ids) => withId(ids, item.id));
+        this.menuApi
+          .deleteItem(item.id)
+          .pipe(finalize(() => this.deletingIds.update((ids) => withoutId(ids, item.id))))
+          .subscribe({
+            next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
+          });
       });
   }
 
   importCsv(files: readonly File[]): void {
     const file = files[0];
-    if (!file) return;
-    this.menuApi.importCsv(file).subscribe({
-      next: (result) => {
-        this.toasts.toast(`Imported ${result.imported} items. ${result.errors.length} errors.`);
-        this.loadMenu();
-      },
-      error: (err) => this.toasts.toast(showApiErrorToast(err, 'Import failed'), { warn: true }),
-    });
+    if (!file || this.importing()) return;
+    this.importing.set(true);
+    this.menuApi
+      .importCsv(file)
+      .pipe(finalize(() => this.importing.set(false)))
+      .subscribe({
+        next: (result) => {
+          this.toasts.toast(`Imported ${result.imported} items. ${result.errors.length} errors.`);
+          this.loadMenu();
+        },
+        error: (err) => this.toasts.toast(showApiErrorToast(err, 'Import failed'), { warn: true }),
+      });
   }
+}
+
+function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(ids).add(id);
+}
+
+function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }
