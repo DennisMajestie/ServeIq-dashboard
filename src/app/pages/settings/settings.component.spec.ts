@@ -17,6 +17,8 @@ import { environment } from '../../../environments/environment';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
+import { StaffResetPinDialogComponent } from '../staff/staff-reset-pin-dialog.component';
+import { PinResultDialogComponent } from './pin-result-dialog.component';
 import { SettingsBranchSetupComponent } from './settings-branch-setup.component';
 import { SettingsFormService } from './settings-form.service';
 import { SettingsStaffComponent } from './settings-staff.component';
@@ -185,14 +187,41 @@ describe('SettingsComponent', () => {
     const reset = vi.spyOn(api.users, 'resetStaffPin').mockReturnValue(pending);
     const form = TestBed.inject(SettingsFormService);
 
-    form.resetPin('u-1', () => undefined);
-    form.resetPin('u-1', () => undefined);
+    form.resetPin('u-1', '4821', () => undefined);
+    form.resetPin('u-1', '4821', () => undefined);
     expect(reset).toHaveBeenCalledTimes(1);
     expect(form.pinResetIds().has('u-1')).toBe(true);
 
     pending.error({ serverMessage: 'Staff member not found' });
     expect(form.pinResetIds().has('u-1')).toBe(false);
     expect(toast).toHaveBeenCalledWith('Staff member not found', { warn: true });
+  });
+
+  it('sends the manager-entered PIN and shows that PIN, not 0000 (defect #52)', () => {
+    const api = stubApis();
+    const reset = vi.spyOn(api.users, 'resetStaffPin').mockReturnValue(of(undefined));
+    const dialogs = TestBed.inject(DialogService);
+    const open = vi.spyOn(dialogs, 'open');
+    const fixture = TestBed.createComponent(SettingsStaffComponent);
+    fixture.detectChanges();
+
+    open.mockReturnValueOnce({ closed: of(undefined) } as never);
+    fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
+    expect(reset).not.toHaveBeenCalled();
+
+    open.mockReturnValueOnce({ closed: of('12a4') } as never);
+    fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
+    expect(reset).not.toHaveBeenCalled();
+
+    open.mockReturnValueOnce({ closed: of('4821') } as never);
+    open.mockReturnValueOnce({ closed: of(undefined) } as never);
+    fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
+    expect(reset).toHaveBeenCalledWith('u-1', '4821');
+    expect(open).toHaveBeenLastCalledWith(PinResultDialogComponent, { pin: '4821' });
+    expect(open).toHaveBeenCalledWith(
+      StaffResetPinDialogComponent,
+      expect.objectContaining({ message: 'Enter a new 4-digit PIN for Ada.' }),
+    );
   });
 
   it('guards staff deactivation and releases the guard when it completes', () => {

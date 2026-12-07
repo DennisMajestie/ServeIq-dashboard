@@ -3,6 +3,11 @@ import { DialogService } from '../../ui/dialog.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { CreateWaiterDialogComponent } from './create-waiter-dialog.component';
+import {
+  StaffResetPinDialogComponent,
+  StaffResetPinDialogData,
+  isValidStaffPin,
+} from '../staff/staff-reset-pin-dialog.component';
 import { PinResultDialogComponent } from './pin-result-dialog.component';
 import { SettingsFormService } from './settings-form.service';
 
@@ -92,20 +97,20 @@ export class SettingsStaffComponent {
       });
   }
 
-  resetPin(user: { id: string }): void {
+  resetPin(user: { id: string; fullName?: string }): void {
     if (this.settings.pinResetIds().has(user.id)) return;
-    void this.dialogs
-      .confirm({
-        title: 'Reset PIN?',
-        message: 'Generate a new PIN for this staff member?',
-        confirmLabel: 'Reset PIN',
-      })
-      .then((confirmed) => {
-        if (confirmed)
-          this.settings.resetPin(user.id, (pin) =>
-            this.dialogs.open(PinResultDialogComponent, { pin }),
-          );
-      });
+    const data: StaffResetPinDialogData = {
+      title: 'Reset PIN?',
+      message: `Enter a new 4-digit PIN for ${user.fullName || 'this staff member'}.`,
+      confirmLabel: 'Reset PIN',
+    };
+    this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
+      const pin = typeof value === 'string' ? value : '';
+      if (!isValidStaffPin(pin)) return;
+      this.settings.resetPin(user.id, pin, (sent) =>
+        this.dialogs.open(PinResultDialogComponent, { pin: sent }),
+      );
+    });
   }
 
   toggle(user: { id: string; isActive?: boolean }): void {

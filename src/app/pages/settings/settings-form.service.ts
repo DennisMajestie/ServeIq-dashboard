@@ -249,14 +249,15 @@ export class SettingsFormService {
     });
   }
 
-  resetPin(id: string, done: (pin: string) => void): void {
+  /** Sends the manager-entered PIN; the backend does not generate one (defect #52). */
+  resetPin(id: string, pin: string, done: (pin: string) => void): void {
     if (this.pinResetIds().has(id)) return;
     this.track(this.pinResetIds, id, true);
     this.users
-      .resetStaffPin(id, '')
+      .resetStaffPin(id, pin)
       .pipe(finalize(() => this.track(this.pinResetIds, id, false)))
       .subscribe({
-        next: () => done('0000'),
+        next: () => done(pin),
         error: (err) => this.warn(err, 'Could not reset PIN'),
       });
   }
