@@ -9,11 +9,12 @@ import {
   provideRouter,
 } from '@angular/router';
 import { ENVIRONMENT_CONFIG, Notification, NotificationsApiService } from '@ombria/shared';
-import { Observable, firstValueFrom, of } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { NotificationsComponent } from './notifications.component';
 
@@ -104,5 +105,39 @@ describe('NotificationsComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('surfaces load/mark errors and guards a concurrent markRead', async () => {
+    const api = TestBed.inject(NotificationsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toasts = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    vi.spyOn(api, 'list').mockReturnValue(throwError(() => ({ status: 500 })));
+
+    const fixture = TestBed.createComponent(NotificationsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(toastSpy.mock.calls.map((call) => call[0])).toContain('Failed to load notifications');
+
+    // A second concurrent markRead for the same notification is ignored; the
+    // failure is surfaced instead of swallowed.
+    toastSpy.mockClear();
+    const read$ = new Subject<Notification>();
+    const readSpy = vi.spyOn(api, 'markRead').mockReturnValue(read$);
+    fixture.componentInstance.markRead('n-1');
+    fixture.componentInstance.markRead('n-1');
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    read$.error({ status: 500 });
+    expect(toastSpy.mock.calls.map((call) => call[0])).toContain(
+      'Could not mark notification as read',
+    );
+
+    // markAllRead failure is surfaced.
+    toastSpy.mockClear();
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    vi.spyOn(api, 'markAllRead').mockReturnValue(throwError(() => ({ status: 500 })));
+    await fixture.componentInstance.markAllRead();
+    expect(toastSpy.mock.calls.map((call) => call[0])).toContain('Could not mark all as read');
   });
 });

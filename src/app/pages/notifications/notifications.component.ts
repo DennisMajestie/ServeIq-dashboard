@@ -7,7 +7,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Notification, NotificationsApiService } from '@ombria/shared';
+import { Notification, NotificationsApiService, showApiErrorToast } from '@ombria/shared';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { DialogService } from '../../ui/dialog.service';
@@ -155,6 +156,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 export class NotificationsComponent implements OnInit {
   private readonly notificationsApi = inject(NotificationsApiService);
   private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
+
+  private readonly markingIds = new Set<string>();
 
   readonly notifications = signal<Notification[]>([]);
   readonly loading = signal(false);
@@ -172,18 +176,30 @@ export class NotificationsComponent implements OnInit {
         this.notifications.set(Array.isArray(data) ? data : []);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load notifications'), { warn: true });
+      },
     });
   }
 
   markRead(id: string): void {
+    // Guard against concurrent reads for the same notification (double-click).
+    if (this.markingIds.has(id)) return;
+    this.markingIds.add(id);
     this.notificationsApi.markRead(id).subscribe({
       next: () => {
+        this.markingIds.delete(id);
         this.notifications.update((list) =>
           list.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
         );
       },
-      error: () => undefined,
+      error: (err) => {
+        this.markingIds.delete(id);
+        this.toasts.toast(showApiErrorToast(err, 'Could not mark notification as read'), {
+          warn: true,
+        });
+      },
     });
   }
 
@@ -200,7 +216,9 @@ export class NotificationsComponent implements OnInit {
       next: () => {
         this.notifications.update((list) => list.map((n) => ({ ...n, isRead: true })));
       },
-      error: () => undefined,
+      error: (err) => {
+        this.toasts.toast(showApiErrorToast(err, 'Could not mark all as read'), { warn: true });
+      },
     });
   }
 
