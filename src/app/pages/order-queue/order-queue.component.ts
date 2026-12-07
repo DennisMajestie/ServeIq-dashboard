@@ -294,8 +294,8 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   private readonly users = inject(UserApiService);
   private readonly auditApi = inject(AuditApiService);
   private readonly toasts = inject(ToastService);
-  /** Queues whose current failure streak has already been surfaced (polling repeats every 15 s). */
-  private readonly loadErrorNotified = new Set<OrderQueueTab>();
+  /** Loads whose current failure streak has already been surfaced (polling repeats every 15 s). */
+  private readonly loadErrorNotified = new Set<string>();
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
   readonly actions = inject(OrderQueueActionsService);
@@ -371,20 +371,29 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     this.loadCash();
     this.departmentsApi.getAll().subscribe({
       next: (rows) => this.departments.set(rows ?? []),
-      error: () => this.departments.set([]),
+      error: (err: unknown) => {
+        this.departments.set([]);
+        this.notifyLoadError('departments', err, 'Could not load departments');
+      },
     });
     this.loadTables();
     this.loadShift();
     this.users.listWaiters().subscribe({
       next: (rows) => this.waiters.set(rows ?? []),
-      error: () => this.waiters.set([]),
+      error: (err: unknown) => {
+        this.waiters.set([]);
+        this.notifyLoadError('waiters', err, 'Could not load waiters');
+      },
     });
     this.users.getMe().subscribe({
       next: (user) => {
         this.currentUser.set(user as User);
         this.loadActivity();
       },
-      error: () => this.loadActivity(),
+      error: (err: unknown) => {
+        this.notifyLoadError('me', err, 'Could not load your profile');
+        this.loadActivity();
+      },
     });
   }
 
@@ -424,24 +433,40 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         this.loading.update((state) => ({ ...state, [tab]: false }));
-        if (this.loadErrorNotified.has(tab)) return;
-        this.loadErrorNotified.add(tab);
-        this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+        this.notifyLoadError(tab, err, fallback);
       },
     });
   }
 
+  /** Toast a load failure once per failure streak; a later success re-arms it. */
+  private notifyLoadError(key: string, err: unknown, fallback: string): void {
+    if (this.loadErrorNotified.has(key)) return;
+    this.loadErrorNotified.add(key);
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
+  }
+
   loadTables(): void {
     this.tablesApi.getAllTables().subscribe({
-      next: (rows) => this.tables.set(rows ?? []),
-      error: () => undefined,
+      next: (rows) => {
+        this.tables.set(rows ?? []);
+        this.loadErrorNotified.delete('tables');
+      },
+      error: (err: unknown) => this.notifyLoadError('tables', err, 'Could not load tables'),
     });
   }
 
   loadShift(): void {
     this.shiftsApi.getCurrent().subscribe({
-      next: (shift) => this.currentShift.set(shift ?? null),
-      error: () => this.currentShift.set(null),
+      next: (shift) => {
+        this.currentShift.set(shift ?? null);
+        this.loadErrorNotified.delete('shift');
+      },
+      error: (err: unknown) => {
+        this.currentShift.set(null);
+        // 404 means no shift is open, which is a normal state, not a failure.
+        if ((err as { statusCode?: number } | null)?.statusCode === 404) return;
+        this.notifyLoadError('shift', err, 'Could not load the current shift');
+      },
     });
   }
 
@@ -449,15 +474,26 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     const id = this.currentUser()?.id;
     if (id) {
       this.auditApi.list({ user_id: id, limit: 20 }).subscribe({
-        next: (result: any) =>
-          this.activityLogs.set(Array.isArray(result) ? result : (result?.data ?? [])),
-        error: () => this.activityLogs.set([]),
+        next: (result: any) => {
+          this.activityLogs.set(Array.isArray(result) ? result : (result?.data ?? []));
+          this.loadErrorNotified.delete('activity');
+        },
+        error: (err: unknown) => {
+          this.activityLogs.set([]);
+          this.notifyLoadError('activity', err, 'Could not load recent activity');
+        },
       });
       return;
     }
     this.auditApi.recent().subscribe({
-      next: (logs) => this.activityLogs.set(logs ?? []),
-      error: () => this.activityLogs.set([]),
+      next: (logs) => {
+        this.activityLogs.set(logs ?? []);
+        this.loadErrorNotified.delete('activity');
+      },
+      error: (err: unknown) => {
+        this.activityLogs.set([]);
+        this.notifyLoadError('activity', err, 'Could not load recent activity');
+      },
     });
   }
 

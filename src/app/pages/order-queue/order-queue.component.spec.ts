@@ -234,6 +234,39 @@ describe('OrderQueueComponent', () => {
     fixture.destroy();
   });
 
+  it('surfaces auxiliary load errors once each, but not a 404 for no open shift', () => {
+    const api = stubApis();
+    vi.spyOn(api.departments, 'getAll').mockReturnValue(throwError(() => apiError('Depts down')));
+    vi.spyOn(api.users, 'listWaiters').mockReturnValue(throwError(() => apiError('Waiters down')));
+    vi.spyOn(api.tables, 'getAllTables').mockReturnValue(throwError(() => apiError('Tables down')));
+    vi.spyOn(api.shifts, 'getCurrent').mockReturnValue(
+      throwError(() => ({ ...apiError('No open shift'), statusCode: 404 })),
+    );
+    vi.spyOn(api.audit, 'list').mockReturnValue(throwError(() => apiError('Audit down')));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(OrderQueueComponent);
+    fixture.detectChanges();
+
+    const messages = toast.mock.calls.map((call) => call[0]);
+    expect(messages).toEqual(
+      expect.arrayContaining(['Depts down', 'Waiters down', 'Tables down', 'Audit down']),
+    );
+    expect(messages).not.toContain('No open shift');
+    expect(fixture.componentInstance.departments()).toEqual([]);
+
+    // Polling the same failing load again does not repeat the toast.
+    const before = toast.mock.calls.length;
+    fixture.componentInstance.loadTables();
+    fixture.componentInstance.loadActivity();
+    expect(toast.mock.calls.length).toBe(before);
+
+    // A non-404 shift failure is surfaced.
+    vi.spyOn(api.shifts, 'getCurrent').mockReturnValue(throwError(() => apiError('Shift down')));
+    fixture.componentInstance.loadShift();
+    expect(toast).toHaveBeenLastCalledWith('Shift down', { warn: true });
+    fixture.destroy();
+  });
+
   it('reports partial pickup failures, keeps successes and retries only the failed items', async () => {
     const api = stubApis();
     const target = readyGroup();
