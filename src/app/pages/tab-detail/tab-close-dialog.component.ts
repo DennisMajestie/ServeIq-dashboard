@@ -11,6 +11,7 @@ export interface TabClosePreviewData {
   readonly vatKobo: number;
   readonly serviceChargePercent: number;
   readonly serviceChargeKobo: number;
+  readonly discountKobo?: number;
   readonly totalKobo: number;
 }
 
@@ -41,6 +42,12 @@ export type TabCloseDialogData = TabClosePreviewData | TabCloseResultData;
             <strong>Service Charge ({{ data.serviceChargePercent }}%):</strong>
             <span class="num"><app-money [kobo]="data.serviceChargeKobo" /></span>
           </div>
+          @if ((data.discountKobo ?? 0) > 0) {
+            <div class="td-close__row">
+              <strong>Discount:</strong>
+              <span class="num">-<app-money [kobo]="data.discountKobo ?? 0" /></span>
+            </div>
+          }
           <div class="td-close__row td-close__row--total">
             <strong>Total:</strong>
             <span class="num"><app-money [kobo]="data.totalKobo" /></span>

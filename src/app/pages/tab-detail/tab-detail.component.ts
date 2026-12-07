@@ -146,7 +146,9 @@ export class TabDetailComponent implements OnInit {
     Math.round(this.subtotal() * (this.serviceChargePercent() / 100)),
   );
   readonly total = computed(() => this.subtotal() + this.vat() + this.serviceCharge());
-  readonly grandTotal = computed(() => this.total());
+  // The displayed discount is the one sent to bills.generate(); subtract it so the
+  // on-screen total matches the bill the backend produces (defect #31).
+  readonly grandTotal = computed(() => Math.max(0, this.total() - this.discountKobo()));
 
   ngOnInit(): void {
     this.tabId = this.route.snapshot.paramMap.get('id') || '';
@@ -234,7 +236,7 @@ export class TabDetailComponent implements OnInit {
       pending: this.addItemsPending,
     });
     ref.closed.subscribe((result) => {
-      if (result === true) this.loadOrders();
+      if (result === true) this.loadOrders().subscribe();
     });
   }
 
@@ -301,7 +303,7 @@ export class TabDetailComponent implements OnInit {
       this.tabsApi.transferTab(this.tabId, tableId).subscribe({
         next: () => {
           this.toasts.toast('Tab Transferred');
-          this.loadTab();
+          this.loadTab().subscribe();
           this.loadAvailableTables();
         },
         error: () => this.toasts.toast('Transfer Failed', { warn: true }),
@@ -385,6 +387,8 @@ export class TabDetailComponent implements OnInit {
       next: () => {
         this.toasts.toast('Discount Applied');
         this.showDiscountInput.set(false);
+        this.loadTab().subscribe();
+        this.loadOrders().subscribe();
       },
       error: () => this.toasts.toast('Failed to apply discount', { warn: true }),
     });
@@ -397,6 +401,7 @@ export class TabDetailComponent implements OnInit {
       vatKobo: this.vat(),
       serviceChargePercent: this.serviceChargePercent(),
       serviceChargeKobo: this.serviceCharge(),
+      discountKobo: this.discountKobo(),
       totalKobo: this.grandTotal(),
     });
     ref.closed.subscribe((confirmed) => {

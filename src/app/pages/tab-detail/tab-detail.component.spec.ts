@@ -30,6 +30,8 @@ import {
   TabAddItemsDialogData,
 } from './tab-add-items-dialog.component';
 import { TabChoiceDialogComponent } from './tab-choice-dialog.component';
+import { TabCloseDialogComponent } from './tab-close-dialog.component';
+import { TabOrdersTableComponent } from './tab-orders-table.component';
 import { TabDetailComponent } from './tab-detail.component';
 
 describe('TabDetailComponent', () => {
@@ -287,8 +289,8 @@ describe('TabDetailComponent', () => {
     expect(addButton?.getAttribute('disabled')).not.toBeNull();
   });
 
-  it('sends the discount payload with reason and does not reload orders', async () => {
-    const { getByTabSpy } = stubLoaders();
+  it('sends the discount payload with reason and reloads the tab and orders (defect #31)', async () => {
+    const { getByTabSpy, getTabSpy } = stubLoaders();
     const billsApi = TestBed.inject(BillsApiService);
     const applySpy = vi.spyOn(billsApi, 'applyDiscount').mockReturnValue(of(bill));
     const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
@@ -307,7 +309,8 @@ describe('TabDetailComponent', () => {
     });
     expect(toastSpy).toHaveBeenCalledWith('Discount Applied');
     expect(fixture.componentInstance.showDiscountInput()).toBe(false);
-    expect(getByTabSpy).toHaveBeenCalledTimes(1);
+    expect(getByTabSpy).toHaveBeenCalledTimes(2);
+    expect(getTabSpy).toHaveBeenCalledTimes(2);
 
     fixture.componentInstance.discountReason.set('');
     fixture.componentInstance.applyDiscountToTab();
@@ -315,6 +318,89 @@ describe('TabDetailComponent', () => {
       discountKobo: 5000,
       reason: undefined,
     });
+  });
+
+  it('subtracts the discount from the grand total and shows it in the close preview (defect #31)', async () => {
+    stubLoaders();
+    const dialogs = TestBed.inject(DialogService);
+    const openSpy = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(false) } as never);
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+
+    // subtotal 200,000 + VAT 15,000 + 10% service 20,000 = 235,000 kobo
+    expect(page.grandTotal()).toBe(235000);
+    page.discountKobo.set(5000);
+    expect(page.grandTotal()).toBe(230000);
+    page.discountKobo.set(999999);
+    expect(page.grandTotal()).toBe(0);
+
+    page.discountKobo.set(5000);
+    page.closeTab();
+    expect(openSpy).toHaveBeenCalledWith(
+      TabCloseDialogComponent,
+      expect.objectContaining({ kind: 'preview', discountKobo: 5000, totalKobo: 230000 }),
+    );
+  });
+
+  it('reloads the tab after a transfer and the orders after adding items (regression from #30)', async () => {
+    const { getTabSpy, getByTabSpy, tabsApi } = stubLoaders();
+    vi.spyOn(tabsApi, 'transferTab').mockReturnValue(of(sampleTab));
+    const dialogs = TestBed.inject(DialogService);
+    const openSpy = vi.spyOn(dialogs, 'open');
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    openSpy.mockReturnValue({ closed: of('tbl-avail') } as never);
+    fixture.componentInstance.transferTab();
+    expect(getTabSpy).toHaveBeenCalledTimes(2);
+
+    openSpy.mockReturnValue({ closed: of(true) } as never);
+    fixture.componentInstance.openAddItems();
+    expect(getByTabSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('filters add-items by the search box within the selected category (defect #31)', () => {
+    const menuApi = TestBed.inject(MenuApiService);
+    vi.spyOn(menuApi, 'getAllItems').mockReturnValue(
+      of([
+        menuItem,
+        { ...menuItem, id: 'm-2', name: 'Fried Rice' },
+        { ...menuItem, id: 'm-3', name: 'Chapman', category: 'Drinks' },
+      ]),
+    );
+    const dialogFixture = TestBed.createComponent(TabAddItemsDialogComponent);
+    dialogFixture.detectChanges();
+    const dialog = dialogFixture.componentInstance;
+
+    dialog.searchQuery.set('  RICE ');
+    expect(dialog.selectedCategoryItems().map((i) => i.id)).toEqual(['m-1', 'm-2']);
+    dialog.selectedCategory.set('Drinks');
+    expect(dialog.selectedCategoryItems()).toEqual([]);
+    dialog.searchQuery.set('');
+    expect(dialog.selectedCategoryItems().map((i) => i.id)).toEqual(['m-3']);
+  });
+
+  it('ignores zero, negative and non-numeric quantities typed into the input (defect #31)', () => {
+    const table = TestBed.createComponent(TabOrdersTableComponent);
+    const emitted: unknown[] = [];
+    table.componentInstance.qtyChange.subscribe((c) => emitted.push(c));
+    for (const bad of ['0', '-2', '', '1.5']) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.value = bad;
+      table.componentInstance.onQtyInput({ target: input } as unknown as Event, order);
+      expect(input.value).toBe('2');
+    }
+    expect(emitted).toEqual([]);
+
+    const good = document.createElement('input');
+    good.type = 'number';
+    good.value = '3';
+    table.componentInstance.onQtyInput({ target: good } as unknown as Event, order);
+    expect(emitted).toEqual([{ item: order, quantity: 3 }]);
   });
 
   it('gates merge on merge_tables and on having other open tabs', async () => {

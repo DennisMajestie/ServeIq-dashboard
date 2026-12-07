@@ -195,7 +195,13 @@ export class TabOrdersTableComponent {
   readonly copyTracking = output<void>();
 
   onQtyInput(event: Event, item: OrderItem): void {
-    const value = (event.target as HTMLInputElement).valueAsNumber;
+    const inputEl = event.target as HTMLInputElement;
+    const value = inputEl.valueAsNumber;
+    // Only whole quantities of 1 or more are valid; removal has its own button (defect #31).
+    if (!Number.isInteger(value) || value < 1) {
+      inputEl.value = String(item.quantity || 1);
+      return;
+    }
     this.qtyChange.emit({ item, quantity: value });
   }
 }

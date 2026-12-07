@@ -262,9 +262,13 @@ export class TabAddItemsDialogComponent implements OnInit {
 
   readonly selectedCategoryItems = computed(() => {
     const current = this.selectedCategory();
-    if (current === 'All') return this.menuItems();
-    const key = normalizeCategory(current);
-    return this.menuItems().filter((item) => normalizeCategory(item.category) === key);
+    const query = this.searchQuery().trim().toLowerCase();
+    const key = current === 'All' ? null : normalizeCategory(current);
+    return this.menuItems().filter(
+      (item) =>
+        (key === null || normalizeCategory(item.category) === key) &&
+        (!query || (item.name ?? '').toLowerCase().includes(query)),
+    );
   });
 
   ngOnInit(): void {
