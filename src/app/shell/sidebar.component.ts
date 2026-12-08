@@ -105,6 +105,9 @@ import { PermissionService } from '../core/permission.service';
     </aside>
   `,
   styles: `
+    .side__pill {
+      border-radius: 16px;
+    }
     .side__item[aria-current='page'] {
       background: transparent;
       color: var(--accent-ink);
