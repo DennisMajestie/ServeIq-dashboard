@@ -559,7 +559,6 @@ html.is-record:not(.is-started) .app {
 .card {
   border-radius: var(--r-xl);
   min-width: 0;
-  margin: 15px;
   padding: 30px 20px 20px;
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow);

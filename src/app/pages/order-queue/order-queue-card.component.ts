@@ -82,7 +82,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
         </div>
       }
 
-      <footer class="oq-card__actions">
+      <footer class="row-actions oq-card__actions">
         @switch (tab()) {
           @case ('pending') {
             <app-ui-button

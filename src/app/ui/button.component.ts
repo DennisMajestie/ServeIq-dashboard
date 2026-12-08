@@ -59,8 +59,10 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       outline-offset: 2px;
     }
     .ui-btn--sm {
-      height: 32px;
+      height: 30px;
       padding: 0 10px;
+      gap: 6px;
+      border-radius: 9px;
       font-size: var(--fs-xs);
     }
     .ui-btn--md {
@@ -72,6 +74,10 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       height: 48px;
       padding: 0 22px;
       font-size: var(--fs-lg);
+    }
+    :host(:hover):not([disabled]) {
+      box-shadow: 0 4px 12px -6px var(--accent-glow);
+      border-color: var(--line-2);
     }
     .ui-btn--primary {
       background: var(--accent);
@@ -105,6 +111,26 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       background: var(--info-soft);
       color: var(--info);
       border-color: var(--info-soft);
+    }
+    :host(.ui-btn--sm.ui-btn--danger),
+    :host(.ui-btn--sm.ui-btn--success),
+    :host(.ui-btn--sm.ui-btn--warning),
+    :host(.ui-btn--sm.ui-btn--info) {
+      background: var(--card-2);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+    :host(.ui-btn--sm.ui-btn--danger) app-ui-icon {
+      color: var(--bad);
+    }
+    :host(.ui-btn--sm.ui-btn--success) app-ui-icon {
+      color: var(--good);
+    }
+    :host(.ui-btn--sm.ui-btn--warning) app-ui-icon {
+      color: var(--warn);
+    }
+    :host(.ui-btn--sm.ui-btn--info) app-ui-icon {
+      color: var(--info);
     }
     .ui-btn__spinner {
       width: 14px;

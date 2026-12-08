@@ -450,7 +450,7 @@ export class RiderEditDialogComponent {
 
             <div class="rider-card__foot">
               <span class="muted">{{ branchName(rider.branchId) }}</span>
-              <div class="rider-card__actions">
+              <div class="row-actions rider-card__actions">
                 <app-ui-button variant="secondary" icon="edit" size="sm" (click)="editRider(rider)">
                   Edit
                 </app-ui-button>

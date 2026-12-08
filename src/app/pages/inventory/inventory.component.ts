@@ -476,11 +476,11 @@ export class InventoryTrackingDialogComponent {
         <p>Track stock levels and movements.</p>
       </div>
       <div class="inv-head-actions">
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/audit')">Audit</app-ui-button>
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/reconcile')"
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/audit')">Audit</app-ui-button>
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/reconcile')"
           >Reconcile</app-ui-button
         >
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/daily-tally')"
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/daily-tally')"
           >Daily Tally</app-ui-button
         >
         <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
@@ -498,28 +498,45 @@ export class InventoryTrackingDialogComponent {
       <section class="card">
         @for (item of filteredItems(); track item.id) {
           <div class="inv-row">
-            <span
-              ><strong>{{ item.name }}</strong> <span class="muted">{{ item.category }}</span></span
-            >
+            <span class="inv-row__name">
+              <strong>{{ item.name }}</strong>
+              <small class="muted">{{ item.category }}</small>
+            </span>
             <span class="num">{{ item.quantityInStock }}</span>
             <span class="num"><app-money [kobo]="item.costPriceKobo || 0" /></span>
             <span class="num"><app-money [kobo]="item.priceKobo" /></span>
             @if (item.trackStock && lowStock(item)) {
-              <app-ui-badge tone="bad">Low stock</app-ui-badge>
+              <app-ui-badge tone="bad" [dot]="true">Low stock</app-ui-badge>
             } @else {
-              <app-ui-badge tone="good">In stock</app-ui-badge>
+              <app-ui-badge tone="good" [dot]="true">In stock</app-ui-badge>
             }
-            <div class="inv-row__actions">
-              <app-ui-button variant="ghost" size="sm" (click)="openRestockModal(item)"
+            <div class="row-actions inv-row__actions">
+              <app-ui-button
+                variant="warning"
+                icon="refresh"
+                size="sm"
+                (click)="openRestockModal(item)"
                 >Restock</app-ui-button
               >
-              <app-ui-button variant="ghost" size="sm" (click)="viewMovements(item)"
+              <app-ui-button
+                variant="info"
+                icon="clock"
+                size="sm"
+                (click)="viewMovements(item)"
                 >History</app-ui-button
               >
-              <app-ui-button variant="ghost" size="sm" (click)="openEditModal(item)"
+              <app-ui-button
+                variant="secondary"
+                icon="edit"
+                size="sm"
+                (click)="openEditModal(item)"
                 >Edit</app-ui-button
               >
-              <app-ui-button variant="ghost" size="sm" (click)="deleteItem(item)"
+              <app-ui-button
+                variant="danger"
+                icon="trash"
+                size="sm"
+                (click)="deleteItem(item)"
                 >Delete</app-ui-button
               >
             </div>
@@ -558,7 +575,7 @@ export class InventoryTrackingDialogComponent {
     .inv-head-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 10px;
     }
     .inv-loading {
       display: grid;
@@ -568,18 +585,26 @@ export class InventoryTrackingDialogComponent {
     .inv-row {
       display: grid;
       grid-template-columns: minmax(0, 2fr) repeat(3, auto) auto auto;
-      gap: 10px;
+      gap: 16px;
       align-items: center;
-      padding: 10px 0;
+      padding: 14px 0;
       border-bottom: 1px solid var(--line);
     }
     .inv-row:last-child {
       border-bottom: 0;
     }
-    .inv-row__actions {
-      display: flex;
-      flex-wrap: wrap;
+    .inv-row > .num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .inv-row__name {
+      display: grid;
       gap: 4px;
+      min-width: 0;
+    }
+    .inv-row__actions {
+      gap: 8px;
+      justify-content: flex-end;
     }
     .inv-untracked {
       display: grid;

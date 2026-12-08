@@ -408,6 +408,11 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       </div>
       <div class="menu-head-actions">
         <div class="seg seg--accent" role="group" aria-label="Menu view">
+          <span
+            class="menu-view__thumb"
+            [class.menu-view__thumb--list]="view() === 'list'"
+            aria-hidden="true"
+          ></span>
           <button
             type="button"
             [attr.aria-pressed]="view() === 'grid'"
@@ -564,6 +569,20 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       gap: 10px;
       flex-wrap: wrap;
       align-items: center;
+    }
+    .menu-view__thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      border-radius: 9px;
+      background: var(--accent);
+      transition: transform 0.38s var(--ease);
+      pointer-events: none;
+    }
+    .menu-view__thumb--list {
+      transform: translateX(100%);
     }
     .menu-categories {
       display: flex;

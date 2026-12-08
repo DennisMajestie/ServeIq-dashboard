@@ -88,7 +88,7 @@ export interface TabQuantityChange {
                   </td>
                   <td data-label="Notes" class="td-notes">{{ item.notes || '—' }}</td>
                   <td data-label="Actions">
-                    <div class="td-row-actions">
+                    <div class="row-actions td-row-actions">
                       <app-ui-button
                         variant="danger"
                         size="sm"

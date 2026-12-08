@@ -337,7 +337,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                 }
               </div>
 
-              <div class="table-actions">
+              <div class="row-actions table-actions">
                 <app-ui-button
                   variant="ghost"
                   size="sm"

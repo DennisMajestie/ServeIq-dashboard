@@ -66,7 +66,7 @@ import {
               <span class="muted">Avg per delivery</span>
               <strong class="num"><app-money [kobo]="averagePayoutKobo(item)" /></strong>
             </p>
-            <footer class="rp-card__actions">
+            <footer class="row-actions rp-card__actions">
               <app-ui-button
                 variant="secondary"
                 [disabled]="actions.processing()"
