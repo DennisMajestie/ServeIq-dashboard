@@ -944,6 +944,14 @@ html.is-record:not(.is-started) .app {
   width: 100%;
   font-size: var(--fs-md);
 }
+.table thead th,
+.table tbody td {
+  text-align: left;
+}
+.table thead th:last-child,
+.table tbody td:last-child {
+  text-align: right;
+}
 .table th {
   text-align: left;
   font-size: var(--fs-xs);

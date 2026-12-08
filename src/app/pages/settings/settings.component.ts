@@ -58,7 +58,10 @@ import { SettingsVerificationComponent } from './settings-verification.component
   `,
   styles: `
     .set-shell {
-      padding: 16px;
+      display: grid;
+      align-content: start;
+      min-height: 320px;
+      padding: 24px;
     }
   `,
 })

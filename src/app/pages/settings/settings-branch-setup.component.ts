@@ -55,7 +55,7 @@ import { SettingsFormService } from './settings-form.service';
         <app-ui-form-field label="Email" for="set-profile-email">
           <app-ui-input id="set-profile-email" [value]="kds.profile()?.email || ''" readonly />
         </app-ui-form-field>
-        <app-ui-button [disabled]="kds.saving()" (click)="saveProfile()"
+        <app-ui-button [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveProfile()"
           >Save Profile</app-ui-button
         >
       </div>
@@ -103,9 +103,11 @@ import { SettingsFormService } from './settings-form.service';
               ><strong>{{ branch.name }}</strong>
               <span class="muted">{{ branch.address }}</span></span
             >
-            <div class="set-actions">
-              <app-ui-button size="sm" variant="ghost" (click)="showQr(branch)">QR</app-ui-button>
-              <app-ui-button size="sm" variant="ghost" (click)="editBranch(branch)"
+            <div class="row-actions set-actions">
+              <app-ui-button size="sm" variant="secondary" icon="grid" (click)="showQr(branch)"
+                >QR</app-ui-button
+              >
+              <app-ui-button size="sm" variant="secondary" icon="edit" (click)="editBranch(branch)"
                 >Edit</app-ui-button
               >
               <app-ui-button
@@ -193,7 +195,7 @@ import { SettingsFormService } from './settings-form.service';
         </div>
         <div class="set-footer">
           <app-ui-button variant="secondary" (click)="discard()">Discard Changes</app-ui-button>
-          <app-ui-button [disabled]="kds.saving()" (click)="saveSettings()"
+          <app-ui-button [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveSettings()"
             >Synchronize Branch</app-ui-button
           >
         </div>
@@ -203,20 +205,21 @@ import { SettingsFormService } from './settings-form.service';
   styles: `
     .set-section {
       display: grid;
-      gap: 12px;
+      gap: 20px;
     }
     .set-card {
       display: grid;
-      gap: 12px;
-      padding: 16px;
+      gap: 16px;
+      padding: 20px;
       border: 1px solid var(--line);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-md);
       background: var(--card);
+      box-shadow: var(--shadow-sm);
     }
     .set-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
     }
     .set-row,
     .set-inline,
@@ -227,12 +230,30 @@ import { SettingsFormService } from './settings-form.service';
       flex-wrap: wrap;
       gap: 8px;
     }
+    .set-row {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .set-actions {
+      margin-left: auto;
+    }
     .set-footer {
       justify-content: flex-end;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
     }
     h2,
     h3 {
       margin: 0;
+    }
+    h2 {
+      font-size: var(--fs-2xl);
+      font-weight: 600;
+    }
+    h3 {
+      font-size: var(--fs-lg);
+      font-weight: 600;
+      color: var(--muted);
     }
   `,
 })

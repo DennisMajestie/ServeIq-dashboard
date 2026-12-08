@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpEvent, HttpInterceptor, HttpHandler, HttpRequest, HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { Observable, throwError, BehaviorSubject } from 'rxjs';
 import { catchError, switchMap, tap, filter, take } from 'rxjs/operators';
 import { AuthService } from './auth.service';
@@ -18,12 +19,17 @@ const AUTH_ENDPOINTS = [
   '/api/v1/auth/activate',
 ];
 
-const SUBSCRIPTION_ROUTES = ['/billing'];
+interface SubscriptionRequiredBody {
+  readonly reason?: string;
+  readonly suggested_action?: string;
+  readonly suggestedAction?: string;
+}
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
   private isRefreshing = false;
   private refreshTokenSubject: BehaviorSubject<string | null> = new BehaviorSubject<string | null>(null);
+  private readonly router = inject(Router);
 
   constructor(private authService: AuthService) {}
 
@@ -44,6 +50,10 @@ export class AuthInterceptor implements HttpInterceptor {
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
         if (error.status === 401 && token) {
+          if (this.authService.isImpersonating()) {
+            this.authService.logout();
+            return throwError(() => error);
+          }
           if (this.isRefreshing) {
             return this.refreshTokenSubject.pipe(
               filter(t => t !== null),
@@ -90,10 +100,22 @@ export class AuthInterceptor implements HttpInterceptor {
           );
         }
         if (error.status === 402) {
-          const currentUrl = window.location.pathname;
-          const isSubscriptionRoute = SUBSCRIPTION_ROUTES.some(r => currentUrl.startsWith(r));
-          if (!isSubscriptionRoute) {
-            window.location.href = '/billing';
+          const body = (error.error ?? {}) as SubscriptionRequiredBody;
+          const reason = typeof body.reason === 'string' ? body.reason : undefined;
+          const suggestedAction =
+            typeof body.suggested_action === 'string'
+              ? body.suggested_action
+              : typeof body.suggestedAction === 'string'
+                ? body.suggestedAction
+                : undefined;
+          if (!this.router.url.startsWith('/billing')) {
+            void this.router.navigate(['/billing'], {
+              queryParams: {
+                ...(reason ? { reason } : {}),
+                ...(suggestedAction ? { suggested_action: suggestedAction } : {}),
+              },
+              replaceUrl: true,
+            });
           }
         }
         return throwError(() => error);

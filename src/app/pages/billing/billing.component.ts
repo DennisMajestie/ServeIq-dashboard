@@ -1,5 +1,6 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Business, BusinessApiService, SubscriptionPlan, SubscriptionStatus } from '@ombria/shared';
 import { SubscriptionService } from '../../core/subscription.service';
 import { ToastService } from '../../core/toast.service';
@@ -27,6 +28,16 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       <header class="billing__head">
         <h1>Billing &amp; Subscription</h1>
       </header>
+
+      @if (restrictionReason()) {
+        <div class="card restriction-alert" role="alert">
+          <strong>Subscription action required</strong>
+          <p>{{ restrictionReason() }}</p>
+          @if (suggestedAction()) {
+            <p class="muted">Suggested action: {{ suggestedAction() }}</p>
+          }
+        </div>
+      }
 
       @if (subService.loading()) {
         <div class="card billing__loading" aria-busy="true">
@@ -223,12 +234,20 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       gap: 12px;
       flex-wrap: wrap;
     }
-    .overdue-alert {
+    .overdue-alert,
+    .restriction-alert {
       padding: 12px 14px;
       border-radius: var(--r-sm);
       background: var(--warn-soft);
       color: var(--warn);
       font-weight: 500;
+    }
+    .restriction-alert {
+      display: grid;
+      gap: 6px;
+    }
+    .restriction-alert p {
+      margin: 0;
     }
     .sub-details {
       display: grid;
@@ -321,7 +340,12 @@ export class BillingComponent implements OnInit {
   private readonly businessApi = inject(BusinessApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
 
+  readonly restrictionReason = signal(this.route.snapshot.queryParamMap.get('reason') ?? '');
+  readonly suggestedAction = signal(
+    this.route.snapshot.queryParamMap.get('suggested_action') ?? '',
+  );
   readonly isProcessing = signal(false);
   readonly business = signal<Business | null>(null);
   readonly businessLoading = signal(true);

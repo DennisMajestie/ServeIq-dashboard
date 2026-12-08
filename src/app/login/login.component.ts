@@ -196,7 +196,6 @@ export class ForgotPasswordDialogComponent {
               [checked]="remember()"
               (checkedChange)="remember.set($event)"
             />
-            <button type="button" class="link" (click)="forgotPassword()">Forgot password?</button>
           </div>
 
           <app-ui-button type="submit" size="lg" [disabled]="isLoading()" [loading]="isLoading()">

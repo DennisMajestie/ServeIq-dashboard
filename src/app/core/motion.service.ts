@@ -411,6 +411,20 @@ export class MotionService {
     });
   }
 
+  spotlight(thumb: HTMLElement, active: HTMLElement): void {
+    if (!this.enabled) return;
+    this.withGsap((gsap) =>
+      gsap.to(thumb, {
+        y: active.offsetTop,
+        height: active.offsetHeight,
+        opacity: 1,
+        duration: this.d(0.45),
+        ease: 'power3.out',
+        overwrite: 'auto',
+      }),
+    );
+  }
+
   toastIn(el: HTMLElement): void {
     if (!this.enabled || this.reducedMotion) return;
     this.withGsap((gsap) =>
