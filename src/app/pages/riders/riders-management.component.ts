@@ -451,13 +451,18 @@ export class RiderEditDialogComponent {
             <div class="rider-card__foot">
               <span class="muted">{{ branchName(rider.branchId) }}</span>
               <div class="rider-card__actions">
-                <app-ui-button variant="secondary" size="sm" (click)="editRider(rider)">
+                <app-ui-button variant="secondary" icon="edit" size="sm" (click)="editRider(rider)">
                   Edit
                 </app-ui-button>
-                <app-ui-button variant="ghost" size="sm" (click)="toggleActive(rider)">
+                <app-ui-button
+                  [variant]="rider.isActive ? 'danger' : 'success'"
+                  [icon]="rider.isActive ? 'power' : 'refresh'"
+                  size="sm"
+                  (click)="toggleActive(rider)"
+                >
                   {{ rider.isActive ? 'Deactivate' : 'Activate' }}
                 </app-ui-button>
-                <app-ui-button variant="danger" size="sm" (click)="deleteRider(rider)">
+                <app-ui-button variant="danger" icon="trash" size="sm" (click)="deleteRider(rider)">
                   Delete
                 </app-ui-button>
               </div>

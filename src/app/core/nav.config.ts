@@ -556,6 +556,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     migrated: true,
   },
 
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    path: '/notifications',
+    icon: ICONS.bell,
+    group: 'operations',
+    tabbar: false,
+    permission: 'view_notifications',
+    inSidebar: true,
+    migrated: true,
+  },
+
   // Non-sidebar routed pages (resolved for header title, active sidebar item, and finder)
   {
     id: 'table-detail',
@@ -606,17 +618,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     excludeRoles: ['super_admin'],
     inSidebar: false,
     activeParentId: 'tabs',
-    migrated: true,
-  },
-  {
-    id: 'notifications',
-    label: 'Notifications',
-    path: '/notifications',
-    icon: ICONS.bell,
-    group: 'operations',
-    tabbar: false,
-    permission: 'view_notifications',
-    inSidebar: false,
     migrated: true,
   },
   {

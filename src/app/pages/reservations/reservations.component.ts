@@ -399,13 +399,19 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                         r.status === ReservationStatus.CONFIRMED
                       ) {
                         <app-ui-button
-                          variant="secondary"
+                          variant="success"
+                          icon="check"
                           size="sm"
                           (click)="confirmReservation(r)"
                         >
                           Confirm
                         </app-ui-button>
-                        <app-ui-button variant="primary" size="sm" (click)="seatReservation(r)">
+                        <app-ui-button
+                          variant="primary"
+                          icon="user"
+                          size="sm"
+                          (click)="seatReservation(r)"
+                        >
                           Seat
                         </app-ui-button>
                       }
@@ -414,10 +420,20 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                         r.status !== ReservationStatus.NO_SHOW &&
                         r.status !== ReservationStatus.COMPLETED
                       ) {
-                        <app-ui-button variant="ghost" size="sm" (click)="markNoShow(r)">
+                        <app-ui-button
+                          variant="warning"
+                          icon="alert"
+                          size="sm"
+                          (click)="markNoShow(r)"
+                        >
                           No-show
                         </app-ui-button>
-                        <app-ui-button variant="danger" size="sm" (click)="cancelReservation(r)">
+                        <app-ui-button
+                          variant="danger"
+                          icon="close"
+                          size="sm"
+                          (click)="cancelReservation(r)"
+                        >
                           Cancel
                         </app-ui-button>
                       }

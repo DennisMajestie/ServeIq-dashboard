@@ -301,3 +301,9 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 
 **Gate results (2026-12-07, Phase 11b):** `npm run lint` — all files pass. `npm test` — 67 files, 231/231 passed. `npm run build` — pass, initial total 459.38 kB, no budget warnings.
+
+## UI polish pass (2026-12-08)
+
+Visual-only changes, no API, guard, money or workflow behaviour changed. Global `.card` and `.kpi` now use the requested 26 px radius, 15 px margin, 30 px top padding and a visible border + box shadow across the platform. Row actions gained inline icons and semantic colours through `UiButtonComponent`'s new `icon`/`iconSize` inputs and `success`/`warning`/`info` variants; Staff also shows a role icon and a coloured status dot. Notifications were added back to the sidebar with an unread-count badge fed by the existing 30 s poll. GSAP motion was restored signal-safely in `MotionService` (shell intro, page entrances, split-title reveal, card/row stagger, hover lift, magnetic buttons, toast in/out, theme circular reveal, reduced-motion support); GSAP is dynamically imported so the initial bundle stays under budget.
+
+**Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.

@@ -63,6 +63,11 @@ import { PermissionService } from '../core/permission.service';
                 <path [attr.d]="item.icon"></path>
               </svg>
               <span>{{ item.label }}</span>
+              @if (item.id === 'notifications' && unreadCount() > 0) {
+                <span class="side__count side__count--notify" aria-label="Unread notifications">{{
+                  unreadCount()
+                }}</span>
+              }
             </a>
           }
         }
@@ -88,6 +93,31 @@ import { PermissionService } from '../core/permission.service';
       background: var(--accent);
       color: var(--accent-ink);
       box-shadow: 0 10px 22px -14px var(--accent-glow);
+    }
+    .side__count--notify {
+      flex: none;
+      background: var(--bad);
+      color: #fff;
+      box-shadow: none;
+      border-radius: 99px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      padding: 0 5px;
+    }
+    :host-context([data-theme='dark']) .side__count--notify {
+      color: #2a0a08;
+    }
+    :host-context(.is-rail) .side__item .side__count--notify {
+      display: grid;
+      position: absolute;
+      top: 4px;
+      right: 10px;
+      width: 18px;
+      min-width: 18px;
+      height: 18px;
+      font-size: var(--fs-2xs);
+      box-shadow: 0 0 0 2px var(--panel);
     }
     .side__foot {
       margin-top: auto;
@@ -151,6 +181,7 @@ export class SidebarComponent {
   readonly activeId = input.required<string>();
   readonly rail = input.required<boolean>();
   readonly mobileOpen = input(false);
+  readonly unreadCount = input(0);
   readonly homePath = input('/dashboard');
   readonly items = input<readonly NavItem[] | undefined>(undefined);
 

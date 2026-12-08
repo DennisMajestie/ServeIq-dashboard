@@ -75,6 +75,7 @@ describe('navigation config', () => {
       'settings',
       'order-queue',
       'kds',
+      'notifications',
     ]);
   });
 

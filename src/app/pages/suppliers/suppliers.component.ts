@@ -281,10 +281,20 @@ export class SupplierDialogComponent {
             </dl>
 
             <div class="sup-card__foot">
-              <app-ui-button variant="secondary" size="sm" (click)="openEditModal(supplier)">
+              <app-ui-button
+                variant="secondary"
+                icon="edit"
+                size="sm"
+                (click)="openEditModal(supplier)"
+              >
                 Edit
               </app-ui-button>
-              <app-ui-button variant="danger" size="sm" (click)="deleteSupplier(supplier)">
+              <app-ui-button
+                variant="danger"
+                icon="trash"
+                size="sm"
+                (click)="deleteSupplier(supplier)"
+              >
                 Delete
               </app-ui-button>
             </div>

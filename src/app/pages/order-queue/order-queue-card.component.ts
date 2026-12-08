@@ -61,7 +61,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             }
           </span>
           @if (value.failed) {
-            <app-ui-button size="sm" variant="secondary" (click)="retry.emit()"
+            <app-ui-button size="sm" variant="secondary" icon="refresh" (click)="retry.emit()"
               >Retry Remaining</app-ui-button
             >
           }
@@ -87,6 +87,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
           @case ('pending') {
             <app-ui-button
               size="sm"
+              icon="check"
               [disabled]="busy() || processingGroup()"
               (click)="approve.emit()"
             >
@@ -94,7 +95,8 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             </app-ui-button>
             <app-ui-button
               size="sm"
-              variant="secondary"
+              variant="danger"
+              icon="ban"
               [disabled]="busy() || processingGroup()"
               (click)="decline.emit()"
             >
@@ -105,6 +107,8 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             @if (selfService()) {
               <app-ui-button
                 size="sm"
+                variant="success"
+                icon="check"
                 [disabled]="busy() || processingGroup()"
                 (click)="letGo.emit()"
               >
@@ -114,6 +118,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             } @else {
               <app-ui-button
                 size="sm"
+                icon="check"
                 [disabled]="pickingUp() || processingGroup()"
                 [loading]="pickingUp()"
                 (click)="pickup.emit()"
@@ -131,6 +136,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
           @case ('cash') {
             <app-ui-button
               size="sm"
+              icon="card"
               [disabled]="cashProcessing() || cashRemoving()"
               (click)="cashConfirm.emit()"
             >
@@ -139,6 +145,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             <app-ui-button
               size="sm"
               variant="secondary"
+              icon="trash"
               [disabled]="cashProcessing() || cashRemoving()"
               (click)="cashRemove.emit()"
             >
@@ -146,7 +153,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             </app-ui-button>
           }
         }
-        <app-ui-button size="sm" variant="ghost" (click)="timeline.emit()">Timeline</app-ui-button>
+        <app-ui-button size="sm" variant="ghost" icon="clock" (click)="timeline.emit()"
+          >Timeline</app-ui-button
+        >
       </footer>
     </article>
   `,
