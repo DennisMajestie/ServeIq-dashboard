@@ -16,6 +16,7 @@ import { UiInputComponent } from '../ui/input.component';
 export interface LoginAlertData {
   readonly title: string;
   readonly message: string;
+  readonly mark?: string;
 }
 
 @Component({
@@ -30,23 +31,73 @@ export interface LoginAlertData {
       [attr.aria-label]="data.title"
       cdkTrapFocus
     >
+      <div class="login-alert__mark" aria-hidden="true">{{ data.mark || '!' }}</div>
       <h2>{{ data.title }}</h2>
       <p>{{ data.message }}</p>
-      <app-ui-button (click)="ref.close()">OK</app-ui-button>
+      <div class="login-alert__actions">
+        <app-ui-button variant="brand" (click)="ref.close()">OK</app-ui-button>
+      </div>
+      <span class="login-alert__progress" aria-hidden="true"></span>
     </div>
   `,
   styles: `
     .login-alert {
-      min-width: 280px;
+      min-width: 300px;
+      display: grid;
+      justify-items: center;
+      position: relative;
+      padding: 8px 4px 18px;
+      text-align: center;
+    }
+    .login-alert__mark {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 3px solid var(--brand);
+      border-radius: var(--r-full);
+      color: var(--brand);
+      font-size: 40px;
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: 16px;
     }
     h2 {
       margin: 0;
       font-size: var(--fs-xl);
+      font-weight: 700;
       color: var(--ink);
     }
     p {
-      margin: 0;
+      margin: 8px 0 0;
       color: var(--muted);
+      font-size: var(--fs-md);
+    }
+    .login-alert__actions {
+      margin-top: 20px;
+    }
+    .login-alert__progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 26%;
+      height: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--brand);
+      animation: login-alert-progress 1.6s var(--ease) infinite;
+    }
+    @keyframes login-alert-progress {
+      0% {
+        transform: translateX(0);
+      }
+      100% {
+        transform: translateX(285%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .login-alert__progress {
+        animation: none;
+      }
     }
   `,
 })
@@ -54,6 +105,76 @@ export class LoginAlertComponent {
   readonly data = inject<LoginAlertData>(DIALOG_DATA);
   readonly ref = inject(DialogRef);
 }
+
+@Component({
+  selector: 'app-login-success-dialog',
+  imports: [A11yModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="login-success" role="status" aria-live="polite" cdkTrapFocus>
+      <div class="login-success__mark" aria-hidden="true">✓</div>
+      <h2>Welcome Back!</h2>
+      <p>Establishing secure session...</p>
+      <span class="login-success__progress" aria-hidden="true"></span>
+    </div>
+  `,
+  styles: `
+    .login-success {
+      min-width: 320px;
+      display: grid;
+      justify-items: center;
+      position: relative;
+      padding: 8px 4px 18px;
+      text-align: center;
+    }
+    .login-success__mark {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 3px solid var(--brand);
+      border-radius: var(--r-full);
+      color: var(--brand);
+      font-size: 42px;
+      font-weight: 300;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0;
+      font-size: var(--fs-xl);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    p {
+      margin: 8px 0 0;
+      color: var(--muted);
+    }
+    .login-success__progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 26%;
+      height: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--brand);
+      animation: login-alert-progress 1.6s var(--ease) infinite;
+    }
+    @keyframes login-alert-progress {
+      0% {
+        transform: translateX(0);
+      }
+      100% {
+        transform: translateX(285%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .login-success__progress {
+        animation: none;
+      }
+    }
+  `,
+})
+export class LoginSuccessDialogComponent {}
 
 @Component({
   selector: 'app-forgot-password-dialog',
@@ -402,6 +523,7 @@ export class LoginComponent {
   readonly remember = signal(false);
   readonly isLoading = signal(false);
   readonly isBooting = signal(false);
+  private successRef: { close: () => void } | null = null;
 
   constructor() {
     const token = this.route.snapshot.queryParamMap.get('token');
@@ -451,7 +573,10 @@ export class LoginComponent {
     this.isLoading.set(true);
     this.auth.login(this.email(), this.password()).subscribe({
       next: () => {
+        this.successRef = this.dialogs.open(LoginSuccessDialogComponent, {});
         const finish = () => {
+          this.successRef?.close();
+          this.successRef = null;
           this.isLoading.set(false);
           void this.router.navigateByUrl(this.redirectFor(localStorage.getItem('userRole')));
         };
@@ -477,6 +602,6 @@ export class LoginComponent {
 
   private alert(title: string, message: string): void {
     this.toasts.toast(`${title}: ${message}`, { warn: true });
-    this.dialogs.open(LoginAlertComponent, { title, message });
+    this.dialogs.open(LoginAlertComponent, { title, message, mark: '!' });
   }
 }

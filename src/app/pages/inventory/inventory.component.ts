@@ -512,60 +512,86 @@ export class InventoryTrackingDialogComponent {
         }
       </section>
     } @else {
-      <section class="card">
-        @for (item of filteredItems(); track item.id) {
-          <div class="inv-row">
-            <span class="inv-row__name">
-              <strong>{{ item.name }}</strong>
-              <small class="muted">{{ item.category }}</small>
-            </span>
-            <span class="num">{{ item.quantityInStock }}</span>
-            <span class="num"><app-money [kobo]="item.costPriceKobo || 0" /></span>
-            <span class="num"><app-money [kobo]="item.priceKobo" /></span>
-            @if (item.trackStock && lowStock(item)) {
-              <app-ui-badge tone="bad" [dot]="true">Low stock</app-ui-badge>
-            } @else {
-              <app-ui-badge tone="good" [dot]="true">In stock</app-ui-badge>
-            }
-            <div class="row-actions inv-row__actions">
-              <app-ui-button
-                variant="warning"
-                icon="refresh"
-                size="sm"
-                (click)="openRestockModal(item)"
-                >Restock</app-ui-button
-              >
-              <app-ui-button
-                variant="info"
-                icon="clock"
-                size="sm"
-                (click)="viewMovements(item)"
-                >History</app-ui-button
-              >
-              <app-ui-button
-                variant="secondary"
-                icon="edit"
-                size="sm"
-                (click)="openEditModal(item)"
-                >Edit</app-ui-button
-              >
-              <app-ui-button
-                variant="danger"
-                icon="trash"
-                size="sm"
-                [disabled]="deletingIds().has(item.id)"
-                [loading]="deletingIds().has(item.id)"
-                (click)="deleteItem(item)"
-                >Delete</app-ui-button
-              >
-            </div>
-          </div>
-        } @empty {
-          <app-ui-empty-state
-            title="No inventory items"
-            message="Add an item to start tracking stock."
-          />
-        }
+      <section class="card inv-card">
+        <div class="table-wrap">
+          <table class="table inv-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Cost price</th>
+                <th scope="col" class="num">Selling price</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of filteredItems(); track item.id) {
+                <tr class="inv-row">
+                  <td>
+                    <span class="inv-row__name">
+                      <strong>{{ item.name }}</strong>
+                      <small class="muted">{{ item.category }}</small>
+                    </span>
+                  </td>
+                  <td class="num">{{ item.quantityInStock }}</td>
+                  <td class="num"><app-money [kobo]="item.costPriceKobo || 0" /></td>
+                  <td class="num"><app-money [kobo]="item.priceKobo" /></td>
+                  <td>
+                    @if (item.trackStock && lowStock(item)) {
+                      <app-ui-badge tone="bad" [dot]="true">Low stock</app-ui-badge>
+                    } @else {
+                      <app-ui-badge tone="good" [dot]="true">In stock</app-ui-badge>
+                    }
+                  </td>
+                  <td>
+                    <div class="row-actions inv-row__actions">
+                      <app-ui-button
+                        variant="warning"
+                        icon="refresh"
+                        size="sm"
+                        (click)="openRestockModal(item)"
+                        >Restock</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="info"
+                        icon="clock"
+                        size="sm"
+                        (click)="viewMovements(item)"
+                        >History</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="secondary"
+                        icon="edit"
+                        size="sm"
+                        (click)="openEditModal(item)"
+                        >Edit</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="danger"
+                        icon="trash"
+                        size="sm"
+                        [disabled]="deletingIds().has(item.id)"
+                        [loading]="deletingIds().has(item.id)"
+                        (click)="deleteItem(item)"
+                        >Delete</app-ui-button
+                      >
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <app-ui-empty-state
+                      title="No inventory items"
+                      message="Add an item to start tracking stock."
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
 
       @if (untracked().length) {
@@ -578,7 +604,7 @@ export class InventoryTrackingDialogComponent {
           </header>
           @if (showUntracked()) {
             @for (item of untracked(); track item.id) {
-              <div class="inv-row">
+              <div class="inv-untracked-row">
                 <span>{{ item.name }}</span>
                 <app-ui-button size="sm" (click)="startTracking(item)"
                   >Start Tracking</app-ui-button
@@ -601,18 +627,14 @@ export class InventoryTrackingDialogComponent {
       gap: 10px;
       padding: 16px;
     }
-    .inv-row {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) repeat(3, auto) auto auto;
-      gap: 16px;
-      align-items: center;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--line);
+    .inv-table {
+      min-width: 900px;
     }
-    .inv-row:last-child {
-      border-bottom: 0;
+    .inv-row td {
+      padding: 12px 14px;
+      vertical-align: middle;
     }
-    .inv-row > .num {
+    .inv-row td.num {
       text-align: right;
       white-space: nowrap;
     }
@@ -620,6 +642,15 @@ export class InventoryTrackingDialogComponent {
       display: grid;
       gap: 4px;
       min-width: 0;
+    }
+    .inv-untracked-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
     }
     .inv-row__actions {
       gap: 8px;
@@ -634,9 +665,9 @@ export class InventoryTrackingDialogComponent {
       justify-content: space-between;
       align-items: center;
     }
-    @media (max-width: 900px) {
-      .inv-row {
-        grid-template-columns: 1fr;
+    @media (max-width: 720px) {
+      .inv-untracked-row {
+        align-items: flex-start;
       }
     }
   `,

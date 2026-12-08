@@ -8,7 +8,8 @@ export type ButtonVariant =
   | 'danger'
   | 'success'
   | 'warning'
-  | 'info';
+  | 'info'
+  | 'brand';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 export type ButtonType = 'button' | 'submit' | 'reset';
 
@@ -112,13 +113,24 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       color: var(--info);
       border-color: var(--info-soft);
     }
+    .ui-btn--brand {
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
+      box-shadow: 0 6px 14px -8px var(--brand);
+    }
+    .ui-btn--brand:hover:not([disabled]) {
+      background: var(--brand-deep);
+      border-color: var(--brand-deep);
+    }
+    :host(.ui-btn--sm.ui-btn--secondary),
     :host(.ui-btn--sm.ui-btn--danger),
     :host(.ui-btn--sm.ui-btn--success),
     :host(.ui-btn--sm.ui-btn--warning),
     :host(.ui-btn--sm.ui-btn--info) {
-      background: var(--card-2);
+      background: transparent;
       color: var(--ink);
-      border-color: var(--line);
+      border-color: transparent;
     }
     :host(.ui-btn--sm.ui-btn--danger) app-ui-icon {
       color: var(--bad);
@@ -131,6 +143,26 @@ export type ButtonType = 'button' | 'submit' | 'reset';
     }
     :host(.ui-btn--sm.ui-btn--info) app-ui-icon {
       color: var(--info);
+    }
+    :host(.icon-action) {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1.5px solid currentColor;
+      border-radius: var(--r-full);
+      background: transparent;
+    }
+    :host(.icon-action.ui-btn--success) {
+      border-color: var(--good);
+    }
+    :host(.icon-action.ui-btn--info) {
+      border-color: var(--info);
+    }
+    :host(.icon-action.ui-btn--warning) {
+      border-color: var(--warn);
+    }
+    :host(.icon-action.ui-btn--danger) {
+      border-color: var(--bad);
     }
     .ui-btn__spinner {
       width: 14px;

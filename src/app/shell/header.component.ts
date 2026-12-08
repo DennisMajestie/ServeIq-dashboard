@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  computed,
   inject,
   input,
   output,
@@ -185,28 +184,6 @@ import { UiIconComponent } from '../ui/icon.component';
             }
           </button>
 
-          <button
-            type="button"
-            class="user-trigger"
-            aria-label="Account"
-            aria-haspopup="menu"
-            [attr.aria-expanded]="ui.popover() === 'account'"
-            (click)="ui.togglePopover('account')"
-          >
-            <span class="user-meta">
-              <b>{{ userName() }}</b>
-              <small>{{ roleLabel() }}</small>
-            </span>
-            <span class="me">
-              <span class="av av--staff" aria-hidden="true">
-                @if (avatarUrl()) {
-                  <img [src]="avatarUrl()" [alt]="userName()" />
-                } @else {
-                  {{ initials() }}
-                }
-              </span>
-            </span>
-          </button>
         </div>
       </div>
     </header>
@@ -354,9 +331,6 @@ import { UiIconComponent } from '../ui/icon.component';
 export class HeaderComponent {
   readonly title = input.required<string>();
   readonly homePath = input('/dashboard');
-  readonly userName = input('Admin');
-  readonly roleLabel = input('Staff');
-  readonly avatarUrl = input('');
   readonly isSuperAdmin = input(false);
   readonly hasNotifications = input(false);
   readonly notifLoading = input(false);
@@ -378,13 +352,6 @@ export class HeaderComponent {
   readonly searchResults = signal<readonly ShellSearchResult[]>([]);
   readonly searching = signal(false);
   readonly showDropdown = signal(false);
-
-  readonly initials = computed(() => {
-    const parts = this.userName().trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return 'AD';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  });
 
   private readonly query$ = new Subject<string>();
   private blurTimer: ReturnType<typeof setTimeout> | null = null;

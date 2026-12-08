@@ -18,6 +18,7 @@ import {
   PeakHoursEntry,
   ReportsApiService,
   TableVelocityEntry,
+  User,
   UserApiService,
   showApiErrorToast,
 } from '@ombria/shared';
@@ -48,6 +49,10 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     <div class="phead">
       <div class="phead__text">
         <h1>Executive Control</h1>
+        <p class="dash-greeting">
+          {{ greeting() }}, {{ greetingName() }}
+          <span class="dash-role">{{ roleLabel() }}</span>
+        </p>
         <p>
           Real-time performance metrics for
           <strong>{{ branchName() || 'Dashboard' }}</strong>
@@ -411,6 +416,25 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       color: var(--muted);
       font-size: var(--fs-xs);
     }
+    .dash-greeting {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .dash-role {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: var(--r-full);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: var(--fs-2xs);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
     .kpi-spark {
       width: 92px;
       height: 30px;
@@ -438,6 +462,20 @@ export class DashboardComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly branchName = signal('');
+  readonly currentUser = signal<User | null>(null);
+  readonly greeting = computed(() => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  });
+  readonly greetingName = computed(
+    () => this.currentUser()?.fullName?.trim().split(/\s+/)[0] || 'there',
+  );
+  readonly roleLabel = computed(() => {
+    const role = this.currentUser()?.role || '';
+    return role
+      .replaceAll('_', ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  });
   readonly peakHours = signal<PeakHoursEntry[]>([]);
   readonly tableVelocity = signal<TableVelocityEntry[]>([]);
   readonly peakEfficiency = signal<PeakEfficiencyEntry[]>([]);
@@ -547,6 +585,7 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (user) => {
+          this.currentUser.set(user as User);
           let role: string = user.role;
           if (role === 'superadmin') role = 'super_admin';
           if (role === 'super_admin') {

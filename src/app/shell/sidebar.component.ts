@@ -105,6 +105,14 @@ import { PermissionService } from '../core/permission.service';
     </aside>
   `,
   styles: `
+    .side__head {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      padding: 10px 2px 8px 4px;
+      background: var(--panel);
+      border-radius: var(--r-md);
+    }
     .side__pill {
       border-radius: 16px;
     }

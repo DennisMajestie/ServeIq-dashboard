@@ -262,9 +262,9 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
     const confirmed = await this.dialogs.confirm({
       title: 'Logout?',
       message: 'You will be redirected to the login screen.',
-      confirmLabel: 'Yes, logout',
-      cancelLabel: 'Cancel',
-      tone: 'danger',
+        confirmLabel: 'Yes, logout',
+        cancelLabel: 'Cancel',
+        tone: 'primary',
     });
     if (confirmed) {
       this.authService.logout();

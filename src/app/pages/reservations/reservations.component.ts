@@ -404,25 +404,27 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                         r.status === ReservationStatus.CONFIRMED
                       ) {
                         <app-ui-button
+                          class="icon-action"
                           variant="success"
-                          icon="check"
+                          icon="clock"
                           size="sm"
+                          title="Confirm"
+                          aria-label="Confirm"
                           [disabled]="busyIds().has(r.id)"
                           [loading]="busyIds().has(r.id)"
                           (click)="confirmReservation(r)"
-                        >
-                          Confirm
-                        </app-ui-button>
+                        ></app-ui-button>
                         <app-ui-button
-                          variant="primary"
+                          class="icon-action"
+                          variant="info"
                           icon="user"
                           size="sm"
+                          title="Seat"
+                          aria-label="Seat"
                           [disabled]="busyIds().has(r.id)"
                           [loading]="busyIds().has(r.id)"
                           (click)="seatReservation(r)"
-                        >
-                          Seat
-                        </app-ui-button>
+                        ></app-ui-button>
                       }
                       @if (
                         r.status !== ReservationStatus.CANCELLED &&
@@ -430,25 +432,27 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                         r.status !== ReservationStatus.COMPLETED
                       ) {
                         <app-ui-button
+                          class="icon-action"
                           variant="warning"
-                          icon="alert"
+                          icon="ban"
                           size="sm"
+                          title="No-show"
+                          aria-label="No-show"
                           [disabled]="busyIds().has(r.id)"
                           [loading]="busyIds().has(r.id)"
                           (click)="markNoShow(r)"
-                        >
-                          No-show
-                        </app-ui-button>
+                        ></app-ui-button>
                         <app-ui-button
+                          class="icon-action"
                           variant="danger"
                           icon="close"
                           size="sm"
+                          title="Cancel"
+                          aria-label="Cancel"
                           [disabled]="busyIds().has(r.id)"
                           [loading]="busyIds().has(r.id)"
                           (click)="cancelReservation(r)"
-                        >
-                          Cancel
-                        </app-ui-button>
+                        ></app-ui-button>
                       }
                     </div>
                   </td>
@@ -636,13 +640,14 @@ export class ReservationsComponent implements OnInit {
       case ReservationStatus.PENDING:
         return 'warn';
       case ReservationStatus.CONFIRMED:
-        return 'info';
+        return 'warn';
       case ReservationStatus.SEATED:
       case ReservationStatus.COMPLETED:
         return 'good';
       case ReservationStatus.CANCELLED:
-      case ReservationStatus.NO_SHOW:
         return 'bad';
+      case ReservationStatus.NO_SHOW:
+        return 'neutral';
       default:
         return 'neutral';
     }

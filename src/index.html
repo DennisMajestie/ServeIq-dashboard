@@ -107,36 +107,35 @@
       </div>
       <span class="sq-preloader-text">from ServeIQ</span>
     </div>
-    <script>
-      if (sessionStorage.getItem('serveiq:admin:booted')) {
-        var preloader = document.getElementById('sq-preloader');
-        if (preloader) preloader.style.display = 'none';
-      }
-    </script>
     <a class="skip" href="#main">Skip to content</a>
     <app-root></app-root>
     <script>
       document.addEventListener('DOMContentLoaded', function () {
+        var started = Date.now();
+        var done = false;
+        var finish = function () {
+          if (done) return;
+          done = true;
+          var elapsed = Date.now() - started;
+          setTimeout(function () {
+            document.body.classList.add('sq-loaded');
+            sessionStorage.setItem('serveiq:admin:booted', '1');
+          }, Math.max(0, 650 - elapsed));
+        };
         var observer = new MutationObserver(function () {
           var app = document.querySelector('app-root');
           if (app && app.children.length > 0) {
-            loaded();
+            finish();
             observer.disconnect();
           }
         });
-        var loaded = function () {
-          document.body.classList.add('sq-loaded');
-          sessionStorage.setItem('serveiq:admin:booted', '1');
-        };
         var root = document.querySelector('app-root');
         if (root && root.children.length > 0) {
-          loaded();
+          finish();
         } else {
           observer.observe(document.body, { childList: true, subtree: true });
         }
-        setTimeout(function () {
-          document.body.classList.add('sq-loaded');
-        }, 8000);
+        setTimeout(finish, 8000);
       });
     </script>
   </body>

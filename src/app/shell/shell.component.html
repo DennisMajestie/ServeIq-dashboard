@@ -24,9 +24,6 @@
     <app-header
       [title]="title()"
       [homePath]="homePath()"
-      [userName]="profile().fullName || 'Admin'"
-      [roleLabel]="roleLabel()"
-      [avatarUrl]="profile().avatarUrl || ''"
       [isSuperAdmin]="currentRole() === 'super_admin'"
       [hasNotifications]="hasNotifications()"
       [notifLoading]="notifLoading()"
@@ -63,11 +60,6 @@
     (moreClicked)="toggleMobileNav()"
   />
   <app-finder />
-  <app-overlays
-    [userName]="profile().fullName || 'Admin'"
-    [roleLabel]="roleLabel()"
-    [homePath]="homePath()"
-    (logoutRequested)="logout()"
-  />
+  <app-overlays />
   <app-feedback-widget />
 </div>

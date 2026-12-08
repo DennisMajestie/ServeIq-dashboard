@@ -121,9 +121,9 @@
   flex: none;
 }
 
-.row-actions > app-ui-button.ui-btn--ghost {
-  background: var(--card-2);
-  border: 1px solid var(--line);
+.row-actions > app-ui-button:hover {
+  background: var(--card-3);
+  border-color: var(--line);
 }
 
 .table-scroll {

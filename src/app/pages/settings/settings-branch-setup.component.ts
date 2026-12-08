@@ -14,6 +14,7 @@ import { ToastService } from '../../core/toast.service';
 
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
 import { UiOption, UiSelectComponent } from '../../ui/select.component';
 import { UiSwitchComponent } from '../../ui/switch.component';
@@ -26,6 +27,7 @@ import { SettingsFormService } from './settings-form.service';
   imports: [
     UiButtonComponent,
     UiFormFieldComponent,
+    UiIconComponent,
     UiInputComponent,
     UiSelectComponent,
     UiSwitchComponent,
@@ -34,69 +36,107 @@ import { SettingsFormService } from './settings-form.service';
   template: `
     <div class="set-section">
       <h2>Branch Settings</h2>
-      <div class="set-card">
-        <app-ui-form-field label="Business Code" for="set-code">
-          <div class="set-inline">
-            <app-ui-input id="set-code" [value]="kds.business()?.businessCode || ''" readonly />
-            <app-ui-button variant="secondary" size="sm" (click)="copyCode()">Copy</app-ui-button>
-          </div>
-        </app-ui-form-field>
+
+      <div class="set-card set-card--code">
+        <div class="set-inline">
+          <span class="set-code-label">Your Business Code</span>
+          <app-ui-input id="set-code" [value]="kds.business()?.businessCode || ''" readonly />
+          <app-ui-button variant="secondary" size="sm" icon="card" (click)="copyCode()"
+            >Copy</app-ui-button
+          >
+        </div>
+        <p class="set-notice">Share this code with your staff so they can log in to the waiter app.</p>
       </div>
 
-      <h3>Branch Global Identity</h3>
       <div class="set-card">
-        <app-ui-form-field label="Profile name" for="set-profile-name">
-          <app-ui-input
-            id="set-profile-name"
-            [value]="profileName()"
-            (valueChange)="profileName.set($event)"
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="user" [size]="16" /></span>
+          <strong>Branch Global Identity</strong>
+        </header>
+        <div class="set-grid">
+          <app-ui-form-field label="Profile Name" for="set-profile-name">
+            <app-ui-input
+              id="set-profile-name"
+              [value]="profileName()"
+              (valueChange)="profileName.set($event)"
+            />
+          </app-ui-form-field>
+          <app-ui-form-field label="Email" for="set-profile-email">
+            <app-ui-input id="set-profile-email" [value]="kds.profile()?.email || ''" readonly />
+          </app-ui-form-field>
+        </div>
+        <app-ui-button variant="brand" [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveProfile()"
+          >Save Changes</app-ui-button
+        >
+      </div>
+
+      <div class="set-card">
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="grid" [size]="16" /></span>
+          <strong>Active Branch</strong>
+        </header>
+        <app-ui-form-field label="Current Branch" for="set-active-branch">
+          <app-ui-select
+            id="set-active-branch"
+            [options]="branchOptions()"
+            [value]="activeBranch()"
+            (valueChange)="activeBranch.set($event)"
           />
         </app-ui-form-field>
-        <app-ui-form-field label="Email" for="set-profile-email">
-          <app-ui-input id="set-profile-email" [value]="kds.profile()?.email || ''" readonly />
-        </app-ui-form-field>
-        <app-ui-button [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveProfile()"
-          >Save Profile</app-ui-button
-        >
+        <app-ui-button variant="brand" (click)="setActiveBranch()">Set Active Branch</app-ui-button>
+        <p class="set-notice">Global identity changes take up to 5 minutes to propagate.</p>
       </div>
 
-      <h3>Active Branch</h3>
       <div class="set-card">
-        <app-ui-select
-          [options]="branchOptions()"
-          [value]="activeBranch()"
-          (valueChange)="activeBranch.set($event)"
-        />
-        <app-ui-button variant="secondary" (click)="setActiveBranch()"
-          >Set Active Branch</app-ui-button
-        >
-      </div>
-
-      <h3>Kitchen Display</h3>
-      <div class="set-card">
-        <app-ui-select
-          [options]="kdsBranchOptions()"
-          [value]="kds.kdsBranch()"
-          (valueChange)="kds.kdsBranch.set($event); kds.loadKds($event)"
-        />
-        <app-ui-form-field label="Enabled">
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="power" [size]="16" /></span>
+          <strong>Kitchen Display</strong>
+        </header>
+        <p class="set-help">
+          Show orders on the Kitchen Display board for a branch. When off, orders flow through the
+          standard supervisor-approved flow.
+        </p>
+        <div class="set-row">
+          <app-ui-select
+            [options]="kdsBranchOptions()"
+            [value]="kds.kdsBranch()"
+            (valueChange)="kds.kdsBranch.set($event); kds.loadKds($event)"
+          />
           <app-ui-switch
-            label="Kitchen display enabled"
+            label="Enabled"
             [checked]="kds.kdsEnabled()"
             (checkedChange)="kds.toggleKds($event)"
           />
-        </app-ui-form-field>
+        </div>
         @if (kds.kdsEnabled()) {
-          <app-ui-select
-            [options]="departmentOptions()"
-            [value]="kdsDepartment()"
-            (valueChange)="kdsDepartment.set($event); kds.saveKdsDepartment($event)"
-          />
+          <div class="set-row">
+            <app-ui-form-field label="Default Kitchen Department" for="set-kds-dept">
+              <app-ui-input
+                id="set-kds-dept"
+                [value]="kdsDepartment()"
+                [disabled]="true"
+                readonly
+              />
+            </app-ui-form-field>
+            <app-ui-button variant="brand" size="sm" (click)="kds.saveKdsDepartment(kdsDepartment())"
+              >Save Default</app-ui-button
+            >
+          </div>
+          <p class="set-help">
+            Self-service orders (no waiter and without a put-away station route) default to
+            &ldquo;Unassigned&rdquo;.
+          </p>
         }
       </div>
 
-      <h3>Your Branches</h3>
       <div class="set-card">
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="grid" [size]="16" /></span>
+          <strong>Your Branches</strong>
+          <app-ui-button variant="brand" size="sm" icon="plus" (click)="addBranch()"
+            >Add Branch</app-ui-button
+          >
+        </header>
         @for (branch of kds.branches(); track branch.id) {
           <div class="set-row">
             <span
@@ -121,11 +161,13 @@ import { SettingsFormService } from './settings-form.service';
             </div>
           </div>
         }
-        <app-ui-button variant="secondary" (click)="addBranch()">Add Branch</app-ui-button>
       </div>
 
-      <h3>Global Branch Configurations</h3>
       <div class="set-card">
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="info" [size]="16" /></span>
+          <strong>Global Branch Configurations</strong>
+        </header>
         <div class="set-grid">
           <app-ui-form-field label="Tax rate (%)" for="set-tax">
             <app-ui-input
@@ -135,7 +177,7 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="taxRate.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="VIP surcharge (%)" for="set-vip">
+          <app-ui-form-field label="VIP Price Adjustment (%)" for="set-vip">
             <app-ui-input
               id="set-vip"
               type="number"
@@ -143,7 +185,10 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="vip.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Service charge (%)" for="set-service">
+          <p class="set-help">
+            Items on the VIP menu are charged this % higher than their regular price.
+          </p>
+          <app-ui-form-field label="Service Charge (%)" for="set-service">
             <app-ui-input
               id="set-service"
               type="number"
@@ -151,6 +196,7 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="service.set($event)"
             />
           </app-ui-form-field>
+          <p class="set-help">Added to every sale as a service charge.</p>
           <app-ui-form-field label="Discount (%)" for="set-discount">
             <app-ui-input
               id="set-discount"
@@ -170,6 +216,9 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="discountMin.set($event)"
             />
           </app-ui-form-field>
+          <p class="set-help">
+            Percentage taken off the original order minimum. Leave 0 to disable.
+          </p>
           <app-ui-form-field label="Country" for="set-country">
             <app-ui-select
               id="set-country"
@@ -195,7 +244,11 @@ import { SettingsFormService } from './settings-form.service';
         </div>
         <div class="set-footer">
           <app-ui-button variant="secondary" (click)="discard()">Discard Changes</app-ui-button>
-          <app-ui-button [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveSettings()"
+          <app-ui-button
+            variant="brand"
+            [disabled]="kds.saving()"
+            [loading]="kds.saving()"
+            (click)="saveSettings()"
             >Synchronize Branch</app-ui-button
           >
         </div>
@@ -203,6 +256,46 @@ import { SettingsFormService } from './settings-form.service';
     </div>
   `,
   styles: `
+    .set-card__head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .set-card__head > strong {
+      flex: 1;
+      font-size: var(--fs-lg);
+      font-weight: 700;
+    }
+    .set-card__icon {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--r-sm);
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .set-notice {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+    }
+    .set-help {
+      margin: -6px 0 4px;
+      color: var(--muted);
+      font-size: var(--fs-xs);
+    }
+    .set-code-label {
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: var(--muted);
+    }
     .set-section {
       display: grid;
       gap: 20px;

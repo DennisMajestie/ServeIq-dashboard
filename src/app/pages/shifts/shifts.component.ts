@@ -1030,9 +1030,19 @@ export class ShiftsComponent implements OnInit {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .shf-tpl > span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
     }
     p {
       color: var(--muted);

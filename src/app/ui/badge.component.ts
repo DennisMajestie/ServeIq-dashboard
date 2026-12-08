@@ -48,19 +48,19 @@ export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
         animation: none;
       }
     }
-    .ui-badge--good {
+    :host(.ui-badge--good) {
       background: var(--good-soft);
       color: var(--good);
     }
-    .ui-badge--warn {
+    :host(.ui-badge--warn) {
       background: var(--warn-soft);
       color: var(--warn);
     }
-    .ui-badge--bad {
+    :host(.ui-badge--bad) {
       background: var(--bad-soft);
       color: var(--bad);
     }
-    .ui-badge--info {
+    :host(.ui-badge--info) {
       background: var(--info-soft);
       color: var(--info);
     }
