@@ -250,26 +250,30 @@ export class SettingsFormService {
       });
   }
 
-  createWaiter(payload: any, done: () => void): void {
+  createWaiter(payload: any, done: (pin?: string) => void): void {
     this.users.createWaiter(payload).subscribe({
-      next: () => {
+      next: (user) => {
         this.toasts.toast('Staff member created');
-        this.reloadStaff(done);
+        this.reloadStaff(() => done((user as typeof user & { pin?: string }).pin));
       },
       error: (err) =>
         this.toasts.toast(showApiErrorToast(err, 'Could not create staff member'), { warn: true }),
     });
   }
 
-  /** Sends the manager-entered PIN; the backend does not generate one (defect #52). */
-  resetPin(id: string, pin: string, done: (pin: string) => void): void {
+  /** The backend generates a new 4-digit PIN and returns it for display. */
+  resetPin(id: string, done: (pin: string) => void): void {
     if (this.pinResetIds().has(id)) return;
     this.track(this.pinResetIds, id, true);
     this.users
-      .resetStaffPin(id, pin)
+      .resetStaffPin(id, '')
       .pipe(finalize(() => this.track(this.pinResetIds, id, false)))
       .subscribe({
-        next: () => done(pin),
+        next: (response) => {
+          const pin = response?.pin;
+          if (pin) done(pin);
+          else this.warn(new Error('No PIN returned'), 'Could not read the new PIN');
+        },
         error: (err) => this.warn(err, 'Could not reset PIN'),
       });
   }

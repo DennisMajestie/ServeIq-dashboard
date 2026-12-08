@@ -3,11 +3,6 @@ import { DialogService } from '../../ui/dialog.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { CreateWaiterDialogComponent } from './create-waiter-dialog.component';
-import {
-  StaffResetPinDialogComponent,
-  StaffResetPinDialogData,
-  isValidStaffPin,
-} from '../staff/staff-reset-pin-dialog.component';
 import { PinResultDialogComponent } from './pin-result-dialog.component';
 import { SettingsFormService } from './settings-form.service';
 
@@ -93,24 +88,28 @@ export class SettingsStaffComponent {
         branchId: this.branchId(),
       })
       .closed.subscribe((payload: any) => {
-        if (payload) this.settings.createWaiter(payload, () => undefined);
+        if (payload)
+          this.settings.createWaiter(payload, (pin) => {
+            if (pin) this.dialogs.open(PinResultDialogComponent, { pin });
+          });
       });
   }
 
   resetPin(user: { id: string; fullName?: string }): void {
     if (this.settings.pinResetIds().has(user.id)) return;
-    const data: StaffResetPinDialogData = {
-      title: 'Reset PIN?',
-      message: `Enter a new 4-digit PIN for ${user.fullName || 'this staff member'}.`,
-      confirmLabel: 'Reset PIN',
-    };
-    this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
-      const pin = typeof value === 'string' ? value : '';
-      if (!isValidStaffPin(pin)) return;
-      this.settings.resetPin(user.id, pin, (sent) =>
-        this.dialogs.open(PinResultDialogComponent, { pin: sent }),
-      );
-    });
+    void this.dialogs
+      .confirm({
+        title: 'Reset PIN?',
+        message: `A new 4-digit PIN will be generated for ${user.fullName || 'this staff member'}.`,
+        confirmLabel: 'Reset PIN',
+        tone: 'primary',
+      })
+      .then((confirmed) => {
+        if (!confirmed) return;
+        this.settings.resetPin(user.id, (pin) =>
+          this.dialogs.open(PinResultDialogComponent, { pin }),
+        );
+      });
   }
 
   toggle(user: { id: string; isActive?: boolean }): void {

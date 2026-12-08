@@ -18,7 +18,7 @@ import {
 import { catchError, of } from 'rxjs';
 import {
   StaffResetPinDialogComponent,
-  StaffResetPinDialogData,
+  type StaffResetPinDialogData,
   isValidStaffPin,
 } from './staff-reset-pin-dialog.component';
 import { PermissionDirective } from '../../core/permission.directive';
@@ -156,6 +156,7 @@ export class StaffDialogComponent {
   private readonly branchesApi = inject(BranchesApiService);
   private readonly uploads = inject(UploadApiService);
   private readonly toasts = inject(ToastService);
+  private readonly dialogs = inject(DialogService);
   readonly roles = ROLE_OPTIONS;
   readonly name = signal(this.data.user?.fullName ?? '');
   readonly email = signal(this.data.user?.email ?? '');
@@ -231,6 +232,8 @@ export class StaffDialogComponent {
         next: (user) => {
           this.submitting.set(false);
           this.toasts.toast('Staff member added');
+          const pin = (user as User & { pin?: string }).pin;
+          if (pin) this.dialogs.open(StaffPinDialogComponent, { pin });
           this.close(user);
         },
         error: (err) => {
@@ -467,45 +470,50 @@ export class StaffComponent implements OnInit {
   }
 
   /**
-   * Confirms the reset and collects the new PIN in one dialog, then sends the
-   * PIN the manager entered. Cancelling the dialog sends nothing.
+   * Confirms the reset; the backend generates a new 4-digit PIN and returns it.
    */
   resetPin(
     user: User,
-    prompt: Omit<StaffResetPinDialogData, 'message'> = {
+    prompt: { title: string; confirmLabel: string } = {
       title: 'Reset PIN?',
       confirmLabel: 'Reset PIN',
     },
   ): void {
     if (this.resettingIds().has(user.id)) return;
-    const data: StaffResetPinDialogData = {
-      ...prompt,
-      message: `Enter a new 4-digit PIN for ${user.fullName}.`,
-    };
-    this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
-      const pin = typeof value === 'string' ? value : '';
-      if (!isValidStaffPin(pin)) return;
-      this.resettingIds.update((set) => new Set(set).add(user.id));
-      this.api.resetStaffPin(user.id, pin).subscribe({
-        next: () => {
-          this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
-          this.resettingIds.update((set) => {
-            const next = new Set(set);
-            next.delete(user.id);
-            return next;
-          });
-          this.dialogs.open(StaffPinDialogComponent, { pin });
-        },
-        error: () => {
-          this.resettingIds.update((set) => {
-            const next = new Set(set);
-            next.delete(user.id);
-            return next;
-          });
-          this.toasts.toast('Could not reset PIN', { warn: true });
-        },
+    void this.dialogs
+      .confirm({
+        ...prompt,
+        message: `A new 4-digit PIN will be generated for ${user.fullName}.`,
+        tone: 'primary',
+      })
+      .then((confirmed) => {
+        if (!confirmed || this.resettingIds().has(user.id)) return;
+        this.resettingIds.update((set) => new Set(set).add(user.id));
+        this.api.resetStaffPin(user.id, '').subscribe({
+          next: (response) => {
+            this.resettingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
+            const pin = response?.pin;
+            if (!pin) {
+              this.toasts.toast('PIN reset, but no PIN was returned', { warn: true });
+              return;
+            }
+            this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
+            this.dialogs.open(StaffPinDialogComponent, { pin });
+          },
+          error: () => {
+            this.resettingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
+            this.toasts.toast('Could not reset PIN', { warn: true });
+          },
+        });
       });
-    });
   }
 
   toggleStatus(user: User): void {
