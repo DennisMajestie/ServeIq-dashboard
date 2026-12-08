@@ -79,7 +79,10 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       </section>
     } @else {
       <section class="card">
-        <header class="section-head"><strong>Active Calls</strong></header>
+        <header class="section-head">
+          <strong>Active Calls</strong>
+          <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
+        </header>
         @for (call of active(); track call.id) {
           <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
             <span

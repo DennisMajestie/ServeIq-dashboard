@@ -30,6 +30,23 @@ export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
       height: 6px;
       border-radius: 50%;
       background: currentColor;
+      animation: ui-badge-pulse 2s ease-in-out infinite;
+    }
+    @keyframes ui-badge-pulse {
+      0%,
+      100% {
+        opacity: 0.45;
+        box-shadow: 0 0 0 0 currentColor;
+      }
+      50% {
+        opacity: 1;
+        box-shadow: 0 0 0 3px color-mix(in oklab, currentColor 20%, transparent);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ui-badge__dot {
+        animation: none;
+      }
     }
     .ui-badge--good {
       background: var(--good-soft);

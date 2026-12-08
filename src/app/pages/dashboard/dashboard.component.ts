@@ -97,6 +97,17 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           </div>
           <div class="kpi__foot">
             <span>{{ stats().realTimeSales > 0 ? 'Today' : 'Sales' }}</span>
+            @if (peakHours().length > 0) {
+              <app-ui-chart
+                type="line"
+                [labels]="peakHourLabels()"
+                [datasets]="sparklineDatasets()"
+                [showAxes]="false"
+                height="30px"
+                class="kpi-spark"
+                ariaLabel="Revenue trend"
+              />
+            }
           </div>
         </article>
 
@@ -399,6 +410,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .attention-row small {
       color: var(--muted);
       font-size: var(--fs-xs);
+    }
+    .kpi-spark {
+      width: 92px;
+      height: 30px;
+      margin-left: auto;
     }
     @media (max-width: 1024px) {
       .kpis {

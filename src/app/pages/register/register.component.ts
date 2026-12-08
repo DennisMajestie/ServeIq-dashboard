@@ -9,11 +9,13 @@ import {
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@ombria/shared';
+import { ThemeService } from '../../core/theme.service';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
 
 const DEMO_VIDEO_URL = 'https://www.youtube.com/embed/dQw4w9WgXcQ';
@@ -78,17 +80,21 @@ export class RegisterDemoDialogComponent {
 
 @Component({
   selector: 'app-register',
-  imports: [RouterLink, UiButtonComponent, UiFormFieldComponent, UiInputComponent],
+  imports: [
+    RouterLink,
+    UiButtonComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiInputComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="reg">
       <form class="card reg-card" (submit)="onFormSubmit($event)" novalidate>
         <div class="reg-head">
-          <span class="reg-mark" aria-hidden="true">S</span>
-          <div>
-            <h1>ServeIQ — Onboarding</h1>
-            <p class="muted">Step {{ step() }}/2 — {{ stepTitle() }}</p>
-          </div>
+          <img class="reg-logo" [src]="logoSrc()" alt="ServeIQ" />
+          <h1>Create your account</h1>
+          <p class="muted">Step {{ step() }}/2 — {{ stepTitle() }}</p>
         </div>
 
         <div
@@ -133,7 +139,7 @@ export class RegisterDemoDialogComponent {
                   [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
                   (click)="showPassword.set(!showPassword())"
                 >
-                  {{ showPassword() ? 'Hide' : 'Show' }}
+                  <app-ui-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="18" />
                 </button>
               </div>
             </app-ui-form-field>
@@ -182,47 +188,67 @@ export class RegisterDemoDialogComponent {
 
         <p class="reg-login muted">Already registered? <a routerLink="/login">Sign in</a></p>
       </form>
+
+      <footer class="reg-foot">
+        <span class="status"><i class="dot"></i> SYSTEM OPERATIONAL</span>
+        <span class="ver">v2.4.0-ADMIN</span>
+      </footer>
     </main>
   `,
   styles: `
     .reg {
+      --login-accent: #a85d0a;
+      --login-accent-ink: #ffffff;
+      --login-accent-soft: #a85d0a1a;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 24px 20px 16px;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, #fff7ed 0%, transparent 60%),
+        var(--bg);
     }
     .reg-card {
-      width: min(480px, 100%);
+      width: min(440px, 100%);
       display: grid;
-      gap: 16px;
-      padding: 28px;
+      gap: 18px;
+      padding: 32px 28px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
       box-shadow: var(--shadow);
     }
     .reg-head {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      text-align: center;
+      margin-bottom: 6px;
     }
-    .reg-head h1,
+    .reg-logo {
+      height: 128px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    .reg-head h1 {
+      margin: 6px 0 0;
+      font-size: var(--fs-3xl);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
     .reg-head p,
     .reg-step h2,
     .reg-step p {
       margin: 0;
     }
-    .reg-mark {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 44px;
-      border-radius: var(--r-md);
-      background: var(--accent);
-      color: var(--accent-ink);
+    .reg-step h2 {
       font-size: var(--fs-xl);
       font-weight: 700;
-      flex-shrink: 0;
     }
     .reg-progress {
       height: 6px;
@@ -233,8 +259,8 @@ export class RegisterDemoDialogComponent {
     .reg-progress span {
       display: block;
       height: 100%;
-      background: var(--accent);
-      transition: width 0.2s;
+      background: var(--login-accent);
+      transition: width 0.35s var(--ease);
     }
     .reg-step {
       display: grid;
@@ -245,13 +271,16 @@ export class RegisterDemoDialogComponent {
     }
     .reveal {
       position: absolute;
-      right: 8px;
-      top: 8px;
-      height: 24px;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
       border: 0;
       background: none;
       color: var(--muted);
       cursor: pointer;
+      padding: 4px;
+      display: grid;
+      place-items: center;
     }
     .demo-btn {
       display: flex;
@@ -266,6 +295,9 @@ export class RegisterDemoDialogComponent {
       font-weight: 600;
       cursor: pointer;
     }
+    .demo-btn:hover {
+      background: var(--login-accent-soft);
+    }
     .demo-btn:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
@@ -275,10 +307,67 @@ export class RegisterDemoDialogComponent {
       justify-content: flex-end;
       gap: 8px;
     }
+    app-ui-button {
+      width: 100%;
+      background: var(--login-accent) !important;
+      color: var(--login-accent-ink) !important;
+      height: 48px;
+      border-radius: 999px !important;
+      font-size: var(--fs-lg);
+    }
+    .reg-actions app-ui-button {
+      width: auto;
+    }
+    .reg-actions app-ui-button:only-child {
+      width: 100%;
+    }
+    .reg-actions app-ui-button[variant='secondary'] {
+      background: var(--card-2) !important;
+      color: var(--ink) !important;
+    }
+    app-ui-button[disabled] {
+      opacity: 0.6;
+    }
     .reg-login {
       margin: 0;
       text-align: center;
       font-size: var(--fs-md);
+    }
+    .reg-login a {
+      color: var(--login-accent);
+      font-weight: 600;
+    }
+    .reg-foot {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--good);
+      box-shadow: 0 0 0 3px var(--good-soft);
+      animation: reg-breathe 2s ease-in-out infinite;
+    }
+    @keyframes reg-breathe {
+      0%,
+      100% {
+        opacity: 0.5;
+      }
+      50% {
+        opacity: 1;
+      }
     }
   `,
 })
@@ -287,7 +376,11 @@ export class RegisterComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
   private readonly dialogs = inject(DialogService);
+  private readonly theme = inject(ThemeService);
 
+  readonly logoSrc = computed(() =>
+    this.theme.mode() === 'dark' ? '/serveiq-dark-logo.png' : '/serveiq-logo.png',
+  );
   readonly step = signal(1);
   readonly businessName = signal('');
   readonly fullName = signal('');

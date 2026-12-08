@@ -126,6 +126,9 @@ interface DoneItem {
         <p>Live orders by station and items ready for pickup.</p>
       </div>
       <div class="kds-head">
+        @if (kdsEnabled()) {
+          <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
+        }
         <app-ui-button variant="ghost" (click)="toggleMute()">
           {{ muted() ? 'Unmute' : 'Mute' }}
         </app-ui-button>
