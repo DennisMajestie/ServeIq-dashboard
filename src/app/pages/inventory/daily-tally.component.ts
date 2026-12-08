@@ -39,7 +39,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             (valueChange)="onDateChange($event)"
           />
         </div>
-        <app-ui-button variant="secondary" (click)="loadTally()">Refresh</app-ui-button>
+        <app-ui-button variant="secondary" [loading]="isLoading()" (click)="loadTally()"
+          >Refresh</app-ui-button
+        >
       </div>
     </div>
 

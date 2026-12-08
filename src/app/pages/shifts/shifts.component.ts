@@ -636,7 +636,11 @@ export class ShiftTemplateDialogComponent {
         @for (shift of todaysScheduledShifts(); track shift.id) {
           <div class="detail-row shf-scheduled">
             <span>{{ shift.template?.name || 'Scheduled' }} · {{ shift.scheduledStartTime }}</span>
-            <app-ui-button size="sm" [disabled]="isSaving()" (click)="openScheduledShift(shift)"
+            <app-ui-button
+              size="sm"
+              [disabled]="isSaving()"
+              [loading]="isSaving()"
+              (click)="openScheduledShift(shift)"
               >Start Shift</app-ui-button
             >
           </div>
@@ -697,6 +701,7 @@ export class ShiftTemplateDialogComponent {
                       variant="info"
                       icon="info"
                       size="sm"
+                      [loading]="reportIds().has(shift.id)"
                       (click)="viewShiftReport(shift)"
                       >View Report</app-ui-button
                     >
@@ -763,6 +768,7 @@ export class ShiftsComponent implements OnInit {
   readonly shifts = signal<readonly Shift[]>([]);
   readonly currentShift = signal<Shift | null>(null);
   readonly isSaving = signal(false);
+  readonly reportIds = signal<ReadonlySet<string>>(new Set<string>());
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly status = signal('');
@@ -933,9 +939,25 @@ export class ShiftsComponent implements OnInit {
       this.toasts.toast('Report only available for closed shifts', { warn: true });
       return;
     }
+    if (this.reportIds().has(shift.id)) return;
+    this.reportIds.update((set) => new Set(set).add(shift.id));
     this.api.getShiftReport(shift.id).subscribe({
-      next: (report) => this.dialogs.open(ShiftReportDialogComponent, { report }),
-      error: () => this.toasts.toast('Failed to load shift report', { warn: true }),
+      next: (report) => {
+        this.reportIds.update((set) => {
+          const next = new Set(set);
+          next.delete(shift.id);
+          return next;
+        });
+        this.dialogs.open(ShiftReportDialogComponent, { report });
+      },
+      error: () => {
+        this.reportIds.update((set) => {
+          const next = new Set(set);
+          next.delete(shift.id);
+          return next;
+        });
+        this.toasts.toast('Failed to load shift report', { warn: true });
+      },
     });
   }
 
@@ -984,7 +1006,12 @@ export class ShiftsComponent implements OnInit {
           >
           <span>
             <app-ui-button size="sm" variant="ghost" (click)="edit(template)">Edit</app-ui-button>
-            <app-ui-button size="sm" variant="ghost" (click)="remove(template)"
+            <app-ui-button
+              size="sm"
+              variant="ghost"
+              [disabled]="deletingIds().has(template.id)"
+              [loading]="deletingIds().has(template.id)"
+              (click)="remove(template)"
               >Delete</app-ui-button
             >
           </span>
@@ -1018,6 +1045,7 @@ export class ShiftTemplateListDialogComponent {
   private readonly api = inject(ShiftsApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set<string>());
 
   close(): void {
     this.ref.close();
@@ -1042,6 +1070,7 @@ export class ShiftTemplateListDialogComponent {
   }
 
   remove(template: ShiftTemplate): void {
+    if (this.deletingIds().has(template.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete template?',
@@ -1051,12 +1080,21 @@ export class ShiftTemplateListDialogComponent {
       })
       .then((confirmed) => {
         if (!confirmed) return;
+        if (this.deletingIds().has(template.id)) return;
+        this.deletingIds.update((set) => new Set(set).add(template.id));
         this.api.deleteTemplate(template.id).subscribe({
           next: () => {
             this.toasts.toast('Template deleted');
             this.ref.close();
           },
-          error: () => this.toasts.toast('Could not delete template', { warn: true }),
+          error: () => {
+            this.deletingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(template.id);
+              return next;
+            });
+            this.toasts.toast('Could not delete template', { warn: true });
+          },
         });
       });
   }

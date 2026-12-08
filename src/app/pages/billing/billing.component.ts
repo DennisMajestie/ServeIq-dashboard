@@ -2,6 +2,7 @@ import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Business, BusinessApiService, SubscriptionPlan, SubscriptionStatus } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { SubscriptionService } from '../../core/subscription.service';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
@@ -99,7 +100,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
             @if ((sub.status === 'active' || sub.status === 'trialing') && !isOverdue()) {
               <div class="sub-actions">
-                <app-ui-button variant="secondary" (click)="cancelSubscription()">
+                <app-ui-button
+                  variant="secondary"
+                  [disabled]="cancelling()"
+                  [loading]="cancelling()"
+                  (click)="cancelSubscription()"
+                >
                   Cancel Subscription
                 </app-ui-button>
               </div>
@@ -192,6 +198,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
                       [disabled]="
                         isProcessing() || subService.subscription()?.plan?.name === plan.name
                       "
+                      [loading]="isProcessing()"
                       (click)="selectPlan(plan)"
                     >
                       {{
@@ -347,6 +354,7 @@ export class BillingComponent implements OnInit {
     this.route.snapshot.queryParamMap.get('suggested_action') ?? '',
   );
   readonly isProcessing = signal(false);
+  readonly cancelling = signal(false);
   readonly business = signal<Business | null>(null);
   readonly businessLoading = signal(true);
 
@@ -489,6 +497,7 @@ export class BillingComponent implements OnInit {
   }
 
   async cancelSubscription(): Promise<void> {
+    if (this.cancelling()) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Cancel Subscription?',
       message: 'You will continue to have access until the end of the current billing period.',
@@ -497,15 +506,19 @@ export class BillingComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
-    this.subService.cancel().subscribe({
-      next: () => {
-        this.toasts.toast('Subscription canceled');
-        this.subService.load();
-        this.subService.loadPlans();
-      },
-      error: () => {
-        this.toasts.toast('Failed to cancel', { warn: true });
-      },
-    });
+    this.cancelling.set(true);
+    this.subService
+      .cancel()
+      .pipe(finalize(() => this.cancelling.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Subscription canceled');
+          this.subService.load();
+          this.subService.loadPlans();
+        },
+        error: () => {
+          this.toasts.toast('Failed to cancel', { warn: true });
+        },
+      });
   }
 }

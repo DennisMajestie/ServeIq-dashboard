@@ -30,7 +30,12 @@ import {
         <h1>Rider Payouts</h1>
         <p>Review pending rider earnings and process payouts.</p>
       </div>
-      <app-ui-button variant="secondary" [disabled]="isLoading()" (click)="load()">
+      <app-ui-button
+        variant="secondary"
+        [disabled]="isLoading()"
+        [loading]="isLoading()"
+        (click)="load()"
+      >
         <app-ui-icon name="clock" [size]="16" />
         Refresh
       </app-ui-button>
@@ -70,6 +75,7 @@ import {
               <app-ui-button
                 variant="secondary"
                 [disabled]="actions.processing()"
+                [loading]="actions.processing()"
                 (click)="process(item)"
               >
                 {{ actions.processing() ? 'Processing...' : 'Process Payout' }}

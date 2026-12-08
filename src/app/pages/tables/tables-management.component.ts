@@ -20,7 +20,7 @@ import {
   User,
   UserApiService,
 } from '@ombria/shared';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -80,7 +80,7 @@ export interface TableDialogData {
 
         <div class="tbl-actions">
           <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-          <app-ui-button [disabled]="submitting()" (click)="submit($event)">
+          <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit($event)">
             {{ submitting() ? 'Saving...' : isEdit ? 'Save' : 'Create' }}
           </app-ui-button>
         </div>
@@ -342,6 +342,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Available"
+                  [loading]="busyIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'available')"
                 >
                   <app-ui-icon name="check" [size]="14" />
@@ -350,6 +351,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Occupied"
+                  [loading]="busyIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'occupied')"
                 >
                   <app-ui-icon name="user" [size]="14" />
@@ -358,6 +360,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Reserved"
+                  [loading]="busyIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'reserved')"
                 >
                   <app-ui-icon name="clock" [size]="14" />
@@ -366,6 +369,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="danger"
                   size="sm"
                   aria-label="Delete table"
+                  [loading]="busyIds().has(table.id)"
                   (click)="$event.stopPropagation(); deleteTable(table)"
                 >
                   <app-ui-icon name="trash" [size]="14" />
@@ -541,6 +545,8 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   ];
 
   readonly isLoading = signal(true);
+  /** Table ids with a status change or delete request in flight (per-row loading guard). */
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
   readonly tables = signal<Table[]>([]);
   readonly activeTabs = signal<Map<string, Tab>>(new Map());
   readonly waiterMap = signal<Record<string, string>>({});
@@ -731,20 +737,35 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   }
 
   updateTableStatus(table: Table, newStatus: 'available' | 'occupied' | 'reserved'): void {
+    if (this.busyIds().has(table.id)) return;
     const originalStatus = table.status;
     table.status = newStatus;
     this.tables.set([...this.tables()]);
+    this.setBusy(table.id, true);
 
-    this.tableService.updateTableStatus(table.id, newStatus).subscribe({
-      error: (err: { error?: { message?: string } }) => {
-        table.status = originalStatus;
-        this.tables.set([...this.tables()]);
-        this.toasts.toast(err?.error?.message || 'Could not update table status.', { warn: true });
-      },
+    this.tableService
+      .updateTableStatus(table.id, newStatus)
+      .pipe(finalize(() => this.setBusy(table.id, false)))
+      .subscribe({
+        error: (err: { error?: { message?: string } }) => {
+          table.status = originalStatus;
+          this.tables.set([...this.tables()]);
+          this.toasts.toast(err?.error?.message || 'Could not update table status.', { warn: true });
+        },
+      });
+  }
+
+  private setBusy(id: string, busy: boolean): void {
+    this.busyIds.update((ids) => {
+      const next = new Set(ids);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 
   async deleteTable(table: Table): Promise<void> {
+    if (this.busyIds().has(table.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Table?',
       message: `Remove Table ${table.tableNumber} permanently?`,
@@ -752,12 +773,16 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
       cancelLabel: 'Cancel',
       tone: 'danger',
     });
-    if (!confirmed) return;
+    if (!confirmed || this.busyIds().has(table.id)) return;
 
-    this.tableService.deleteTable(table.id).subscribe({
-      next: () => this.tables.update((ts) => ts.filter((t) => t.id !== table.id)),
-      error: () => this.toasts.toast('Could not delete table.', { warn: true }),
-    });
+    this.setBusy(table.id, true);
+    this.tableService
+      .deleteTable(table.id)
+      .pipe(finalize(() => this.setBusy(table.id, false)))
+      .subscribe({
+        next: () => this.tables.update((ts) => ts.filter((t) => t.id !== table.id)),
+        error: () => this.toasts.toast('Could not delete table.', { warn: true }),
+      });
   }
 
   private loadReservations(): void {

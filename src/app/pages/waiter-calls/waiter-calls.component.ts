@@ -50,7 +50,13 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
         <h1>Waiter Calls</h1>
         <p>Live calls from tables and the waiting queue.</p>
       </div>
-      <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
+      <app-ui-button
+        variant="secondary"
+        [disabled]="isRefreshing()"
+        [loading]="isRefreshing()"
+        (click)="refresh(true)"
+        >Refresh</app-ui-button
+      >
     </div>
 
     <section class="stat-row awc-summary" aria-label="Waiter call summary">
@@ -91,6 +97,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   variant="success"
                   icon="check"
                   [disabled]="busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="resolveCall(call)"
                   >Resolve</app-ui-button
                 >
@@ -107,6 +114,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   variant="danger"
                   icon="close"
                   [disabled]="busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="cancelCall(call)"
                   >Cancel</app-ui-button
                 >
@@ -123,6 +131,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   size="sm"
                   icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
@@ -159,6 +168,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 size="sm"
                 variant="ghost"
                 [disabled]="busyId() === call.id"
+                [loading]="busyId() === call.id"
                 (click)="cancelCall(call)"
                 >Cancel</app-ui-button
               >
@@ -174,6 +184,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   size="sm"
                   icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
@@ -235,6 +246,7 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
   readonly tables = signal<readonly Table[]>([]);
   readonly waiters = signal<readonly User[]>([]);
   readonly loading = signal(true);
+  readonly isRefreshing = signal(false);
   readonly busyId = signal('');
   readonly reassigningId = signal('');
   readonly selectedWaiterId = signal('');
@@ -277,13 +289,19 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
     });
   }
 
-  refresh(): void {
+  refresh(withSpinner = false): void {
+    if (withSpinner && this.isRefreshing()) return;
+    if (withSpinner) this.isRefreshing.set(true);
+    const finish = () => {
+      if (withSpinner) this.isRefreshing.set(false);
+    };
     this.api.getActive().subscribe({
       next: (rows) => {
         this.active.set(rows ?? []);
         this.loading.set(false);
+        finish();
       },
-      error: () => undefined,
+      error: () => finish(),
     });
     this.api.getQueue().subscribe({
       next: (rows) => this.queue.set(rows ?? []),

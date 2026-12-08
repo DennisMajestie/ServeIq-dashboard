@@ -6,6 +6,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { ProcessPayoutRequest } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { RiderPayoutCompleteDialogComponent } from './rider-payout-complete-dialog.component';
@@ -19,6 +20,7 @@ export class RiderPayoutActionsService {
   private readonly toasts = inject(ToastService);
 
   readonly processing = signal(false);
+  readonly completing = signal<ReadonlySet<string>>(new Set());
 
   process(rider: RiderPendingPayout, onDone: () => void): void {
     if (this.processing()) return;
@@ -53,13 +55,26 @@ export class RiderPayoutActionsService {
     this.dialogs.open(RiderPayoutCompleteDialogComponent, { batch }).closed.subscribe((value) => {
       const providerBatchId = typeof value === 'string' ? value.trim() : '';
       if (!providerBatchId) return;
-      this.api.completePayoutBatch(batch.id, { providerBatchId }).subscribe({
-        next: () => {
-          this.toasts.toast('Payout batch marked completed');
-          onDone();
-        },
-        error: () => this.toasts.toast('Failed to complete payout batch', { warn: true }),
-      });
+      if (this.completing().has(batch.id)) return;
+      this.completing.update((s) => new Set(s).add(batch.id));
+      this.api
+        .completePayoutBatch(batch.id, { providerBatchId })
+        .pipe(finalize(() => this.clearCompleting(batch.id)))
+        .subscribe({
+          next: () => {
+            this.toasts.toast('Payout batch marked completed');
+            onDone();
+          },
+          error: () => this.toasts.toast('Failed to complete payout batch', { warn: true }),
+        });
+    });
+  }
+
+  private clearCompleting(id: string): void {
+    this.completing.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 }

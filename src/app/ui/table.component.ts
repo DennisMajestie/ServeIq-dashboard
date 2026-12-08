@@ -94,8 +94,13 @@ export interface UiSort {
                           type="button"
                           class="ui-table__action"
                           [class.ui-table__action--danger]="act.tone === 'danger'"
+                          [disabled]="isRowBusy(row)"
+                          [attr.aria-busy]="isRowBusy(row)"
                           (click)="rowActionItem.emit({ action: act.id, row })"
                         >
+                          @if (isRowBusy(row)) {
+                            <span class="ui-table__spinner" aria-hidden="true"></span>
+                          }
                           {{ act.label }}
                         </button>
                       }
@@ -103,8 +108,13 @@ export interface UiSort {
                         <button
                           type="button"
                           class="ui-table__action"
+                          [disabled]="isRowBusy(row)"
+                          [attr.aria-busy]="isRowBusy(row)"
                           (click)="rowAction.emit(row)"
                         >
+                          @if (isRowBusy(row)) {
+                            <span class="ui-table__spinner" aria-hidden="true"></span>
+                          }
                           {{ actionLabel() }}
                         </button>
                       }
@@ -139,13 +149,27 @@ export interface UiSort {
                     type="button"
                     class="ui-table__action"
                     [class.ui-table__action--danger]="act.tone === 'danger'"
+                    [disabled]="isRowBusy(row)"
+                    [attr.aria-busy]="isRowBusy(row)"
                     (click)="rowActionItem.emit({ action: act.id, row })"
                   >
+                    @if (isRowBusy(row)) {
+                      <span class="ui-table__spinner" aria-hidden="true"></span>
+                    }
                     {{ act.label }}
                   </button>
                 }
                 @if (actions().length === 0 && actionLabel()) {
-                  <button type="button" class="ui-table__action" (click)="rowAction.emit(row)">
+                  <button
+                    type="button"
+                    class="ui-table__action"
+                    [disabled]="isRowBusy(row)"
+                    [attr.aria-busy]="isRowBusy(row)"
+                    (click)="rowAction.emit(row)"
+                  >
+                    @if (isRowBusy(row)) {
+                      <span class="ui-table__spinner" aria-hidden="true"></span>
+                    }
                     {{ actionLabel() }}
                   </button>
                 }
@@ -213,6 +237,26 @@ export interface UiSort {
       border-color: var(--bad-soft);
       background: var(--bad-soft);
     }
+    .ui-table__action:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .ui-table__spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: -1px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      animation: ui-table-spin 0.7s linear infinite;
+    }
+    @keyframes ui-table-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
     .ui-table__loading {
       display: grid;
       gap: 10px;
@@ -268,6 +312,8 @@ export class UiTableComponent {
   readonly actions = input<readonly UiTableRowAction[]>([]);
   /** Column header label when `actions` are provided. */
   readonly actionsLabel = input('Actions');
+  /** Row ids (matching each row's `id` field) whose action buttons show a spinner and are disabled. */
+  readonly busyRowIds = input<ReadonlySet<string>>(new Set<string>());
 
   /** Emits the new sort whenever a sortable header is activated. */
   readonly sortChange = output<UiSort>();
@@ -310,6 +356,12 @@ export class UiTableComponent {
   moneyValue(column: UiColumn, row: Record<string, unknown>): number | null {
     const val = row[column.key];
     return typeof val === 'number' ? val : null;
+  }
+
+  /** True when the row's `id` is currently processing an action. */
+  isRowBusy(row: Record<string, unknown>): boolean {
+    const ids = this.busyRowIds();
+    return ids.size > 0 && ids.has(String(row['id']));
   }
 
   ariaSort(column: UiColumn): string | null {

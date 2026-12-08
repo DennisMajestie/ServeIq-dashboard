@@ -354,6 +354,8 @@ export class StaffPinDialogComponent {
                       icon="key"
                       variant="warning"
                       size="sm"
+                      [disabled]="resettingIds().has(user.id)"
+                      [loading]="resettingIds().has(user.id)"
                       (click)="resetPin(user)"
                       >Reset PIN</app-ui-button
                     >
@@ -362,6 +364,8 @@ export class StaffPinDialogComponent {
                       [icon]="user.isActive === false ? 'refresh' : 'power'"
                       [variant]="user.isActive === false ? 'success' : 'danger'"
                       size="sm"
+                      [disabled]="togglingIds().has(user.id)"
+                      [loading]="togglingIds().has(user.id)"
                       (click)="toggleStatus(user)"
                     >
                       {{ user.isActive === false ? 'Reactivate' : 'Deactivate' }}
@@ -371,6 +375,8 @@ export class StaffPinDialogComponent {
                       icon="trash"
                       variant="danger"
                       size="sm"
+                      [disabled]="deletingIds().has(user.id)"
+                      [loading]="deletingIds().has(user.id)"
                       (click)="deleteWaiter(user)"
                       >Delete</app-ui-button
                     >
@@ -413,6 +419,9 @@ export class StaffComponent implements OnInit {
   readonly search = signal('');
   readonly staff = signal<readonly User[]>([]);
   readonly isLoading = signal(true);
+  readonly resettingIds = signal<ReadonlySet<string>>(new Set<string>());
+  readonly togglingIds = signal<ReadonlySet<string>>(new Set<string>());
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set<string>());
   readonly filteredWaiters = computed(() => {
     const query = this.search().toLowerCase().trim();
     return query
@@ -468,6 +477,7 @@ export class StaffComponent implements OnInit {
       confirmLabel: 'Reset PIN',
     },
   ): void {
+    if (this.resettingIds().has(user.id)) return;
     const data: StaffResetPinDialogData = {
       ...prompt,
       message: `Enter a new 4-digit PIN for ${user.fullName}.`,
@@ -475,12 +485,25 @@ export class StaffComponent implements OnInit {
     this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
       const pin = typeof value === 'string' ? value : '';
       if (!isValidStaffPin(pin)) return;
+      this.resettingIds.update((set) => new Set(set).add(user.id));
       this.api.resetStaffPin(user.id, pin).subscribe({
         next: () => {
           this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
+          this.resettingIds.update((set) => {
+            const next = new Set(set);
+            next.delete(user.id);
+            return next;
+          });
           this.dialogs.open(StaffPinDialogComponent, { pin });
         },
-        error: () => this.toasts.toast('Could not reset PIN', { warn: true }),
+        error: () => {
+          this.resettingIds.update((set) => {
+            const next = new Set(set);
+            next.delete(user.id);
+            return next;
+          });
+          this.toasts.toast('Could not reset PIN', { warn: true });
+        },
       });
     });
   }
@@ -491,6 +514,7 @@ export class StaffComponent implements OnInit {
   }
 
   deactivateWaiter(user: User): void {
+    if (this.togglingIds().has(user.id)) return;
     void this.dialogs
       .confirm({
         title: 'Deactivate staff member?',
@@ -500,19 +524,34 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed) return;
+        if (this.togglingIds().has(user.id)) return;
+        this.togglingIds.update((set) => new Set(set).add(user.id));
         this.api.deactivateUser(user.id).subscribe({
           next: () => {
             this.staff.update((list) =>
               list.map((u) => (u.id === user.id ? { ...u, isActive: false } : u)),
             );
+            this.togglingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
             this.resetPin(user, { title: 'Reset PIN?', confirmLabel: 'Reset PIN' });
           },
-          error: () => this.toasts.toast('Deactivation failed', { warn: true }),
+          error: () => {
+            this.togglingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
+            this.toasts.toast('Deactivation failed', { warn: true });
+          },
         });
       });
   }
 
   reactivateWaiter(user: User): void {
+    if (this.togglingIds().has(user.id)) return;
     void this.dialogs
       .confirm({
         title: 'Reactivate staff member?',
@@ -521,19 +560,34 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed) return;
+        if (this.togglingIds().has(user.id)) return;
+        this.togglingIds.update((set) => new Set(set).add(user.id));
         this.api.reactivateUser(user.id).subscribe({
           next: () => {
             this.staff.update((list) =>
               list.map((u) => (u.id === user.id ? { ...u, isActive: true } : u)),
             );
+            this.togglingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
             this.resetPin(user, { title: 'Generate New PIN?', confirmLabel: 'Generate PIN' });
           },
-          error: () => this.toasts.toast('Reactivation failed', { warn: true }),
+          error: () => {
+            this.togglingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
+            this.toasts.toast('Reactivation failed', { warn: true });
+          },
         });
       });
   }
 
   deleteWaiter(user: User): void {
+    if (this.deletingIds().has(user.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete staff member?',
@@ -543,12 +597,27 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed) return;
+        if (this.deletingIds().has(user.id)) return;
+        this.deletingIds.update((set) => new Set(set).add(user.id));
         this.api.deleteWaiter(user.id).subscribe({
-          next: () => this.staff.update((list) => list.filter((u) => u.id !== user.id)),
-          error: (err) =>
+          next: () => {
+            this.staff.update((list) => list.filter((u) => u.id !== user.id));
+            this.deletingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
+          },
+          error: (err) => {
+            this.deletingIds.update((set) => {
+              const next = new Set(set);
+              next.delete(user.id);
+              return next;
+            });
             this.toasts.toast(showApiErrorToast(err, 'Could not delete staff member'), {
               warn: true,
-            }),
+            });
+          },
         });
       });
   }

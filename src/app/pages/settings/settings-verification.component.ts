@@ -17,14 +17,23 @@ import { SettingsFormService } from './settings-form.service';
         @if (verified()) {
           <app-ui-badge tone="good">Verified</app-ui-badge>
         } @else {
-          <app-ui-button variant="secondary" [disabled]="sending()" (click)="send()">
+          <app-ui-button
+            variant="secondary"
+            [disabled]="sending()"
+            [loading]="sending()"
+            (click)="send()"
+          >
             {{ sending() ? 'Sending...' : 'Send Code' }}
           </app-ui-button>
           @if (sent()) {
             <app-ui-form-field label="Verification code" for="ver-code">
               <app-ui-input id="ver-code" [value]="code()" (valueChange)="code.set($event)" />
             </app-ui-form-field>
-            <app-ui-button [disabled]="settings.verifying() || !code()" (click)="verify()">
+            <app-ui-button
+              [disabled]="settings.verifying() || !code()"
+              [loading]="settings.verifying()"
+              (click)="verify()"
+            >
               {{ settings.verifying() ? 'Verifying...' : 'Verify' }}
             </app-ui-button>
           }

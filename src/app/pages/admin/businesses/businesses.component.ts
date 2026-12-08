@@ -7,6 +7,7 @@ import {
   AuthService,
   SubscriptionFilter,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { BadgeTone, UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { DialogService } from '../../../ui/dialog.service';
@@ -134,10 +135,22 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                     <td class="num">{{ biz.branches?.length || 0 }}</td>
                     <td (click)="$event.stopPropagation()">
                       <div class="row-actions">
-                        <app-ui-button variant="ghost" size="sm" (click)="openDashboard(biz)">
+                        <app-ui-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="openDashboard(biz)"
+                          [loading]="impersonatingId() === biz.name"
+                          [disabled]="impersonatingId() === biz.name"
+                        >
                           Impersonate
                         </app-ui-button>
-                        <app-ui-button variant="ghost" size="sm" (click)="toggleActive(biz)">
+                        <app-ui-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="toggleActive(biz)"
+                          [loading]="busyIds().has(biz.id)"
+                          [disabled]="busyIds().has(biz.id)"
+                        >
                           {{ isBizActive(biz) ? 'Deactivate' : 'Activate' }}
                         </app-ui-button>
                         @if (subStatus(biz) === 'expired' || subStatus(biz) === 'past_due') {
@@ -145,6 +158,8 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                             variant="secondary"
                             size="sm"
                             (click)="extendSubscription(biz)"
+                            [loading]="busyIds().has(biz.id)"
+                            [disabled]="busyIds().has(biz.id)"
                           >
                             Extend
                           </app-ui-button>
@@ -302,6 +317,7 @@ export class BusinessesComponent implements OnInit {
   readonly stats = signal<AdminStats | null>(null);
   readonly subFilter = signal<SubscriptionFilter>('all');
   readonly impersonatingId = signal<string | null>(null);
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly filteredBusinesses = computed(() => {
     const list = this.businesses();
@@ -388,13 +404,17 @@ export class BusinessesComponent implements OnInit {
 
   toggleActive(biz: AdminBusiness): void {
     const newActiveState = !this.isBizActive(biz);
-    this.adminApi.toggleBusinessActive(biz.id, newActiveState).subscribe({
-      next: (updated) => {
-        this.businesses.update((list) =>
-          list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
-        );
-      },
-    });
+    this.busyIds.update((s) => new Set(s).add(biz.id));
+    this.adminApi
+      .toggleBusinessActive(biz.id, newActiveState)
+      .pipe(finalize(() => this.clearBusy(biz.id)))
+      .subscribe({
+        next: (updated) => {
+          this.businesses.update((list) =>
+            list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+          );
+        },
+      });
   }
 
   openDashboard(biz: AdminBusiness): void {
@@ -407,17 +427,31 @@ export class BusinessesComponent implements OnInit {
   }
 
   extendSubscription(biz: AdminBusiness): void {
+    // Guard against concurrent subscription extensions for the same business (double-click).
+    if (this.busyIds().has(biz.id)) return;
     const days = 30;
-    this.adminApi.extendSubscription(biz.id, days).subscribe({
-      next: () => {
-        this.businesses.update((list) =>
-          list.map((b) =>
-            b.id === biz.id
-              ? { ...b, subscription_status: 'active', subscriptionStatus: 'active' }
-              : b,
-          ),
-        );
-      },
+    this.busyIds.update((s) => new Set(s).add(biz.id));
+    this.adminApi
+      .extendSubscription(biz.id, days)
+      .pipe(finalize(() => this.clearBusy(biz.id)))
+      .subscribe({
+        next: () => {
+          this.businesses.update((list) =>
+            list.map((b) =>
+              b.id === biz.id
+                ? { ...b, subscription_status: 'active', subscriptionStatus: 'active' }
+                : b,
+            ),
+          );
+        },
+      });
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

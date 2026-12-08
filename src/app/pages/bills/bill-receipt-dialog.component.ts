@@ -35,6 +35,7 @@ interface ReceiptItem {
             size="sm"
             aria-label="Copy full ID"
             title="Copy full ID"
+            [loading]="copying()"
             (click)="copyId()"
           >
             {{ copied() ? 'Copied' : 'Copy' }}
@@ -185,6 +186,7 @@ export class BillReceiptDialogComponent {
       : this.fullBillId;
 
   readonly copied = signal(false);
+  readonly copying = signal(false);
 
   private readonly allItems = computed<ReceiptItem[]>(() =>
     (this.bill.orderItems || []).map((item: any) => ({
@@ -202,12 +204,16 @@ export class BillReceiptDialogComponent {
   }
 
   async copyId(): Promise<void> {
+    if (this.copying()) return;
+    this.copying.set(true);
     try {
       await navigator.clipboard.writeText(this.fullBillId);
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1500);
     } catch {
       this.copied.set(false);
+    } finally {
+      this.copying.set(false);
     }
   }
 

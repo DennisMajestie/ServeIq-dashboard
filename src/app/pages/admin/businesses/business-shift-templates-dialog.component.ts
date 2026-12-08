@@ -7,6 +7,7 @@ import {
   ShiftTemplate,
   ShiftType,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiCheckboxComponent } from '../../../ui/checkbox.component';
@@ -69,7 +70,12 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
                 <app-ui-button variant="ghost" size="sm" (click)="editTemplate(tpl)">
                   Edit
                 </app-ui-button>
-                <app-ui-button variant="danger" size="sm" (click)="deleteTemplate(tpl)">
+                <app-ui-button
+                  variant="danger"
+                  size="sm"
+                  [loading]="deletingIds().has(tpl.id)"
+                  (click)="deleteTemplate(tpl)"
+                >
                   Delete
                 </app-ui-button>
               </div>
@@ -241,6 +247,7 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
   readonly editing = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly isSaving = signal(false);
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
 
   readonly name = signal('');
   readonly type = signal<ShiftType>('morning');
@@ -342,6 +349,8 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
   }
 
   async deleteTemplate(template: ShiftTemplate): Promise<void> {
+    // Guard against concurrent deletes for the same template (double-click).
+    if (this.deletingIds().has(template.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Template?',
       message: `This will delete "${template.name}".`,
@@ -350,15 +359,28 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
+    if (this.deletingIds().has(template.id)) return;
+    this.deletingIds.update((s) => new Set(s).add(template.id));
 
-    this.adminApi.deleteBusinessShiftTemplate(this.data.business.id, template.id).subscribe({
-      next: () => {
-        this.loadTemplates();
-        this.toasts.toast('Template Deleted');
-      },
-      error: () => {
-        this.toasts.toast('Failed to delete template', { warn: true });
-      },
+    this.adminApi
+      .deleteBusinessShiftTemplate(this.data.business.id, template.id)
+      .pipe(finalize(() => this.clearDeleting(template.id)))
+      .subscribe({
+        next: () => {
+          this.loadTemplates();
+          this.toasts.toast('Template Deleted');
+        },
+        error: () => {
+          this.toasts.toast('Failed to delete template', { warn: true });
+        },
+      });
+  }
+
+  private clearDeleting(id: string): void {
+    this.deletingIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

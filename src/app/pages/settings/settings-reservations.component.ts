@@ -93,7 +93,7 @@ import { SettingsFormService } from './settings-form.service';
             />
           </app-ui-form-field>
         </div>
-        <app-ui-button [disabled]="settings.saving()" (click)="save()"
+        <app-ui-button [disabled]="settings.saving()" [loading]="settings.saving()" (click)="save()"
           >Save Reservation Settings</app-ui-button
         >
       </div>

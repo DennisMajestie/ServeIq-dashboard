@@ -37,7 +37,12 @@ import { SettingsFormService } from './settings-form.service';
             (valueChange)="accent.set($event)"
           />
         </app-ui-form-field>
-        <app-ui-button [disabled]="settings.saving()" (click)="save()">Save Branding</app-ui-button>
+        <app-ui-button
+          [disabled]="settings.saving()"
+          [loading]="settings.saving() || settings.uploading()"
+          (click)="save()"
+          >Save Branding</app-ui-button
+        >
       </div>
     </div>
   `,

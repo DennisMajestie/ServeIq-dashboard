@@ -82,7 +82,7 @@ export interface AdDialogData {
 
         <div class="ad-actions">
           <app-ui-button variant="secondary" (click)="close()">Cancel</app-ui-button>
-          <app-ui-button [disabled]="submitting()" (click)="save($event)">
+          <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="save($event)">
             {{ submitting() ? 'Saving...' : 'Save' }}
           </app-ui-button>
         </div>
@@ -316,6 +316,8 @@ export class AdDialogComponent {
                         size="sm"
                         aria-label="Delete"
                         (click)="deleteAd(ad)"
+                        [loading]="busyIds().has(ad.id)"
+                        [disabled]="busyIds().has(ad.id)"
                       >
                         <app-ui-icon name="trash" [size]="15" />
                         Delete
@@ -386,7 +388,7 @@ export class AdsComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   /** Ids of ads with a delete request in flight (double-click guard). */
-  private readonly busyIds = new Set<string>();
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly ads = signal<Ad[]>([]);
   readonly isLoading = signal(true);
@@ -429,7 +431,7 @@ export class AdsComponent implements OnInit {
 
   async deleteAd(ad: Ad): Promise<void> {
     // Guard against concurrent deletes for the same ad (double-click).
-    if (this.busyIds.has(ad.id)) return;
+    if (this.busyIds().has(ad.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Ad',
       message: `Are you sure you want to delete "${ad.title}"? This cannot be undone.`,
@@ -438,17 +440,25 @@ export class AdsComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
-    if (this.busyIds.has(ad.id)) return;
-    this.busyIds.add(ad.id);
+    if (this.busyIds().has(ad.id)) return;
+    this.busyIds.update((set) => new Set(set).add(ad.id));
 
     this.adsApi.remove(ad.id).subscribe({
       next: () => {
-        this.busyIds.delete(ad.id);
+        this.busyIds.update((set) => {
+          const next = new Set(set);
+          next.delete(ad.id);
+          return next;
+        });
         this.ads.update((list) => list.filter((a) => a.id !== ad.id));
         this.toasts.toast('Ad Deleted');
       },
       error: () => {
-        this.busyIds.delete(ad.id);
+        this.busyIds.update((set) => {
+          const next = new Set(set);
+          next.delete(ad.id);
+          return next;
+        });
         this.toasts.toast('Delete Failed', { warn: true });
       },
     });

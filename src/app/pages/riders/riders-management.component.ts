@@ -16,6 +16,7 @@ import {
   RidersApiService,
   showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -428,9 +429,13 @@ export class RiderEditDialogComponent {
               <button
                 type="button"
                 class="online-toggle"
+                [disabled]="busyIds().has(rider.id)"
                 [title]="rider.isOnline ? 'Go offline' : 'Go online'"
                 (click)="toggleOnline(rider)"
               >
+                @if (busyIds().has(rider.id)) {
+                  <span class="online-toggle__spinner" aria-hidden="true"></span>
+                }
                 <app-ui-badge [tone]="rider.isOnline ? 'good' : 'neutral'" [dot]="true">
                   {{ rider.isOnline ? 'Online' : 'Offline' }}
                 </app-ui-badge>
@@ -458,11 +463,20 @@ export class RiderEditDialogComponent {
                   [variant]="rider.isActive ? 'danger' : 'success'"
                   [icon]="rider.isActive ? 'power' : 'refresh'"
                   size="sm"
+                  [disabled]="busyIds().has(rider.id)"
+                  [loading]="busyIds().has(rider.id)"
                   (click)="toggleActive(rider)"
                 >
                   {{ rider.isActive ? 'Deactivate' : 'Activate' }}
                 </app-ui-button>
-                <app-ui-button variant="danger" icon="trash" size="sm" (click)="deleteRider(rider)">
+                <app-ui-button
+                  variant="danger"
+                  icon="trash"
+                  size="sm"
+                  [disabled]="busyIds().has(rider.id)"
+                  [loading]="busyIds().has(rider.id)"
+                  (click)="deleteRider(rider)"
+                >
                   Delete
                 </app-ui-button>
               </div>
@@ -509,6 +523,22 @@ export class RiderEditDialogComponent {
       border: 0;
       padding: 0;
       cursor: pointer;
+    }
+    .online-toggle__spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: middle;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      animation: rider-spin 0.7s linear infinite;
+    }
+    @keyframes rider-spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
     .rider-card__details {
       display: flex;
@@ -564,7 +594,7 @@ export class RidersManagementComponent implements OnInit {
 
   private initialized = false;
   private lastBranchId = '';
-  private readonly togglingIds = new Set<string>();
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     effect(() => {
@@ -624,19 +654,18 @@ export class RidersManagementComponent implements OnInit {
 
   toggleOnline(rider: Rider): void {
     // Guard against concurrent toggles for the same rider (double-click).
-    if (this.togglingIds.has(rider.id)) return;
-    this.togglingIds.add(rider.id);
+    if (this.busyIds().has(rider.id)) return;
+    this.busyIds.update((s) => new Set(s).add(rider.id));
     const next = !rider.isOnline;
-    this.ridersApi.update(rider.id, { isOnline: next }).subscribe({
-      next: () => {
-        this.togglingIds.delete(rider.id);
-        this.loadRiders();
-      },
-      error: (err) => {
-        this.togglingIds.delete(rider.id);
-        this.toasts.toast(showApiErrorToast(err, 'Could not update rider'), { warn: true });
-      },
-    });
+    this.ridersApi
+      .update(rider.id, { isOnline: next })
+      .pipe(finalize(() => this.clearBusy(rider.id)))
+      .subscribe({
+        next: () => this.loadRiders(),
+        error: (err) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not update rider'), { warn: true });
+        },
+      });
   }
 
   editRider(rider: Rider): void {
@@ -667,16 +696,21 @@ export class RidersManagementComponent implements OnInit {
     });
     if (!confirmed) return;
 
-    this.ridersApi.update(rider.id, { isActive: activating }).subscribe({
-      next: () => {
-        this.toasts.toast(`Rider ${activating ? 'Activated' : 'Deactivated'}`);
-        this.loadRiders();
-      },
-      error: (err) => {
-        const msg = err?.serverMessage || err?.error?.message || 'Could not update rider';
-        this.toasts.toast(msg, { warn: true });
-      },
-    });
+    if (this.busyIds().has(rider.id)) return;
+    this.busyIds.update((s) => new Set(s).add(rider.id));
+    this.ridersApi
+      .update(rider.id, { isActive: activating })
+      .pipe(finalize(() => this.clearBusy(rider.id)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast(`Rider ${activating ? 'Activated' : 'Deactivated'}`);
+          this.loadRiders();
+        },
+        error: (err) => {
+          const msg = err?.serverMessage || err?.error?.message || 'Could not update rider';
+          this.toasts.toast(msg, { warn: true });
+        },
+      });
   }
 
   async deleteRider(rider: Rider): Promise<void> {
@@ -689,15 +723,28 @@ export class RidersManagementComponent implements OnInit {
     });
     if (!confirmed) return;
 
-    this.ridersApi.remove(rider.id).subscribe({
-      next: () => {
-        this.riders.update((rs) => rs.filter((r) => r.id !== rider.id));
-        this.toasts.toast('Rider Removed');
-      },
-      error: (err) => {
-        const msg = err?.serverMessage || err?.error?.message || 'Failed to delete rider';
-        this.toasts.toast(msg, { warn: true });
-      },
+    if (this.busyIds().has(rider.id)) return;
+    this.busyIds.update((s) => new Set(s).add(rider.id));
+    this.ridersApi
+      .remove(rider.id)
+      .pipe(finalize(() => this.clearBusy(rider.id)))
+      .subscribe({
+        next: () => {
+          this.riders.update((rs) => rs.filter((r) => r.id !== rider.id));
+          this.toasts.toast('Rider Removed');
+        },
+        error: (err) => {
+          const msg = err?.serverMessage || err?.error?.message || 'Failed to delete rider';
+          this.toasts.toast(msg, { warn: true });
+        },
+      });
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

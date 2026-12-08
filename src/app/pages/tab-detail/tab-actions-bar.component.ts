@@ -8,21 +8,31 @@ import { UiIconComponent } from '../../ui/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="td-actions">
-      <app-ui-button variant="secondary" [disabled]="!canTransfer()" (click)="transfer.emit()">
+      <app-ui-button
+        variant="secondary"
+        [disabled]="!canTransfer()"
+        [loading]="transferPending()"
+        (click)="transfer.emit()"
+      >
         <app-ui-icon name="arrowUp" [size]="14" />
         Transfer
       </app-ui-button>
       @if (canMerge()) {
-        <app-ui-button variant="secondary" [disabled]="!hasOpenTabs()" (click)="merge.emit()">
+        <app-ui-button
+          variant="secondary"
+          [disabled]="!hasOpenTabs()"
+          [loading]="mergePending()"
+          (click)="merge.emit()"
+        >
           <app-ui-icon name="grid" [size]="14" />
           Merge
         </app-ui-button>
       }
-      <app-ui-button variant="danger" (click)="voidTab.emit()">
+      <app-ui-button variant="danger" [loading]="voidPending()" (click)="voidTab.emit()">
         <app-ui-icon name="alert" [size]="14" />
         Void
       </app-ui-button>
-      <app-ui-button (click)="closeTab.emit()">
+      <app-ui-button [loading]="closePending()" (click)="closeTab.emit()">
         <app-ui-icon name="check" [size]="14" />
         Close Tab
       </app-ui-button>
@@ -44,6 +54,10 @@ export class TabActionsBarComponent {
   readonly canTransfer = input(false);
   readonly canMerge = input(false);
   readonly hasOpenTabs = input(false);
+  readonly transferPending = input(false);
+  readonly mergePending = input(false);
+  readonly voidPending = input(false);
+  readonly closePending = input(false);
 
   readonly transfer = output<void>();
   readonly merge = output<void>();

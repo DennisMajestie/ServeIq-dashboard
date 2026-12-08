@@ -66,7 +66,13 @@ export interface RiderPayoutDetailDialogData {
                 <span>
                   <app-money [kobo]="batch.totalKobo" />
                   @if (batch.status === 'pending') {
-                    <app-ui-button size="sm" variant="secondary" (click)="complete(batch)">
+                    <app-ui-button
+                      size="sm"
+                      variant="secondary"
+                      [disabled]="actions.completing().has(batch.id)"
+                      [loading]="actions.completing().has(batch.id)"
+                      (click)="complete(batch)"
+                    >
                       Mark Completed
                     </app-ui-button>
                   }
@@ -93,7 +99,12 @@ export interface RiderPayoutDetailDialogData {
         }
       }
       <div dialog-actions class="rp-detail-actions">
-        <app-ui-button variant="secondary" [disabled]="actions.processing()" (click)="process()">
+        <app-ui-button
+          variant="secondary"
+          [disabled]="actions.processing()"
+          [loading]="actions.processing()"
+          (click)="process()"
+        >
           Process Payout
         </app-ui-button>
         <app-ui-button (click)="close()">Close</app-ui-button>

@@ -89,6 +89,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
               size="sm"
               icon="check"
               [disabled]="busy() || processingGroup()"
+              [loading]="processingGroup()"
               (click)="approve.emit()"
             >
               {{ processingGroup() ? 'Approving...' : 'Approve' }}
@@ -98,6 +99,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
               variant="danger"
               icon="ban"
               [disabled]="busy() || processingGroup()"
+              [loading]="processingGroup()"
               (click)="decline.emit()"
             >
               {{ processingGroup() ? 'Processing...' : 'Decline' }}
@@ -110,6 +112,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
                 variant="success"
                 icon="check"
                 [disabled]="busy() || processingGroup()"
+                [loading]="processingGroup()"
                 (click)="letGo.emit()"
               >
                 {{ processingGroup() ? 'Clearing...' : 'Let it go' }}
@@ -138,6 +141,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
               size="sm"
               icon="card"
               [disabled]="cashProcessing() || cashRemoving()"
+              [loading]="cashProcessing()"
               (click)="cashConfirm.emit()"
             >
               {{ cashProcessing() ? 'Confirming...' : 'Confirm Cash Payment' }}
@@ -147,6 +151,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
               variant="secondary"
               icon="trash"
               [disabled]="cashProcessing() || cashRemoving()"
+              [loading]="cashRemoving()"
               (click)="cashRemove.emit()"
             >
               {{ cashRemoving() ? 'Removing...' : 'Remove' }}

@@ -83,6 +83,7 @@ export interface MergeTab extends Tab {
           <div class="td-page__grid">
             <app-table-order-list
               [orders]="orders()"
+              [busyIds]="removingIds()"
               (addItem)="openAddItemsModal()"
               (remove)="removeOrderItem($event)"
             />
@@ -334,7 +335,7 @@ export class TableDetailComponent implements OnInit {
   }
 
   removeOrderItem(item: OrderItem): void {
-    // The shared table cannot disable a single row's action, so the guard lives here.
+    // Guard against double-submit; the shared table reflects this via `busyRowIds`.
     if (this.removingIds().has(item.id)) return;
     const name = item.menuItemName || item.menu_item_name;
     void this.dialogs

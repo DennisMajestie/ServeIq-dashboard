@@ -52,7 +52,12 @@ import { MoneyComponent } from '../../ui/money.component';
             [value]="discountReason()"
             (input)="discountReason.set($any($event.target).value)"
           />
-          <app-ui-button size="sm" [disabled]="discountKobo() <= 0" (click)="applyDiscount.emit()">
+          <app-ui-button
+            size="sm"
+            [disabled]="discountKobo() <= 0"
+            [loading]="discountPending()"
+            (click)="applyDiscount.emit()"
+          >
             Apply
           </app-ui-button>
         </div>
@@ -136,6 +141,7 @@ export class TabOrderSummaryComponent {
   readonly serviceChargePercent = input(10);
   readonly serviceChargeKobo = input(0);
   readonly totalKobo = input(0);
+  readonly discountPending = input(false);
 
   readonly discountKobo = model(0);
   readonly discountReason = model('');

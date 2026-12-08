@@ -273,7 +273,12 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
             (valueChange)="onBranchValue($event)"
           />
         </div>
-        <app-ui-button variant="secondary" (click)="sendReminders()">
+        <app-ui-button
+          variant="secondary"
+          [disabled]="remindersSending()"
+          [loading]="remindersSending()"
+          (click)="sendReminders()"
+        >
           Send Reminders
         </app-ui-button>
         <app-ui-button (click)="openWalkinForm()">
@@ -402,6 +407,8 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                           variant="success"
                           icon="check"
                           size="sm"
+                          [disabled]="busyIds().has(r.id)"
+                          [loading]="busyIds().has(r.id)"
                           (click)="confirmReservation(r)"
                         >
                           Confirm
@@ -410,6 +417,8 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                           variant="primary"
                           icon="user"
                           size="sm"
+                          [disabled]="busyIds().has(r.id)"
+                          [loading]="busyIds().has(r.id)"
                           (click)="seatReservation(r)"
                         >
                           Seat
@@ -424,6 +433,8 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                           variant="warning"
                           icon="alert"
                           size="sm"
+                          [disabled]="busyIds().has(r.id)"
+                          [loading]="busyIds().has(r.id)"
                           (click)="markNoShow(r)"
                         >
                           No-show
@@ -432,6 +443,8 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
                           variant="danger"
                           icon="close"
                           size="sm"
+                          [disabled]="busyIds().has(r.id)"
+                          [loading]="busyIds().has(r.id)"
                           (click)="cancelReservation(r)"
                         >
                           Cancel
@@ -557,8 +570,8 @@ export class ReservationsComponent implements OnInit {
 
   private initialized = false;
   private lastShellBranch = '';
-  private readonly busyIds = new Set<string>();
-  private remindersSending = false;
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
+  readonly remindersSending = signal(false);
 
   constructor() {
     effect(() => {
@@ -681,7 +694,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   async seatReservation(r: Reservation): Promise<void> {
-    if (this.busyIds.has(r.id)) return;
+    if (this.busyIds().has(r.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Seat guest',
       message: `Seat ${r.customerName} now? This opens a tab for their table.`,
@@ -689,16 +702,16 @@ export class ReservationsComponent implements OnInit {
       cancelLabel: 'Cancel',
     });
     if (!confirmed) return;
-    if (this.busyIds.has(r.id)) return;
-    this.busyIds.add(r.id);
+    if (this.busyIds().has(r.id)) return;
+    this.busyIds.update((s) => new Set(s).add(r.id));
     try {
       await firstValueFrom(this.reservationsApi.seat(r.id));
-      this.busyIds.delete(r.id);
       this.toasts.toast('Guest seated — A tab has been opened');
       void this.load();
     } catch (err: unknown) {
-      this.busyIds.delete(r.id);
       this.toasts.toast(showApiErrorToast(err, 'Could not seat guest'), { warn: true });
+    } finally {
+      this.clearBusy(r.id);
     }
   }
 
@@ -708,19 +721,27 @@ export class ReservationsComponent implements OnInit {
     reason?: string,
   ): Promise<void> {
     // Guard against concurrent status changes for the same reservation.
-    if (this.busyIds.has(r.id)) return;
-    this.busyIds.add(r.id);
+    if (this.busyIds().has(r.id)) return;
+    this.busyIds.update((s) => new Set(s).add(r.id));
     try {
       await firstValueFrom(
         this.reservationsApi.update(r.id, { status, cancellationReason: reason }),
       );
-      this.busyIds.delete(r.id);
       this.toasts.toast('Updated');
       void this.load();
     } catch (err: unknown) {
-      this.busyIds.delete(r.id);
       this.toasts.toast(showApiErrorToast(err, 'Update failed'), { warn: true });
+    } finally {
+      this.clearBusy(r.id);
     }
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
+    });
   }
 
   openWalkinForm(): void {
@@ -733,15 +754,15 @@ export class ReservationsComponent implements OnInit {
   }
 
   async sendReminders(): Promise<void> {
-    if (this.remindersSending) return;
-    this.remindersSending = true;
+    if (this.remindersSending()) return;
+    this.remindersSending.set(true);
     try {
       const res = await firstValueFrom(this.reservationsApi.sendReminders());
       this.toasts.toast(`Reminders sent — ${res?.sent ?? 0} notification(s)`);
     } catch (err: unknown) {
       this.toasts.toast(showApiErrorToast(err, 'Could not send reminders'), { warn: true });
     } finally {
-      this.remindersSending = false;
+      this.remindersSending.set(false);
     }
   }
 }

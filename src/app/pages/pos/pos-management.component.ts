@@ -219,6 +219,7 @@ export class PosTerminalDialogComponent {
                           variant="secondary"
                           icon="edit"
                           [disabled]="isTerminalBusy(terminal.id)"
+                          [loading]="isTerminalBusy(terminal.id)"
                           (click)="editTerminal(terminal)"
                           >Edit</app-ui-button
                         >
@@ -227,6 +228,7 @@ export class PosTerminalDialogComponent {
                           variant="danger"
                           icon="trash"
                           [disabled]="isTerminalBusy(terminal.id)"
+                          [loading]="isTerminalBusy(terminal.id)"
                           (click)="deleteTerminal(terminal)"
                           >Delete</app-ui-button
                         >

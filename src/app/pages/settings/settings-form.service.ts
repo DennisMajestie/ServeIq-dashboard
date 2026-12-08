@@ -36,6 +36,7 @@ export class SettingsFormService {
   readonly kdsEnabled = signal(false);
   readonly kdsBranch = signal('');
   readonly saving = signal(false);
+  readonly uploading = signal(false);
   readonly kdsLoading = signal(false);
   readonly sendingCode = signal(false);
   readonly verifying = signal(false);
@@ -165,12 +166,18 @@ export class SettingsFormService {
   }
 
   saveBranchSettings(id: string, settings: any, success: string): void {
-    if (!id) return;
-    this.branchesApi.updateSettings(id, settings).subscribe({
-      next: () => this.toasts.toast(success),
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not save branch settings'), { warn: true }),
-    });
+    if (!id || this.saving()) return;
+    this.saving.set(true);
+    this.branchesApi
+      .updateSettings(id, settings)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => this.toasts.toast(success),
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not save branch settings'), {
+            warn: true,
+          }),
+      });
   }
 
   loadBranch(id: string, onLoad: (branch: Branch) => void): void {
@@ -232,10 +239,15 @@ export class SettingsFormService {
   }
 
   uploadLogo(file: File, done: (url: string) => void): void {
-    this.uploads.uploadFile(file).subscribe({
-      next: (result) => done(result.url),
-      error: (err) => this.warn(err, 'Could not upload logo. Branding was not saved.'),
-    });
+    if (this.uploading()) return;
+    this.uploading.set(true);
+    this.uploads
+      .uploadFile(file)
+      .pipe(finalize(() => this.uploading.set(false)))
+      .subscribe({
+        next: (result) => done(result.url),
+        error: (err) => this.warn(err, 'Could not upload logo. Branding was not saved.'),
+      });
   }
 
   createWaiter(payload: any, done: () => void): void {
@@ -300,14 +312,19 @@ export class SettingsFormService {
   }
 
   updatePassword(password: string, done: () => void): void {
-    this.users.updateMe({ password } as any).subscribe({
-      next: () => {
-        this.toasts.toast('Password updated');
-        done();
-      },
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not update password'), { warn: true }),
-    });
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.users
+      .updateMe({ password } as any)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Password updated');
+          done();
+        },
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not update password'), { warn: true }),
+      });
   }
 
   sendCode(done: () => void): void {

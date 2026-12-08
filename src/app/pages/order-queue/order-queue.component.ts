@@ -53,7 +53,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       </div>
       <div class="oq-head-actions">
         <app-ui-button variant="secondary" (click)="goBack()">Dashboard</app-ui-button>
-        <app-ui-button [disabled]="isRefreshing()" (click)="refreshAll()">Refresh</app-ui-button>
+        <app-ui-button [disabled]="isRefreshing()" [loading]="isRefreshing()" (click)="refreshAll()"
+          >Refresh</app-ui-button
+        >
       </div>
     </div>
 

@@ -118,7 +118,14 @@ export class AuditPayloadDialogComponent {
           />
         </app-ui-form-field>
 
-        <app-ui-button variant="secondary" (click)="reset()">Reset</app-ui-button>
+        <app-ui-button
+          variant="secondary"
+          (click)="reset()"
+          [disabled]="isLoading()"
+          [loading]="isLoading()"
+        >
+          Reset
+        </app-ui-button>
       </div>
     </section>
 

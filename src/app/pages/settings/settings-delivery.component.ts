@@ -49,7 +49,7 @@ import { SettingsFormService } from './settings-form.service';
             (valueChange)="payout.set($event)"
           />
         </app-ui-form-field>
-        <app-ui-button [disabled]="settings.saving()" (click)="save()"
+        <app-ui-button [disabled]="settings.saving()" [loading]="settings.saving()" (click)="save()"
           >Save Delivery Settings</app-ui-button
         >
       </div>

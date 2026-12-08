@@ -85,7 +85,11 @@ export interface PaymentProviderDialogData {
 
         <div class="pp-actions">
           <app-ui-button variant="secondary" (click)="close(false)">Cancel</app-ui-button>
-          <app-ui-button [disabled]="submitting()" (click)="submit($event)">
+          <app-ui-button
+            [disabled]="submitting()"
+            [loading]="submitting()"
+            (click)="submit($event)"
+          >
             {{ submitting() ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Provider' }}
           </app-ui-button>
         </div>
@@ -312,6 +316,8 @@ export class PaymentProviderDialogComponent {
                         size="sm"
                         [attr.aria-label]="isActive(p) ? 'Deactivate' : 'Activate'"
                         (click)="toggleActive(p)"
+                        [loading]="busyIds().has(p.id)"
+                        [disabled]="busyIds().has(p.id)"
                       >
                         {{ isActive(p) ? 'Deactivate' : 'Activate' }}
                       </app-ui-button>
@@ -329,6 +335,8 @@ export class PaymentProviderDialogComponent {
                         size="sm"
                         aria-label="Delete"
                         (click)="remove(p)"
+                        [loading]="busyIds().has(p.id)"
+                        [disabled]="busyIds().has(p.id)"
                       >
                         <app-ui-icon name="trash" [size]="15" />
                         Delete
@@ -393,7 +401,7 @@ export class PaymentProvidersComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
-  private readonly busyIds = new Set<string>();
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly providers = signal<AdminPaymentProvider[]>([]);
   readonly isLoading = signal(true);
@@ -432,11 +440,11 @@ export class PaymentProvidersComponent implements OnInit {
 
   toggleActive(p: AdminPaymentProvider): void {
     // Guard against concurrent toggles for the same provider (double-click).
-    if (this.busyIds.has(p.id)) return;
-    this.busyIds.add(p.id);
+    if (this.busyIds().has(p.id)) return;
+    this.busyIds.update((s) => new Set(s).add(p.id));
     this.adminApi
       .updatePaymentProvider(p.id, { is_active: !this.isActive(p) })
-      .pipe(finalize(() => this.busyIds.delete(p.id)))
+      .pipe(finalize(() => this.clearBusy(p.id)))
       .subscribe({
         next: () => {
           this.load();
@@ -449,7 +457,7 @@ export class PaymentProvidersComponent implements OnInit {
 
   async remove(p: AdminPaymentProvider): Promise<void> {
     // Guard against concurrent deletes for the same provider (double-click).
-    if (this.busyIds.has(p.id)) return;
+    if (this.busyIds().has(p.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete provider?',
       message: `"${p.label}" will be removed from the platform. Branches that configured it keep their keys but it will no longer be available for new branches.`,
@@ -458,19 +466,28 @@ export class PaymentProvidersComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
-    if (this.busyIds.has(p.id)) return;
-    this.busyIds.add(p.id);
+    if (this.busyIds().has(p.id)) return;
+    this.busyIds.update((s) => new Set(s).add(p.id));
 
-    this.adminApi.deletePaymentProvider(p.id).subscribe({
-      next: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Provider Deleted');
-        this.load();
-      },
-      error: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Delete Failed', { warn: true });
-      },
+    this.adminApi
+      .deletePaymentProvider(p.id)
+      .pipe(finalize(() => this.clearBusy(p.id)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Provider Deleted');
+          this.load();
+        },
+        error: () => {
+          this.toasts.toast('Delete Failed', { warn: true });
+        },
+      });
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

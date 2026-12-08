@@ -57,6 +57,7 @@ export interface TabQuantityChange {
                         size="sm"
                         aria-label="Decrease quantity"
                         [disabled]="(item.quantity || 1) <= 1"
+                        [loading]="qtyPendingIds().has(item.id)"
                         (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) - 1 })"
                       >
                         −
@@ -72,6 +73,7 @@ export interface TabQuantityChange {
                         variant="secondary"
                         size="sm"
                         aria-label="Increase quantity"
+                        [loading]="qtyPendingIds().has(item.id)"
                         (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) + 1 })"
                       >
                         +
@@ -93,6 +95,7 @@ export interface TabQuantityChange {
                         variant="danger"
                         size="sm"
                         aria-label="Remove item"
+                        [loading]="removingIds().has(item.id)"
                         (click)="remove.emit(item)"
                       >
                         <app-ui-icon name="trash" [size]="14" />
@@ -188,6 +191,10 @@ export class TabOrdersTableComponent {
   readonly orders = input<readonly OrderItem[]>([]);
   readonly trackingCode = input<string | null | undefined>(null);
   readonly addDisabled = input(false);
+  /** Order item ids with a quantity update request in flight. */
+  readonly qtyPendingIds = input<ReadonlySet<string>>(new Set());
+  /** Order item ids with a remove request in flight. */
+  readonly removingIds = input<ReadonlySet<string>>(new Set());
 
   readonly addItems = output<void>();
   readonly qtyChange = output<TabQuantityChange>();

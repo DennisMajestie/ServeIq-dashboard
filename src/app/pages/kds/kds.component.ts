@@ -4,6 +4,7 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  WritableSignal,
   computed,
   inject,
   signal,
@@ -161,12 +162,19 @@ interface DoneItem {
                 <strong>{{ station.name }}</strong>
                 <span class="muted">{{ itemCount(station) }} items</span>
                 @if (anyAcceptable(station)) {
-                  <app-ui-button size="sm" variant="secondary" (click)="acceptAllStation(station)"
+                  <app-ui-button
+                    size="sm"
+                    variant="secondary"
+                    [loading]="acceptingStations().has(station.name)"
+                    (click)="acceptAllStation(station)"
                     >Accept All</app-ui-button
                   >
                 }
                 @if (anyBumpable(station)) {
-                  <app-ui-button size="sm" (click)="bumpAllStation(station)"
+                  <app-ui-button
+                    size="sm"
+                    [loading]="bumpingStations().has(station.name)"
+                    (click)="bumpAllStation(station)"
                     >Bump All</app-ui-button
                   >
                 }
@@ -185,12 +193,21 @@ interface DoneItem {
                         <span class="muted">{{ item.notes }}</span>
                       }
                       @if (canAccept(item)) {
-                        <app-ui-button size="sm" variant="secondary" (click)="acceptItem(item)"
+                        <app-ui-button
+                          size="sm"
+                          variant="secondary"
+                          [loading]="acceptingIds().has(item.id)"
+                          (click)="acceptItem(item)"
                           >Accept</app-ui-button
                         >
                       }
                       @if (canBump(item)) {
-                        <app-ui-button size="sm" (click)="bumpItem(item)">Bump</app-ui-button>
+                        <app-ui-button
+                          size="sm"
+                          [loading]="bumpingIds().has(item.id)"
+                          (click)="bumpItem(item)"
+                          >Bump</app-ui-button
+                        >
                       }
                       @if (remainingSeconds(item)) {
                         <span
@@ -320,6 +337,10 @@ export class KdsComponent implements OnInit, OnDestroy {
   readonly muted = signal(localStorage.getItem('kds_muted') === 'true');
   readonly kdsEnabled = signal(true);
   readonly activeChefId = signal('');
+  readonly acceptingIds = signal<ReadonlySet<string>>(new Set<string>());
+  readonly bumpingIds = signal<ReadonlySet<string>>(new Set<string>());
+  readonly acceptingStations = signal<ReadonlySet<string>>(new Set<string>());
+  readonly bumpingStations = signal<ReadonlySet<string>>(new Set<string>());
   private branchId = localStorage.getItem('branchId') || '';
   private poll: ReturnType<typeof setInterval> | null = null;
   private tick: ReturnType<typeof setInterval> | null = null;
@@ -529,48 +550,74 @@ export class KdsComponent implements OnInit, OnDestroy {
   }
 
   acceptItem(item: OrderGroupItem): void {
+    if (this.acceptingIds().has(item.id)) return;
+    this.trackBusy(this.acceptingIds, item.id, true);
     void this.promptPrepTime(1).then((seconds) => {
-      if (seconds == null) return;
+      if (seconds == null) {
+        this.trackBusy(this.acceptingIds, item.id, false);
+        return;
+      }
       this.api.acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds }).subscribe({
-        next: () => this.refreshAll(),
-        error: () => this.loadAll(),
+        next: () => {
+          this.trackBusy(this.acceptingIds, item.id, false);
+          this.refreshAll();
+        },
+        error: () => {
+          this.trackBusy(this.acceptingIds, item.id, false);
+          this.loadAll();
+        },
       });
     });
   }
 
   acceptAllStation(station: Station): void {
+    if (this.acceptingStations().has(station.name)) return;
     const items = station.groups.flatMap((group) =>
       group.items.filter((item) => this.canAccept(item)),
     );
     if (!items.length) return;
+    this.trackBusy(this.acceptingStations, station.name, true);
     void this.promptPrepTime(items.length).then((seconds) => {
-      if (seconds == null) return;
+      if (seconds == null) {
+        this.trackBusy(this.acceptingStations, station.name, false);
+        return;
+      }
       this.executeBatched(
         items.map(
           (item) => () =>
             this.api.acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds }),
         ),
+        () => this.trackBusy(this.acceptingStations, station.name, false),
       );
     });
   }
 
   bumpItem(item: OrderGroupItem): void {
+    if (this.bumpingIds().has(item.id)) return;
     const group = this.preparing().find((candidate) =>
       candidate.items.some((i) => i.id === item.id),
     );
+    this.trackBusy(this.bumpingIds, item.id, true);
     this.api.bumpOrder(item.id).subscribe({
       next: () => {
+        this.trackBusy(this.bumpingIds, item.id, false);
         this.addDone(item, group?.tableNumber ?? '');
         this.refreshAll();
       },
-      error: () => this.loadAll(),
+      error: () => {
+        this.trackBusy(this.bumpingIds, item.id, false);
+        this.loadAll();
+      },
     });
   }
 
   bumpAllStation(station: Station): void {
+    if (this.bumpingStations().has(station.name)) return;
     const items = station.groups.flatMap((group) =>
       group.items.filter((item) => this.canBump(item)),
     );
+    if (!items.length) return;
+    this.trackBusy(this.bumpingStations, station.name, true);
     this.executeBatched(
       items.map((item) => {
         const group = this.preparing().find((candidate) =>
@@ -579,12 +626,14 @@ export class KdsComponent implements OnInit, OnDestroy {
         return () =>
           this.api.bumpOrder(item.id).pipe(tap(() => this.addDone(item, group?.tableNumber ?? '')));
       }),
+      () => this.trackBusy(this.bumpingStations, station.name, false),
     );
   }
 
-  private executeBatched(calls: readonly (() => unknown)[]): void {
+  private executeBatched(calls: readonly (() => unknown)[], onDone?: () => void): void {
     const run = (index: number): void => {
       if (index >= calls.length) {
+        onDone?.();
         this.refreshAll();
         return;
       }
@@ -601,6 +650,15 @@ export class KdsComponent implements OnInit, OnDestroy {
       }
     };
     run(0);
+  }
+
+  private trackBusy(ids: WritableSignal<ReadonlySet<string>>, id: string, busy: boolean): void {
+    ids.update((current) => {
+      const next = new Set(current);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   private addDone(item: OrderGroupItem, tableNumber: string): void {

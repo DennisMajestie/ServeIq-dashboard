@@ -16,6 +16,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -278,7 +279,9 @@ export interface InventoryRestockDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()">Restock</app-ui-button>
+        <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit()"
+          >Restock</app-ui-button
+        >
       </div>
     </app-ui-dialog>
   `,
@@ -302,12 +305,14 @@ export class InventoryRestockDialogComponent {
   readonly cost = signal('');
   readonly barcode = signal('');
   readonly error = signal('');
+  readonly submitting = signal(false);
 
   close(value: MenuItem | undefined): void {
     this.ref.close(value);
   }
 
   submit(): void {
+    if (this.submitting()) return;
     const quantity = Number(this.quantity());
     if (!(quantity > 0)) {
       this.error.set('Quantity must be greater than zero.');
@@ -318,10 +323,14 @@ export class InventoryRestockDialogComponent {
       cost_price_kobo: Math.round(Number(this.cost()) * 100),
       barcode: this.barcode() || undefined,
     };
-    this.api.restock(this.data.item.id, payload).subscribe({
-      next: (item) => this.close(item),
-      error: () => this.error.set('Could not restock item.'),
-    });
+    this.submitting.set(true);
+    this.api
+      .restock(this.data.item.id, payload)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: (item) => this.close(item),
+        error: () => this.error.set('Could not restock item.'),
+      });
   }
 }
 
@@ -410,7 +419,9 @@ export interface InventoryTrackingDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()">Start Tracking</app-ui-button>
+        <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit()"
+          >Start Tracking</app-ui-button
+        >
       </div>
     </app-ui-dialog>
   `,
@@ -433,18 +444,21 @@ export class InventoryTrackingDialogComponent {
   readonly qty = signal('0');
   readonly reorder = signal('0');
   readonly error = signal('');
+  readonly submitting = signal(false);
 
   close(value: MenuItem | undefined): void {
     this.ref.close(value);
   }
 
   submit(): void {
+    if (this.submitting()) return;
     const quantityInStock = Number(this.qty());
     const reorderLevel = Number(this.reorder());
     if (quantityInStock < 0 || reorderLevel < 0) {
       this.error.set('Values must be zero or more.');
       return;
     }
+    this.submitting.set(true);
     this.api
       .update(this.data.item.id, {
         trackStock: true,
@@ -452,6 +466,7 @@ export class InventoryTrackingDialogComponent {
         reorderLevel,
         costPriceKobo: this.data.item.costPriceKobo ?? 0,
       })
+      .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: (item) => this.close(item),
         error: () => this.error.set('Could not start tracking.'),
@@ -483,7 +498,9 @@ export class InventoryTrackingDialogComponent {
         <app-ui-button variant="secondary" (click)="goTo('/inventory/daily-tally')"
           >Daily Tally</app-ui-button
         >
-        <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
+        <app-ui-button variant="secondary" [loading]="isLoading()" (click)="refresh()"
+          >Refresh</app-ui-button
+        >
         <app-ui-button (click)="openCreateModal()">Add Item</app-ui-button>
       </div>
     </div>
@@ -536,6 +553,8 @@ export class InventoryTrackingDialogComponent {
                 variant="danger"
                 icon="trash"
                 size="sm"
+                [disabled]="deletingIds().has(item.id)"
+                [loading]="deletingIds().has(item.id)"
                 (click)="deleteItem(item)"
                 >Delete</app-ui-button
               >
@@ -634,6 +653,7 @@ export class InventoryComponent implements OnInit {
   readonly untracked = signal<readonly MenuItem[]>([]);
   readonly showUntracked = signal(false);
   readonly isLoading = signal(true);
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
   readonly lowStockOnly = signal(false);
   readonly filteredItems = computed(() =>
     this.lowStockOnly() ? this.items().filter((item) => this.lowStock(item)) : this.items(),
@@ -645,6 +665,7 @@ export class InventoryComponent implements OnInit {
   }
 
   loadInventory(): void {
+    this.isLoading.set(true);
     this.api.getAlerts().subscribe({
       next: (alerts) => {
         this.items.set(alerts ?? []);
@@ -700,6 +721,7 @@ export class InventoryComponent implements OnInit {
   }
 
   deleteItem(item: MenuItem): void {
+    if (this.deletingIds().has(item.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete item?',
@@ -708,12 +730,16 @@ export class InventoryComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.api.removeById(item.id).subscribe({
-          next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
-        });
+        if (!confirmed || this.deletingIds().has(item.id)) return;
+        this.deletingIds.update((ids) => withId(ids, item.id));
+        this.api
+          .removeById(item.id)
+          .pipe(finalize(() => this.deletingIds.update((ids) => withoutId(ids, item.id))))
+          .subscribe({
+            next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
+          });
       });
   }
 
@@ -747,4 +773,14 @@ export class InventoryComponent implements OnInit {
         });
       });
   }
+}
+
+function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(ids).add(id);
+}
+
+function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }

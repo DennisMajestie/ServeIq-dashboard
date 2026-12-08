@@ -24,6 +24,7 @@ type OrderRow = Record<string, unknown> & { readonly id: string };
       <app-ui-table
         [columns]="columns"
         [rows]="rows()"
+        [busyRowIds]="busyIds()"
         actionLabel="Remove"
         emptyTitle="No items in this tab yet."
         (rowAction)="onRemove($event)"
@@ -51,6 +52,7 @@ type OrderRow = Record<string, unknown> & { readonly id: string };
 })
 export class TableOrderListComponent {
   readonly orders = input.required<readonly OrderItem[]>();
+  readonly busyIds = input<ReadonlySet<string>>(new Set<string>());
 
   readonly addItem = output<void>();
   readonly remove = output<OrderItem>();

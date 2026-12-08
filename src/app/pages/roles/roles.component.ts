@@ -54,7 +54,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           @if (selectedRole(); as role) {
             <header>
               <strong>{{ role.name }}</strong>
-              <app-ui-button [disabled]="isOwnerRole() || isSaving()" (click)="saveRole()">
+              <app-ui-button
+                [disabled]="isOwnerRole() || isSaving()"
+                [loading]="isSaving()"
+                (click)="saveRole()"
+              >
                 {{ isSaving() ? 'Saving...' : 'Save Permissions' }}
               </app-ui-button>
             </header>

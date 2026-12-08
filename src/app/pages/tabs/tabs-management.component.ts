@@ -39,7 +39,9 @@ type TabRow = Tab & {
         <p>View and manage all active and recent tabs.</p>
       </div>
       <div class="phead__actions">
-        <app-ui-button variant="secondary" (click)="loadTabs()">Refresh</app-ui-button>
+        <app-ui-button variant="secondary" [loading]="isLoading()" (click)="loadTabs()"
+          >Refresh</app-ui-button
+        >
       </div>
     </div>
 
