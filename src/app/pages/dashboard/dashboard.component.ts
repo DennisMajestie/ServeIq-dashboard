@@ -17,7 +17,9 @@ import {
   PeakEfficiencyEntry,
   PeakHoursEntry,
   ReportsApiService,
+  Table,
   TableVelocityEntry,
+  TablesApiService,
   User,
   UserApiService,
   showApiErrorToast,
@@ -121,9 +123,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             <app-ui-icon name="grid" [size]="16" />
             <span>Active Tables</span>
           </div>
-          <div class="kpi__value num">{{ stats().activeTables }}</div>
+          <div class="kpi__value num">{{ activeTables() }}</div>
           <div class="kpi__foot">
-            <span>of {{ stats().totalTables }} · {{ occupancyPercent() }}% busy</span>
+            <span>of {{ totalTables() }} · {{ occupancyPercent() }}% busy</span>
           </div>
         </article>
 
@@ -455,6 +457,7 @@ export class DashboardComponent implements OnInit {
   private readonly branchService = inject(BranchesApiService);
   private readonly reportsService = inject(ReportsApiService);
   private readonly userApi = inject(UserApiService);
+  private readonly tablesApi = inject(TablesApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchContext = inject(BranchContextService);
@@ -497,8 +500,16 @@ export class DashboardComponent implements OnInit {
 
   readonly waiterPerformance = computed(() => (this.stats().waiterPerformance || []).slice(0, 5));
   readonly recentOrders = computed(() => this.stats().recentOrders || []);
-  readonly activeTables = computed(() => this.stats().activeTables);
-  readonly totalTables = computed(() => this.stats().totalTables);
+  readonly tables = signal<readonly Table[]>([]);
+  readonly tablesLoaded = signal(false);
+  readonly activeTables = computed(() =>
+    this.tablesLoaded()
+      ? this.tables().filter((table) => table.status === 'occupied').length
+      : this.stats().activeTables,
+  );
+  readonly totalTables = computed(() =>
+    this.tablesLoaded() ? this.tables().length : this.stats().totalTables,
+  );
   readonly staffCount = computed(() => (this.stats().waiterPerformance || []).length);
   readonly staffOnDuty = computed(() => this.staffCount());
 
@@ -608,6 +619,7 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.loadStats();
+        this.loadTables();
         this.loadPeakHours();
         this.loadTableVelocity();
         this.loadPeakEfficiency();
@@ -617,6 +629,7 @@ export class DashboardComponent implements OnInit {
   private refreshAll(): void {
     this.loadBranchName();
     this.loadStats();
+    this.loadTables();
     this.loadPeakHours();
     this.loadTableVelocity();
     this.loadPeakEfficiency();
@@ -667,6 +680,19 @@ export class DashboardComponent implements OnInit {
               : 'Failed to load dashboard stats.',
           );
         },
+      });
+  }
+
+  loadTables(): void {
+    this.tablesApi
+      .getAllTables()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          this.tables.set(rows ?? []);
+          this.tablesLoaded.set(true);
+        },
+        error: () => this.tablesLoaded.set(false),
       });
   }
 

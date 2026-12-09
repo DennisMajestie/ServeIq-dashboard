@@ -308,6 +308,8 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**Active Tables KPI (2026-12-09):** dashboard now sources Active Tables and total tables from the same `getAllTables()` response the Tables module uses (counting `status === 'occupied'`), falling back to branch stats only when that request fails. No API contract changed; other KPIs still come from `branches.getStats()`. Test covers 1 occupied of 8 tables → 13% busy.
+
 **UI polish pass 3 (2026-12-08):** Waiter Calls now shows Active Calls and Queue as separate side-by-side cards with compact empty states; `--r-full` was defined so category/status pills are consistently fully rounded; Staff row actions are icon-only and borderless with accessible titles/labels.
 
 **Reference design pass (2026-12-08):** confirm and login alerts use the orange-ring mark, centred copy and brand pill buttons; login success shows a "Welcome Back!" progress dialog. Add/Edit Table uses the centred, label-free form from the reference. Reservations use icon-only circular status actions and peach Confirmed / grey No Show pills. Staff now has Top Performers, Duty State, Personnel Roster and a role-based Shift Load bar chart; Settings Branch Setup uses icon headers, notices, help text and brand buttons. A `--brand` orange token and `brand` button variant were added to the template system. Real API data only — no invented performance percentages were added to Top Performers.
