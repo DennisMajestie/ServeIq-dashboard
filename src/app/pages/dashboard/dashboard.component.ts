@@ -30,7 +30,7 @@ import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
-import { UiIconComponent } from '../../ui/icon.component';
+import { IconName, UiIconComponent } from '../../ui/icon.component';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
@@ -285,13 +285,16 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             @if (needsAttention().length > 0) {
               <div class="attention-list">
                 @for (item of needsAttention(); track item.label) {
-                  <a class="attention-row" [routerLink]="item.route">
-                    <div>
+                  <div class="attention-alert">
+                    <span class="attention-alert__mark" aria-hidden="true">
+                      <app-ui-icon [name]="item.icon" [size]="20" />
+                    </span>
+                    <span class="attention-alert__text">
                       <strong>{{ item.label }}</strong>
                       <small>{{ item.sub }}</small>
-                    </div>
-                    <app-ui-icon name="chevronRight" [size]="16" />
-                  </a>
+                    </span>
+                    <a class="attention-alert__action" [routerLink]="item.route">View</a>
+                  </div>
                 }
               </div>
             } @else {
@@ -387,6 +390,57 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .attention-list {
       display: grid;
       gap: 8px;
+    }
+    .attention-alert {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .attention-alert__mark {
+      width: 42px;
+      height: 42px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--brand);
+      border-radius: var(--r-full);
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .attention-alert__text {
+      display: grid;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+    .attention-alert__text strong {
+      font-size: var(--fs-md);
+      color: var(--ink);
+    }
+    .attention-alert__text small {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+    .attention-alert__action {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+      border-radius: var(--r-full);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .attention-alert__action:hover {
+      background: var(--brand);
+      color: var(--brand-ink);
     }
     .order-row,
     .attention-row {
@@ -555,13 +609,14 @@ export class DashboardComponent implements OnInit {
   ]);
 
   readonly needsAttention = computed(() => {
-    const items: { label: string; sub: string; route: string }[] = [];
+    const items: { label: string; sub: string; route: string; icon: IconName }[] = [];
     const s = this.stats();
     if (s.openTabs > 0) {
       items.push({
         label: `${s.openTabs} open tab${s.openTabs === 1 ? '' : 's'}`,
         sub: 'need service',
         route: '/tabs',
+        icon: 'card',
       });
     }
     if (s.activeTables > 0) {
@@ -569,6 +624,7 @@ export class DashboardComponent implements OnInit {
         label: `${s.activeTables} active table${s.activeTables === 1 ? '' : 's'}`,
         sub: 'currently seated',
         route: '/tables',
+        icon: 'grid',
       });
     }
     if (this.staffOnDuty() === 0) {
@@ -576,6 +632,7 @@ export class DashboardComponent implements OnInit {
         label: 'No staff on duty',
         sub: 'shift may be empty',
         route: '/shifts',
+        icon: 'user',
       });
     }
     return items.slice(0, 4);

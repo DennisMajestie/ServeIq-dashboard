@@ -308,6 +308,8 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**Dashboard attention alerts (2026-12-09):** "Needs Attention" rows are now separate alert cards with an orange-ring icon tile, title/message and a spaced "View" pill, matching the reference alert card; the old bare chevron row is gone.
+
 **Active Tables KPI (2026-12-09):** dashboard now sources Active Tables and total tables from the same `getAllTables()` response the Tables module uses (counting `status === 'occupied'`), falling back to branch stats only when that request fails. No API contract changed; other KPIs still come from `branches.getStats()`. Test covers 1 occupied of 8 tables → 13% busy.
 
 **UI polish pass 3 (2026-12-08):** Waiter Calls now shows Active Calls and Queue as separate side-by-side cards with compact empty states; `--r-full` was defined so category/status pills are consistently fully rounded; Staff row actions are icon-only and borderless with accessible titles/labels.
