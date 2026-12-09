@@ -78,9 +78,10 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
         }
       </section>
     } @else {
-      <section class="card">
-        <header class="section-head">
-          <strong>Active Calls</strong>
+      <div class="awc-sections">
+        <section class="card awc-card">
+          <header class="section-head">
+            <strong>Active Calls</strong>
           <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
         </header>
         @for (call of active(); track call.id) {
@@ -144,13 +145,13 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               </div>
             }
           </div>
-        } @empty {
-          <app-ui-empty-state title="No active calls" />
-        }
-      </section>
+          } @empty {
+            <app-ui-empty-state title="No active calls" />
+          }
+        </section>
 
-      <section class="card">
-        <header class="section-head"><strong>Queue</strong></header>
+        <section class="card awc-card">
+          <header class="section-head"><strong>Queue</strong></header>
         @for (call of queue(); track call.id) {
           <div class="awc-row">
             <span
@@ -197,13 +198,30 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               </div>
             }
           </div>
-        } @empty {
-          <app-ui-empty-state title="Queue is empty" />
-        }
-      </section>
+          } @empty {
+            <app-ui-empty-state title="Queue is empty" />
+          }
+        </section>
+      </div>
     }
   `,
   styles: `
+    .awc-sections {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gap);
+      align-items: start;
+    }
+    .awc-card {
+      display: grid;
+      align-content: start;
+      min-height: 220px;
+    }
+    @media (max-width: 900px) {
+      .awc-sections {
+        grid-template-columns: 1fr;
+      }
+    }
     .awc-loading {
       display: grid;
       gap: 10px;

@@ -308,6 +308,8 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**UI polish pass 3 (2026-12-08):** Waiter Calls now shows Active Calls and Queue as separate side-by-side cards with compact empty states; `--r-full` was defined so category/status pills are consistently fully rounded; Staff row actions are icon-only and borderless with accessible titles/labels.
+
 **Reference design pass (2026-12-08):** confirm and login alerts use the orange-ring mark, centred copy and brand pill buttons; login success shows a "Welcome Back!" progress dialog. Add/Edit Table uses the centred, label-free form from the reference. Reservations use icon-only circular status actions and peach Confirmed / grey No Show pills. Staff now has Top Performers, Duty State, Personnel Roster and a role-based Shift Load bar chart; Settings Branch Setup uses icon headers, notices, help text and brand buttons. A `--brand` orange token and `brand` button variant were added to the template system. Real API data only — no invented performance percentages were added to Top Performers.
 
 **UI polish pass 2 (2026-12-08):** badge tones now use `:host(...)` selectors so In stock/Live render green and Low stock renders red; the sidebar header is sticky; Inventory and Reconcile Stock now use labelled `.table` layouts (no unlabelled centre gap); the Dashboard overview shows a time-based greeting, the user's first name and a role pill; the preloader no longer skips itself based on sessionStorage and stays visible for at least 650 ms on a real page load.

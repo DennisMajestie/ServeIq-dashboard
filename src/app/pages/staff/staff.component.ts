@@ -416,43 +416,50 @@ export class StaffPinDialogComponent {
                   <div class="row-actions">
                     <app-ui-button
                       *appPermission="'edit_staff'"
+                      class="icon-action"
                       icon="edit"
                       variant="secondary"
                       size="sm"
+                      title="Edit"
+                      aria-label="Edit"
                       (click)="openEditWaiter(user)"
-                      >Edit</app-ui-button
-                    >
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'reset_password'"
+                      class="icon-action"
                       icon="key"
                       variant="warning"
                       size="sm"
+                      title="Reset PIN"
+                      aria-label="Reset PIN"
                       [disabled]="resettingIds().has(user.id)"
                       [loading]="resettingIds().has(user.id)"
                       (click)="resetPin(user)"
-                      >Reset PIN</app-ui-button
-                    >
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'edit_staff'"
+                      class="icon-action"
                       [icon]="user.isActive === false ? 'refresh' : 'power'"
                       [variant]="user.isActive === false ? 'success' : 'danger'"
                       size="sm"
+                      [title]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
+                      [attr.aria-label]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
                       [disabled]="togglingIds().has(user.id)"
                       [loading]="togglingIds().has(user.id)"
                       (click)="toggleStatus(user)"
-                    >
-                      {{ user.isActive === false ? 'Reactivate' : 'Deactivate' }}
-                    </app-ui-button>
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'delete_staff'"
+                      class="icon-action"
                       icon="trash"
                       variant="danger"
                       size="sm"
+                      title="Delete"
+                      aria-label="Delete"
                       [disabled]="deletingIds().has(user.id)"
                       [loading]="deletingIds().has(user.id)"
                       (click)="deleteWaiter(user)"
-                      >Delete</app-ui-button
-                    >
+                    ></app-ui-button>
                   </div>
                 </td>
               </tr>

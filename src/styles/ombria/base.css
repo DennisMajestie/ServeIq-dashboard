@@ -16,6 +16,7 @@
   --r-md: 14px;
   --r-lg: 20px;
   --r-xl: 26px;
+  --r-full: 999px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --max: 1560px;
   --gap: 16px;

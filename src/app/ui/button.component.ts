@@ -148,21 +148,9 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1.5px solid currentColor;
+      border-color: transparent;
       border-radius: var(--r-full);
       background: transparent;
-    }
-    :host(.icon-action.ui-btn--success) {
-      border-color: var(--good);
-    }
-    :host(.icon-action.ui-btn--info) {
-      border-color: var(--info);
-    }
-    :host(.icon-action.ui-btn--warning) {
-      border-color: var(--warn);
-    }
-    :host(.icon-action.ui-btn--danger) {
-      border-color: var(--bad);
     }
     .ui-btn__spinner {
       width: 14px;

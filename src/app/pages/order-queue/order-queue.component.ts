@@ -300,6 +300,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       display: grid;
       gap: 16px;
     }
+    .oq-activity {
+      margin-top: var(--gap);
+    }
     .oq-activity-row {
       font-size: var(--fs-md);
     }
