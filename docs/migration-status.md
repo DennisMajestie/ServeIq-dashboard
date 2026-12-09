@@ -308,6 +308,8 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**Inventory list fix (2026-12-09):** `loadInventory()` was racing `getAlerts()` and `list()` and letting the alerts response overwrite the full inventory, so only low-stock items appeared. It now uses one source at a time (matching the old screen): `list()` by default, `getAlerts()` when the restored "Low stock only" toggle is active.
+
 **Dashboard attention alerts (2026-12-09):** "Needs Attention" rows are now separate alert cards with an orange-ring icon tile, title/message and a spaced "View" pill, matching the reference alert card; the old bare chevron row is gone.
 
 **Active Tables KPI (2026-12-09):** dashboard now sources Active Tables and total tables from the same `getAllTables()` response the Tables module uses (counting `status === 'occupied'`), falling back to branch stats only when that request fails. No API contract changed; other KPIs still come from `branches.getStats()`. Test covers 1 occupied of 8 tables → 13% busy.

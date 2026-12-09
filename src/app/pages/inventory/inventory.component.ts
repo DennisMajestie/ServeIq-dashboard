@@ -498,6 +498,13 @@ export class InventoryTrackingDialogComponent {
         <app-ui-button variant="secondary" (click)="goTo('/inventory/daily-tally')"
           >Daily Tally</app-ui-button
         >
+        <app-ui-button
+          variant="secondary"
+          size="sm"
+          [attr.aria-pressed]="lowStockOnly()"
+          (click)="toggleLowStockOnly()"
+          >{{ lowStockOnly() ? 'All Items' : 'Low stock only' }}</app-ui-button
+        >
         <app-ui-button variant="secondary" [loading]="isLoading()" (click)="refresh()"
           >Refresh</app-ui-button
         >
@@ -697,17 +704,19 @@ export class InventoryComponent implements OnInit {
 
   loadInventory(): void {
     this.isLoading.set(true);
-    this.api.getAlerts().subscribe({
-      next: (alerts) => {
-        this.items.set(alerts ?? []);
+    const request = this.lowStockOnly() ? this.api.getAlerts() : this.api.list();
+    request.subscribe({
+      next: (rows) => {
+        this.items.set(rows ?? []);
         this.isLoading.set(false);
       },
       error: () => this.isLoading.set(false),
     });
-    this.api.list().subscribe({
-      next: (items) => this.items.set(items ?? []),
-      error: () => undefined,
-    });
+  }
+
+  toggleLowStockOnly(): void {
+    this.lowStockOnly.update((value) => !value);
+    this.loadInventory();
   }
 
   refresh(): void {
