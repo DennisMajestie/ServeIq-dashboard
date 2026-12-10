@@ -9,9 +9,10 @@ import {
   MenuItem,
   SuppliersApiService,
 } from '@ombria/shared';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import {
   InventoryComponent,
@@ -94,6 +95,39 @@ describe('InventoryComponent', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(open).toHaveBeenCalledWith(InventoryTrackingDialogComponent, { item });
   });
+
+  it('sends one delete per item while a delete is in flight (#38)', async () => {
+    const { api } = stubApis();
+    const pending = new Subject<void>();
+    const remove = vi.spyOn(api, 'removeById').mockReturnValue(pending as any);
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(InventoryComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.deleteItem(item);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.componentInstance.deleteItem(item);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.deletingIds().has(item.id)).toBe(true);
+    pending.next();
+    pending.complete();
+    expect(fixture.componentInstance.deletingIds().has(item.id)).toBe(false);
+    expect(fixture.componentInstance.items()).toEqual([]);
+  });
+
+  it('toasts when suppliers or items fail to load (#38)', () => {
+    const { supplierList, list } = stubApis();
+    supplierList.mockReturnValue(throwError(() => ({ serverMessage: 'Suppliers down' })));
+    list.mockReturnValue(throwError(() => ({ serverMessage: 'Items down' })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(InventoryComponent);
+    fixture.detectChanges();
+
+    expect(toast).toHaveBeenCalledWith('Suppliers down', { warn: true });
+    expect(toast).toHaveBeenCalledWith('Items down', { warn: true });
+  });
 });
 
 describe('InventoryItemDialogComponent', () => {
@@ -122,5 +156,40 @@ describe('InventoryItemDialogComponent', () => {
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ supplierId: null }),
     );
+  });
+});
+
+describe('InventoryRestockDialogComponent', () => {
+  const item = { id: 'i-1', name: 'Flour' } as MenuItem;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [InventoryRestockDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+        { provide: DIALOG_DATA, useValue: { item } },
+      ],
+    }).compileComponents();
+  });
+
+  it('sends one restock while a request is in flight and shows the backend error (#38)', () => {
+    const api = TestBed.inject(InventoryApiService);
+    const pending = new Subject<MenuItem>();
+    const restock = vi.spyOn(api, 'restock').mockReturnValue(pending);
+    const fixture = TestBed.createComponent(InventoryRestockDialogComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.quantity.set('3');
+
+    fixture.componentInstance.submit();
+    fixture.componentInstance.submit();
+    expect(restock).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.submitting()).toBe(true);
+
+    pending.error({ serverMessage: 'Item is archived' });
+    expect(fixture.componentInstance.submitting()).toBe(false);
+    expect(fixture.componentInstance.error()).toBe('Item is archived');
   });
 });

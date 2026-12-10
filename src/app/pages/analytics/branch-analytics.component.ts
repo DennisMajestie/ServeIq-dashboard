@@ -15,8 +15,10 @@ import {
   ReportsApiService,
   SalesEntry,
   TableVelocityEntry,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { downloadCsv } from '../../core/csv-export';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -101,6 +103,20 @@ const RANGE_OPTIONS: readonly UiOption[] = [
         <app-ui-date id="ba-to" [value]="dateTo()" (valueChange)="onDateTo($event)" />
       </div>
     </section>
+
+    @if (branches().length > 1) {
+      <div class="ba-notice" role="note">
+        Revenue, orders, average ticket, active tables and open tabs are business-wide totals,
+        not per branch, so they read the same for every branch. Only table turnover is measured
+        per branch.
+      </div>
+    }
+    @if (failedParts().length) {
+      <div class="ba-notice" role="status">
+        Some figures could not be loaded ({{ failedParts().join(', ') }}). They are shown as
+        zero below. Refresh to try again.
+      </div>
+    }
 
     @if (isLoading()) {
       <div class="ba-skeletons" aria-busy="true">
@@ -378,6 +394,15 @@ const RANGE_OPTIONS: readonly UiOption[] = [
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+    .ba-notice {
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: var(--fs-md);
+      font-weight: 600;
+    }
     @media (max-width: 640px) {
       .metrics-grid,
       .insights-grid {
@@ -390,6 +415,7 @@ export class BranchAnalyticsComponent implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly currency = inject(CurrencyContextService);
+  private readonly toasts = inject(ToastService);
 
   readonly rangeOptions = RANGE_OPTIONS;
   readonly branches = signal<Branch[]>([]);
@@ -398,6 +424,8 @@ export class BranchAnalyticsComponent implements OnInit {
   readonly revenueTrends = signal<RevenueTrendPoint[]>([]);
 
   readonly isLoading = signal(true);
+  /** Names of the requests that failed on the last load (#22). */
+  readonly failedParts = signal<string[]>([]);
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly selectedRange = signal<string>('monthly');
@@ -495,6 +523,7 @@ export class BranchAnalyticsComponent implements OnInit {
 
   loadAll(): void {
     this.isLoading.set(true);
+    this.failedParts.set([]);
     const df = this.dateFrom() || undefined;
     const dt = this.dateTo() || undefined;
 
@@ -503,7 +532,9 @@ export class BranchAnalyticsComponent implements OnInit {
         this.branches.set(branches);
         this.loadBranchData(branches, df, dt);
       },
-      error: () => {
+      error: (err: unknown) => {
+        this.toasts.toast(showApiErrorToast(err, 'Could not load branches.'), { warn: true });
+        this.failedParts.set(['branches']);
         this.branches.set([]);
         this.branchKPIs.set([]);
         this.comparisonMetrics.set([]);
@@ -558,16 +589,29 @@ export class BranchAnalyticsComponent implements OnInit {
       return;
     }
 
+    const failed: { part: string; err: unknown }[] = [];
+    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push({ part, err });
+          return of(fallback);
+        }),
+      );
+
     const branchCalls = branches.map((branch) =>
       forkJoin({
-        stats: this.branchesApi.getStats().pipe(catchError(() => of(null))),
-        sales: this.reportsApi.getSales(df, dt).pipe(catchError(() => of([] as SalesEntry[]))),
-        peakHours: this.reportsApi
-          .getPeakHours(branch.id, df, dt)
-          .pipe(catchError(() => of([] as PeakHoursEntry[]))),
-        velocity: this.reportsApi
-          .getTableVelocity(branch.id, df, dt)
-          .pipe(catchError(() => of([] as TableVelocityEntry[]))),
+        stats: orFallback<DashboardStats | null>(this.branchesApi.getStats(), 'live stats', null),
+        sales: orFallback(this.reportsApi.getSales(df, dt), 'sales', [] as SalesEntry[]),
+        peakHours: orFallback(
+          this.reportsApi.getPeakHours(branch.id, df, dt),
+          `peak hours (${branch.name})`,
+          [] as PeakHoursEntry[],
+        ),
+        velocity: orFallback(
+          this.reportsApi.getTableVelocity(branch.id, df, dt),
+          `table turnover (${branch.name})`,
+          [] as TableVelocityEntry[],
+        ),
       }).pipe(
         map(({ stats, sales, peakHours, velocity }) => ({
           branch,
@@ -580,6 +624,13 @@ export class BranchAnalyticsComponent implements OnInit {
     );
 
     forkJoin(branchCalls).subscribe((results) => {
+      this.failedParts.set([...new Set(failed.map((f) => f.part))]);
+      if (failed.length) {
+        this.toasts.toast(
+          showApiErrorToast(failed[0].err, 'Some branch figures could not be loaded.'),
+          { warn: true },
+        );
+      }
       const kpis = results.map((r) =>
         this.calculateBranchKPI(r.branch, r.stats, r.sales, r.velocity),
       );

@@ -57,12 +57,16 @@ describe('AuditComponent', () => {
     expect(audit).toHaveBeenCalledTimes(2);
   });
 
-  it('swallows load errors like the old screen', () => {
+  it('shows the failure instead of an empty audit (#39)', () => {
     const api = TestBed.inject(InventoryApiService);
-    vi.spyOn(api, 'getAudit').mockReturnValue(throwError(() => new Error('down')));
+    vi.spyOn(api, 'getAudit').mockReturnValue(throwError(() => ({ serverMessage: 'Audit down.' })));
     const fixture = TestBed.createComponent(AuditComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.isLoading()).toBe(false);
     expect(fixture.componentInstance.entries()).toEqual([]);
+    expect(fixture.componentInstance.loadError()).toBe('Audit down.');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Could not load the audit.');
+    expect(text).not.toContain('No audit records');
   });
 });

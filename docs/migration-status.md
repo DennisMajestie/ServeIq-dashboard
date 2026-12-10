@@ -41,7 +41,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | Suppliers | /app/suppliers | /suppliers | Yes | n/a | Yes | Yes | Yes (create/edit) | Done |
 | Shifts | /app/shifts | /shifts | Yes (view_shifts; no per-action gating) | Yes (app-money; ₦ labels logged) | Yes (current unscoped; all calls unscoped logged) | Yes (mutations; load + message loss logged) | Yes (open/close/template save; delete logged) | Done |
 | Inventory | /app/inventory | /inventory | Yes (view_inventory) | Yes (app-money; old ₦ labels logged) | Yes (all loads unscoped logged) | Yes (form/mutations; suppliers logged) | Yes (create/edit only; others logged) | Done |
-| Inventory audit | /app/inventory/audit | /inventory/audit | Yes (view_inventory_audit) | n/a | Yes (unscoped logged) | Logged (swallowed in old) | n/a | Done |
+| Inventory audit | /app/inventory/audit | /inventory/audit | Yes (view_inventory, #39) | n/a | Yes (unscoped logged) | Logged (swallowed in old) | n/a | Done |
 | Inventory reconcile | /app/inventory/reconcile | /inventory/reconcile | Yes (reconcile_inventory) | n/a | Yes (unscoped logged) | Yes (submit; load logged) | Yes (submit) | Done |
 | Daily tally | /app/inventory/daily-tally | /inventory/daily-tally | Yes | Yes | Yes (unscoped logged) | Logged (swallowed in old) | n/a | Done |
 | Bills | /app/bills | /bills | Yes (accept_payment) | Yes (app-money; client estimate logged) | Yes (all loads unscoped logged) | Logged (swallowed in old) | n/a | Done |
@@ -98,6 +98,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11b (#30) | 2026-12-07 | phase-11b-defect-30 | Pass, 459.38 kB, no warnings | Pass | Pass, 233/233 | 2026-12-07 (merged to main) |
 | 11b (high defects) | 2026-12-07 | phase-11b-high-defects | Pass, 459.38 kB, no warnings | Pass | Pass, 295/295 | 2026-12-07 (merged to main) |
 | 11b (follow-ups) | 2026-12-07 | phase-11b-followups | Pass, 459.38 kB, no warnings | Pass | Pass, 299/299 | 2026-12-07 (merged to main) |
+| 11b (operations defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 313/313 | No |
 
 ## Phase 1 summary
 
@@ -169,7 +170,7 @@ Dev-only gallery at `/gallery` (file-replaced with empty routes in production, s
 
 ## Phase 8 (C4) notes
 
-- Added lazy routes `/menu` (`create_menu`), `/inventory` (`view_inventory`), `/inventory/audit` (`view_inventory_audit`) and `/inventory/reconcile` (`reconcile_inventory`); all four nav entries are `migrated: true`.
+- Added lazy routes `/menu` (`create_menu`), `/inventory` (`view_inventory`), `/inventory/audit` (`view_inventory_audit`, now `view_inventory` per #39) and `/inventory/reconcile` (`reconcile_inventory`, now `adjust_stock` per #40); all four nav entries are `migrated: true`.
 - Menu: CDK item and prompt dialogs replace SweetAlert2; category/unit creation, image preview, CSV import, availability toggle and deletion keep their old workflows and guard gaps. All money via `<app-money>`; the old 0-decimal `₦` display is logged.
 - Inventory: CDK dialogs for create/edit, restock, movements and start-tracking; supplier errors and missing restock/delete/tracking guards preserved; naira→kobo conversion retained on submit and display routed through `<app-money>`.
 - Audit has no filters (matching old) and Reconcile keeps its per-instance `reconciliation_id` in the request body with a disabled submit button. Defects #37–#40 logged.
@@ -287,7 +288,7 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | 31 | Tab Detail totals and inputs | Grand total subtracts the discount (matches `bills.generate`), close preview shows it; discount reloads tab+orders; Add Items search filters; quantity input rejects 0/negative/blank/fractional. Also fixed a #30 regression (transfer/add-items reloads). Left: VAT 7.5% hardcoded, ignored `reason` field (request shape). |
 | 28 | Table Detail | All six loads surface errors; skeleton clears via one chained load; guards on edit, remove, close (spans generate+close), void, merge. Left: unscoped loads; "Open New Tab" never calls `createTab()` (product decision); non-atomic close (backend); Remove button not visually disabled (shared table lacks per-row disable). |
 | 37 | Menu | Category/unit/toggle/image-upload/branch-lookup errors surface; guards on toggle, delete, CSV import, create, new category, new unit. Left: client `branchId` still sent; "Price (₦)" label; optimistic category/unit add. |
-| 40 | Inventory Reconcile | Pending `reconciliation_id` persists in sessionStorage until the backend confirms (key `serveiq_inventory_reconcile_pending_id`); load/submit release in `finalize()`. Left: page guard `reconcile_inventory` vs backend `ADJUST_STOCK` (decision). |
+| 40 | Inventory Reconcile | Pending `reconciliation_id` persists in sessionStorage until the backend confirms (key `serveiq_inventory_reconcile_pending_id`); load/submit release in `finalize()`. Page guard and nav now use `adjust_stock` (backend `ADJUST_STOCK`), approved 2026-12-10. |
 | 41 | Staff | PIN reset sends a manager-entered 4-digit PIN (dialog with validation) instead of `1234`; row Reset PIN now opens that dialog. Left: phone not sent (no field in `User`), `avatar_url` casing, branchId→businessId create fallback. Mock stats / View All Statuses already gone. |
 | 51 | Settings | All loads and logo upload surface errors; backend messages on PIN reset/activate/deactivate; guards on branch delete, PIN reset, status change, send code, verify; branch id read via `BranchContextService` and Set Active Branch syncs the header. Left: `isEmailVerified` local-only (no API returns it). |
 | 46 | Delivery Board | Guards release in `finalize()`; all Accept / Handed Over buttons disabled while one is in flight; clearer toggle error. Most of #46 was already fixed. Left: client-side earnings, `rider_online` re-sync, `myJobs` filter, polling (no API / out of scope). |
@@ -297,6 +298,12 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | — | Table Detail stale tab | Reload clears the tab and orders when the table no longer has an open tab; a failed reload keeps the last known tab. |
 | — | POS branch | Reads `BranchContextService`; the picker writes all three branch keys and syncs the header, as Settings does. |
 | — | Order Queue auxiliary loads | Departments, waiters, tables, shift, profile and activity errors toast once per failure streak; a 404 current shift is treated as "no shift". |
+| 21 | Analytics | Failed requests are named in a notice ("Some figures could not be loaded (sales)") and the backend message is toasted. Approved 2026-12-10. Left: all four calls unscoped (backend takes no `branchId` on sales/top items/stats). |
+| 22 | Branch Analytics | Branch list and per-branch failures are named and toasted. A notice states that revenue, orders, average ticket, active tables and open tabs are business-wide totals and only table turnover is per branch. Left: identical per-branch figures (needs backend per-branch data; unused `GET /branches/business/kpis` returns `branchComparison` and may be the fix, unverified); previous-period trend stub. |
+| 24 | Daily Tally | A failed load shows an error state with the backend message instead of "No data for this date". Left: no `branchId` sent (relies on backend context). |
+| 25 | Reports | Branch list and all five tab loads toast the backend message. When a branch is selected on Sales, Top Items or Peak Efficiency, a note says the report covers all branches. Left: those three endpoints take no `branchId`. |
+| 38 | Inventory | Suppliers, items, stock alerts and untracked-items failures toast; restock and start-tracking dialogs block a second submit and show the backend message; per-row delete guard. Left: alerts and list both write `items` (whichever returns last wins); low-stock filter client-side; ₦ form labels. |
+| 39 | Inventory Audit | A failed load shows an error state with the backend message; Refresh shows the skeleton. Page guard and nav now use `view_inventory` (backend `VIEW_INVENTORY`), approved 2026-12-10. |
 
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 

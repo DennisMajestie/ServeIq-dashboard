@@ -110,4 +110,20 @@ describe('DailyTallyComponent', () => {
       ),
     ).toEqual(router.createUrlTree(['/login']));
   });
+
+  it('shows the failure instead of "No data for this date" (#24)', () => {
+    const inventoryApi = TestBed.inject(InventoryApiService);
+    vi.spyOn(inventoryApi, 'getDailyTally').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Tally service down.' })),
+    );
+
+    const fixture = TestBed.createComponent(DailyTallyComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError()).toBe('Tally service down.');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Could not load the tally for this date.');
+    expect(text).toContain('Tally service down.');
+    expect(text).not.toContain('No data for this date.');
+  });
 });

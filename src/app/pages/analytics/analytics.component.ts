@@ -14,8 +14,10 @@ import {
   ReportsApiService,
   SalesEntry,
   TopItemEntry,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { downloadCsv } from '../../core/csv-export';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -92,6 +94,11 @@ const HOUR_LABELS = [
     @if (dataUnavailable()) {
       <div class="an-notice" role="status">
         Unable to load live data for this period. Try a different date range or refresh.
+      </div>
+    } @else if (failedParts().length) {
+      <div class="an-notice" role="status">
+        Some figures could not be loaded ({{ failedParts().join(', ') }}). They are shown as
+        empty below. Refresh to try again.
       </div>
     }
 
@@ -363,6 +370,7 @@ const HOUR_LABELS = [
 export class AnalyticsComponent implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly branchesApi = inject(BranchesApiService);
+  private readonly toasts = inject(ToastService);
 
   readonly ranges = [
     { key: 'daily', label: 'Daily' },
@@ -375,6 +383,8 @@ export class AnalyticsComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly dataUnavailable = signal(false);
+  /** Names of the requests that failed on the last load; their panels render empty (#21). */
+  readonly failedParts = signal<string[]>([]);
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly selectedRange = signal<string>('monthly');
@@ -456,17 +466,31 @@ export class AnalyticsComponent implements OnInit {
     this.isLoading.set(true);
     const df = this.dateFrom() || undefined;
     const dt = this.dateTo() || undefined;
+    const failed: { part: string; err: unknown }[] = [];
+    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push({ part, err });
+          return of(fallback);
+        }),
+      );
 
     forkJoin({
-      stats: this.branchesApi.getStats().pipe(catchError(() => of(null))),
-      sales: this.reportsApi.getSales(df, dt).pipe(catchError(() => of([] as SalesEntry[]))),
-      topItems: this.reportsApi
-        .getTopItems(df, dt)
-        .pipe(catchError(() => of([] as TopItemEntry[]))),
-      peakHours: this.reportsApi
-        .getPeakHours(undefined, df, dt)
-        .pipe(catchError(() => of([] as PeakHoursEntry[]))),
+      stats: orFallback<DashboardStats | null>(this.branchesApi.getStats(), 'live stats', null),
+      sales: orFallback(this.reportsApi.getSales(df, dt), 'sales', [] as SalesEntry[]),
+      topItems: orFallback(this.reportsApi.getTopItems(df, dt), 'top items', [] as TopItemEntry[]),
+      peakHours: orFallback(
+        this.reportsApi.getPeakHours(undefined, df, dt),
+        'hourly revenue',
+        [] as PeakHoursEntry[],
+      ),
     }).subscribe(({ stats, sales, topItems, peakHours }) => {
+      this.failedParts.set(failed.map((f) => f.part));
+      if (failed.length) {
+        this.toasts.toast(showApiErrorToast(failed[0].err, 'Some analytics could not be loaded.'), {
+          warn: true,
+        });
+      }
       this.peakHoursData.set(peakHours);
 
       if (stats) {

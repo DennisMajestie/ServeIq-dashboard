@@ -22,6 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { AnalyticsComponent } from './analytics.component';
 
 describe('AnalyticsComponent', () => {
@@ -159,5 +160,25 @@ describe('AnalyticsComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('names the parts that failed and toasts the backend message (#21)', () => {
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(reportsApi, 'getSales').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Sales unavailable' })),
+    );
+    vi.spyOn(reportsApi, 'getTopItems').mockReturnValue(of(sampleTopItems));
+    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of(samplePeakHours));
+
+    const fixture = TestBed.createComponent(AnalyticsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.failedParts()).toEqual(['sales']);
+    expect(toast).toHaveBeenCalledWith('Sales unavailable', { warn: true });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Some figures could not be loaded (sales)');
   });
 });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DailyTallyReport, InventoryApiService } from '@ombria/shared';
+import { DailyTallyReport, InventoryApiService, showApiErrorToast } from '@ombria/shared';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDateComponent } from '../../ui/date.component';
@@ -137,6 +137,14 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           </div>
         }
       </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load the tally for this date."
+          [message]="message + ' Use Refresh to try again.'"
+        />
+      </section>
     } @else {
       <section class="card">
         <app-ui-empty-state icon="clock" title="No data for this date." />
@@ -195,6 +203,8 @@ export class DailyTallyComponent implements OnInit {
   readonly selectedDate = signal(new Date().toISOString().split('T')[0]);
   readonly report = signal<DailyTallyReport | null>(null);
   readonly isLoading = signal(true);
+  /** Set when the tally request fails, so a failure is not shown as "No data" (#24). */
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadTally();
@@ -208,13 +218,15 @@ export class DailyTallyComponent implements OnInit {
   loadTally(): void {
     this.isLoading.set(true);
     this.report.set(null);
+    this.loadError.set(null);
     this.inventoryApi.getDailyTally(this.selectedDate()).subscribe({
       next: (r: DailyTallyReport | { report?: DailyTallyReport }) => {
         const data = 'report' in r && r.report ? r.report : (r as DailyTallyReport);
         this.report.set(data?.items ? data : null);
         this.isLoading.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
+        this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
         this.isLoading.set(false);
       },
     });

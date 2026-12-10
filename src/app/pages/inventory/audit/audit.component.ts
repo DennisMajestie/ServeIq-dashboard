@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { AuditEntry, InventoryApiService } from '@ombria/shared';
+import { AuditEntry, InventoryApiService, showApiErrorToast } from '@ombria/shared';
 import { UiBadgeComponent, BadgeTone } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
@@ -36,6 +36,14 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
         @for (line of [0, 1, 2]; track line) {
           <app-ui-skeleton height="48px" />
         }
+      </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load the audit."
+          [message]="message + ' Use Refresh to try again.'"
+        />
       </section>
     } @else {
       <section class="card">
@@ -99,18 +107,25 @@ export class AuditComponent implements OnInit {
   private readonly router = inject(Router);
   readonly entries = signal<readonly AuditEntry[]>([]);
   readonly isLoading = signal(true);
+  /** Set when the audit request fails, so a failure is not shown as an empty audit (#39). */
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
+    this.isLoading.set(true);
+    this.loadError.set(null);
     this.api.getAudit().subscribe({
       next: (rows) => {
         this.entries.set(rows ?? []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err: unknown) => {
+        this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
+        this.isLoading.set(false);
+      },
     });
   }
 

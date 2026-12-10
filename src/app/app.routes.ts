@@ -143,14 +143,14 @@ export const routes: Routes = [
       {
         path: 'inventory/audit',
         title: 'Inventory Audit',
-        canActivate: [permissionGuard('view_inventory_audit')],
+        canActivate: [permissionGuard('view_inventory')],
         loadComponent: () =>
           import('./pages/inventory/audit/audit.component').then((m) => m.AuditComponent),
       },
       {
         path: 'inventory/reconcile',
         title: 'Reconcile Stock',
-        canActivate: [permissionGuard('reconcile_inventory')],
+        canActivate: [permissionGuard('adjust_stock')],
         loadComponent: () =>
           import('./pages/inventory/reconcile/reconcile.component').then(
             (m) => m.ReconcileComponent,

@@ -16,6 +16,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -278,7 +279,9 @@ export interface InventoryRestockDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()">Restock</app-ui-button>
+        <app-ui-button (click)="submit()" [disabled]="submitting()" [loading]="submitting()"
+          >Restock</app-ui-button
+        >
       </div>
     </app-ui-dialog>
   `,
@@ -302,12 +305,15 @@ export class InventoryRestockDialogComponent {
   readonly cost = signal('');
   readonly barcode = signal('');
   readonly error = signal('');
+  /** Blocks a second restock while one is in flight (#38). */
+  readonly submitting = signal(false);
 
   close(value: MenuItem | undefined): void {
     this.ref.close(value);
   }
 
   submit(): void {
+    if (this.submitting()) return;
     const quantity = Number(this.quantity());
     if (!(quantity > 0)) {
       this.error.set('Quantity must be greater than zero.');
@@ -318,10 +324,15 @@ export class InventoryRestockDialogComponent {
       cost_price_kobo: Math.round(Number(this.cost()) * 100),
       barcode: this.barcode() || undefined,
     };
-    this.api.restock(this.data.item.id, payload).subscribe({
-      next: (item) => this.close(item),
-      error: () => this.error.set('Could not restock item.'),
-    });
+    this.submitting.set(true);
+    this.error.set('');
+    this.api
+      .restock(this.data.item.id, payload)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: (item) => this.close(item),
+        error: (err: unknown) => this.error.set(showApiErrorToast(err, 'Could not restock item.')),
+      });
   }
 }
 
@@ -410,7 +421,9 @@ export interface InventoryTrackingDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()">Start Tracking</app-ui-button>
+        <app-ui-button (click)="submit()" [disabled]="submitting()" [loading]="submitting()"
+          >Start Tracking</app-ui-button
+        >
       </div>
     </app-ui-dialog>
   `,
@@ -433,18 +446,23 @@ export class InventoryTrackingDialogComponent {
   readonly qty = signal('0');
   readonly reorder = signal('0');
   readonly error = signal('');
+  /** Blocks a second start-tracking request while one is in flight (#38). */
+  readonly submitting = signal(false);
 
   close(value: MenuItem | undefined): void {
     this.ref.close(value);
   }
 
   submit(): void {
+    if (this.submitting()) return;
     const quantityInStock = Number(this.qty());
     const reorderLevel = Number(this.reorder());
     if (quantityInStock < 0 || reorderLevel < 0) {
       this.error.set('Values must be zero or more.');
       return;
     }
+    this.submitting.set(true);
+    this.error.set('');
     this.api
       .update(this.data.item.id, {
         trackStock: true,
@@ -452,9 +470,11 @@ export class InventoryTrackingDialogComponent {
         reorderLevel,
         costPriceKobo: this.data.item.costPriceKobo ?? 0,
       })
+      .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: (item) => this.close(item),
-        error: () => this.error.set('Could not start tracking.'),
+        error: (err: unknown) =>
+          this.error.set(showApiErrorToast(err, 'Could not start tracking.')),
       });
   }
 }
@@ -519,7 +539,11 @@ export class InventoryTrackingDialogComponent {
               <app-ui-button variant="ghost" size="sm" (click)="openEditModal(item)"
                 >Edit</app-ui-button
               >
-              <app-ui-button variant="ghost" size="sm" (click)="deleteItem(item)"
+              <app-ui-button
+                variant="ghost"
+                size="sm"
+                [disabled]="deletingIds().has(item.id)"
+                (click)="deleteItem(item)"
                 >Delete</app-ui-button
               >
             </div>
@@ -610,13 +634,22 @@ export class InventoryComponent implements OnInit {
   readonly showUntracked = signal(false);
   readonly isLoading = signal(true);
   readonly lowStockOnly = signal(false);
+  /** Items with a delete request in flight (#38). */
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
   readonly filteredItems = computed(() =>
     this.lowStockOnly() ? this.items().filter((item) => this.lowStock(item)) : this.items(),
   );
 
   ngOnInit(): void {
     this.loadInventory();
-    this.suppliersApi.list().subscribe({ next: (rows) => this.suppliers.set(rows as any) });
+    this.suppliersApi.list().subscribe({
+      next: (rows) => this.suppliers.set(rows as any),
+      error: (err: unknown) =>
+        this.toasts.toast(
+          showApiErrorToast(err, 'Could not load suppliers. The supplier list will be empty.'),
+          { warn: true },
+        ),
+    });
   }
 
   loadInventory(): void {
@@ -625,11 +658,17 @@ export class InventoryComponent implements OnInit {
         this.items.set(alerts ?? []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err: unknown) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load stock alerts'), { warn: true });
+      },
     });
     this.api.list().subscribe({
       next: (items) => this.items.set(items ?? []),
-      error: () => undefined,
+      error: (err: unknown) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load inventory items'), {
+          warn: true,
+        }),
     });
   }
 
@@ -683,8 +722,12 @@ export class InventoryComponent implements OnInit {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.api.removeById(item.id).subscribe({
+        if (!confirmed || this.deletingIds().has(item.id)) return;
+        this.setDeleting(item.id, true);
+        this.api
+          .removeById(item.id)
+          .pipe(finalize(() => this.setDeleting(item.id, false)))
+          .subscribe({
           next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
           error: (err) =>
             this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
@@ -700,7 +743,12 @@ export class InventoryComponent implements OnInit {
   loadUntrackedItems(): void {
     this.api.getUntrackedItems().subscribe({
       next: (rows) => this.untracked.set(rows ?? []),
-      error: () => this.untracked.set([]),
+      error: (err: unknown) => {
+        this.untracked.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load untracked items'), {
+          warn: true,
+        });
+      },
     });
   }
 
@@ -721,5 +769,14 @@ export class InventoryComponent implements OnInit {
           }
         });
       });
+  }
+
+  private setDeleting(id: string, deleting: boolean): void {
+    this.deletingIds.update((ids) => {
+      const next = new Set(ids);
+      if (deleting) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 }

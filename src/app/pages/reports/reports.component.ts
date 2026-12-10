@@ -15,7 +15,9 @@ import {
   SalesEntry,
   TableVelocityEntry,
   TopItemEntry,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { ToastService } from '../../core/toast.service';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiDateComponent } from '../../ui/date.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -81,6 +83,13 @@ const TAB_ITEMS: readonly UiTabItem[] = [
         (activeChange)="switchTab($event)"
       />
     </div>
+
+    @if (branchFilterIgnored()) {
+      <p class="muted rep-scope-note" role="note">
+        This report covers all branches. The branch filter applies to Peak Hours and Table
+        Velocity only.
+      </p>
+    }
 
     @if (loading()) {
       <section class="card rep-loading" aria-busy="true">
@@ -261,6 +270,9 @@ const TAB_ITEMS: readonly UiTabItem[] = [
     .rep-branch {
       min-width: 210px;
     }
+    .rep-scope-note {
+      margin: 0 0 var(--gap);
+    }
     .rep-tabs {
       margin-bottom: 16px;
     }
@@ -299,6 +311,7 @@ const TAB_ITEMS: readonly UiTabItem[] = [
 export class ReportsComponent implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly branchesApi = inject(BranchesApiService);
+  private readonly toasts = inject(ToastService);
 
   readonly tabs = TAB_ITEMS;
   readonly dateFrom = signal('');
@@ -318,6 +331,15 @@ export class ReportsComponent implements OnInit {
     { value: 'all', label: 'All Branches (Aggregated)' },
     ...this.branches().map((b) => ({ value: b.id, label: b.name })),
   ]);
+
+  /** Sales, Top Items and Peak Efficiency take no branchId, so a chosen branch does not filter them (#25). */
+  readonly branchFilterIgnored = computed(
+    () =>
+      this.selectedBranchId() !== 'all' &&
+      (this.activeTab() === 'sales' ||
+        this.activeTab() === 'top-items' ||
+        this.activeTab() === 'peak-efficiency'),
+  );
 
   readonly totalRevenueKobo = computed(() =>
     this.salesData().reduce((sum, e) => sum + e.revenueKobo, 0),
@@ -346,7 +368,10 @@ export class ReportsComponent implements OnInit {
   loadBranches(): void {
     this.branchesApi.list().subscribe({
       next: (branches) => this.branches.set(branches),
-      error: () => this.branches.set([]),
+      error: (err: unknown) => {
+        this.branches.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load branches'), { warn: true });
+      },
     });
   }
 
@@ -389,7 +414,7 @@ export class ReportsComponent implements OnInit {
             this.salesData.set(data);
             this.loading.set(false);
           },
-          error: () => this.loading.set(false),
+          error: (err: unknown) => this.loadFailed(err),
         });
         break;
       case 'peak-hours':
@@ -398,7 +423,7 @@ export class ReportsComponent implements OnInit {
             this.peakHoursData.set(data);
             this.loading.set(false);
           },
-          error: () => this.loading.set(false),
+          error: (err: unknown) => this.loadFailed(err),
         });
         break;
       case 'top-items':
@@ -407,7 +432,7 @@ export class ReportsComponent implements OnInit {
             this.topItemsData.set(data);
             this.loading.set(false);
           },
-          error: () => this.loading.set(false),
+          error: (err: unknown) => this.loadFailed(err),
         });
         break;
       case 'table-velocity':
@@ -416,7 +441,7 @@ export class ReportsComponent implements OnInit {
             this.velocityData.set(data);
             this.loading.set(false);
           },
-          error: () => this.loading.set(false),
+          error: (err: unknown) => this.loadFailed(err),
         });
         break;
       case 'peak-efficiency':
@@ -425,9 +450,18 @@ export class ReportsComponent implements OnInit {
             this.efficiencyData.set(data);
             this.loading.set(false);
           },
-          error: () => this.loading.set(false),
+          error: (err: unknown) => this.loadFailed(err),
         });
         break;
     }
+  }
+
+  private loadFailed(err: unknown): void {
+    this.loading.set(false);
+    const label = TAB_ITEMS.find((t) => t.id === this.activeTab())?.label ?? 'report';
+    this.toasts.toast(
+      showApiErrorToast(err, `Could not load the ${label} report. Check your connection and try again.`),
+      { warn: true },
+    );
   }
 }

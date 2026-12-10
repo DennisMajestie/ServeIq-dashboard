@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { ReportsComponent } from './reports.component';
 
 describe('ReportsComponent', () => {
@@ -145,5 +146,43 @@ describe('ReportsComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('toasts the backend message when a report fails instead of looking empty (#25)', () => {
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const toasts = TestBed.inject(ToastService);
+    const toast = vi.spyOn(toasts, 'toast');
+    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
+    vi.spyOn(reportsApi, 'getSales').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Report service down' })),
+    );
+
+    const fixture = TestBed.createComponent(ReportsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(toast).toHaveBeenCalledWith('Report service down', { warn: true });
+  });
+
+  it('notes that the branch filter does not apply to Sales, Top Items and Peak Efficiency', () => {
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
+    vi.spyOn(reportsApi, 'getSales').mockReturnValue(of([]));
+    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of([]));
+
+    const fixture = TestBed.createComponent(ReportsComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.rep-scope-note')).toBeNull();
+
+    fixture.componentInstance.onBranchChange('br-2');
+    fixture.detectChanges();
+    expect(host.querySelector('.rep-scope-note')?.textContent).toContain('covers all branches');
+
+    fixture.componentInstance.switchTab('peak-hours');
+    fixture.detectChanges();
+    expect(host.querySelector('.rep-scope-note')).toBeNull();
   });
 });

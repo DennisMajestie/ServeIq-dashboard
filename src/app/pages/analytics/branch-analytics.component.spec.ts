@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { BranchAnalyticsComponent } from './branch-analytics.component';
 
 describe('BranchAnalyticsComponent', () => {
@@ -159,5 +160,27 @@ describe('BranchAnalyticsComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  it('labels business-wide figures and reports failed parts per branch (#22)', () => {
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
+    vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(reportsApi, 'getSales').mockReturnValue(of(sampleSales));
+    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of([]));
+    vi.spyOn(reportsApi, 'getTableVelocity').mockImplementation((branchId) =>
+      branchId === 'br-2' ? throwError(() => ({ serverMessage: 'Velocity down' })) : of([]),
+    );
+
+    const fixture = TestBed.createComponent(BranchAnalyticsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.failedParts()).toEqual(['table turnover (Lekki Phase 1)']);
+    expect(toast).toHaveBeenCalledWith('Velocity down', { warn: true });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('business-wide totals');
+    expect(text).toContain('Only table turnover is measured');
   });
 });

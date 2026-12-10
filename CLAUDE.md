@@ -83,14 +83,14 @@ No secrets in code. Environment values stay in the environment files or host con
 | [docs/migration-map.md](docs/migration-map.md) | Old route → new route mapping |
 | [src/phase-prompts.md](src/phase-prompts.md) | Phase definitions (Track A, Track B) |
 
-## 6. Current status (2026-12-07)
+## 6. Current status (2026-12-10)
 
 | Phase | State |
 |---|---|
 | 0–10 | Complete. All 50 parity rows Done. Pulse dropped (decision 8, approval pending). |
-| 11a parity audit | Complete, not signed off |
-| 11b defect hardening | Approved fixes applied (#1, #2, #5, #6, #9–#20). #21–#63 untouched. Lint pass, 231/231 tests, build 459.38 kB (re-verified on this Mac). Not signed off. |
-| **11c public page relocation** | **Next. Not started.** |
+| 11a parity audit | Complete. Signed off 2026-12-07 (merged to main). |
+| 11b defect hardening | Complete. Signed off 2026-12-07 (merged to main). Fixed: #1, #2, #5, #6, #9–#20, #28, #30, #31, #37, #40, #41, #46, #50, #51, #54 (some partial, see migration-status 11b notes). All other defects from #21–#63 untouched. 299/299 tests, build 459.38 kB. Since then: POS payment settings and payment-provider fixes on main. |
+| **11c public page relocation** | **Next. Not started. Blocked: ServeIQ monorepo not on this Mac.** |
 | 11d deploy and retire | Not started |
 | Track B (B1–B3) | Starts only after Track A sign-off |
 
@@ -103,8 +103,9 @@ approval before starting the next.
 
 - [x] Add the 11b row to the phase log in `docs/migration-status.md`
 - [x] Git initialised (baseline commit `31eb4f9` on `main`), dependencies installed, gates re-run
-- [ ] User decides on defects #21–#63: fix now, or defer past launch
-- [ ] User signs off 11a and 11b (and earlier unsigned phases)
+- [ ] User decides on the remaining open defects in #21–#63: fix now, or defer past launch
+- [x] User signs off 11a and 11b (2026-12-07)
+- [ ] User decides the Inventory Audit / Reconcile page guards vs backend `VIEW_INVENTORY` / `ADJUST_STOCK` (#39, #40)
 - [ ] User approves dropping Pulse (decision 8)
 
 ### 11c: public page relocation (runs in the ServeIQ monorepo)

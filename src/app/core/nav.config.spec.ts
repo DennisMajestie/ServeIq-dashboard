@@ -148,4 +148,9 @@ describe('navigation config', () => {
       'more',
     ]);
   });
+
+  it('guards Audit and Reconcile with the backend permission codes (#39, #40)', () => {
+    expect(navItemForPath('/inventory/audit')?.permission).toBe('view_inventory');
+    expect(navItemForPath('/inventory/reconcile')?.permission).toBe('adjust_stock');
+  });
 });
