@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { showApiErrorToast } from '@ombria/shared';
 import { SubscriptionService } from '../../core/subscription.service';
 import { UiButtonComponent } from '../../ui/button.component';
 
@@ -26,9 +27,11 @@ import { UiButtonComponent } from '../../ui/button.component';
         @if (verifyError()) {
           <p class="pay-error" role="alert">{{ verifyError() }}</p>
         }
-        <p class="muted">
-          Redirecting to dashboard in <strong>{{ seconds() }}</strong> seconds...
-        </p>
+        @if (redirecting()) {
+          <p class="muted">
+            Redirecting to dashboard in <strong>{{ seconds() }}</strong> seconds...
+          </p>
+        }
         <app-ui-button (click)="goToDashboard()">Go to Dashboard</app-ui-button>
       </section>
     </main>
@@ -83,6 +86,8 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
 
   readonly verifyError = signal<string | null>(null);
   readonly seconds = signal(10);
+  /** True once the redirect countdown is running (after verification succeeds, #58). */
+  readonly redirecting = signal(false);
   private timer?: ReturnType<typeof setInterval>;
 
   ngOnInit(): void {
@@ -97,13 +102,21 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
         next: () => {
           sessionStorage.removeItem('serveiq_subscription_ref');
           this.subscriptions.load();
+          this.startCountdown();
         },
-        error: (err: any) => {
-          this.verifyError.set(err?.error?.message || 'Could not confirm your payment.');
+        error: (err: unknown) => {
+          this.verifyError.set(showApiErrorToast(err, 'Could not confirm your payment.'));
         },
       });
+    } else {
+      // Nothing to verify: keep the original unconditional redirect.
+      this.startCountdown();
     }
+  }
 
+  private startCountdown(): void {
+    if (this.timer) return;
+    this.redirecting.set(true);
     this.timer = setInterval(() => {
       this.seconds.update((value) => value - 1);
       if (this.seconds() <= 0) this.goToDashboard();

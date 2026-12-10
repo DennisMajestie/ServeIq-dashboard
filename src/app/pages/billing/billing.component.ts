@@ -1,6 +1,13 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Business, BusinessApiService, SubscriptionPlan, SubscriptionStatus } from '@ombria/shared';
+import {
+  Business,
+  BusinessApiService,
+  SubscriptionPlan,
+  SubscriptionStatus,
+  showApiErrorToast,
+} from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { SubscriptionService } from '../../core/subscription.service';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
@@ -88,7 +95,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
             @if ((sub.status === 'active' || sub.status === 'trialing') && !isOverdue()) {
               <div class="sub-actions">
-                <app-ui-button variant="secondary" (click)="cancelSubscription()">
+                <app-ui-button
+                  variant="secondary"
+                  [disabled]="isCancelling()"
+                  [loading]="isCancelling()"
+                  (click)="cancelSubscription()"
+                >
                   Cancel Subscription
                 </app-ui-button>
               </div>
@@ -323,6 +335,8 @@ export class BillingComponent implements OnInit {
   private readonly toasts = inject(ToastService);
 
   readonly isProcessing = signal(false);
+  /** True while a cancel confirmation or request is in flight (#59). */
+  readonly isCancelling = signal(false);
   readonly business = signal<Business | null>(null);
   readonly businessLoading = signal(true);
 
@@ -384,7 +398,12 @@ export class BillingComponent implements OnInit {
         this.business.set(biz);
         this.businessLoading.set(false);
       },
-      error: () => this.businessLoading.set(false),
+      error: (err) => {
+        this.businessLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load your business details'), {
+          warn: true,
+        });
+      },
     });
   }
 
@@ -418,9 +437,9 @@ export class BillingComponent implements OnInit {
         this.toasts.toast('Subscription activated!');
         this.subService.load();
       },
-      error: () => {
+      error: (err) => {
         this.isProcessing.set(false);
-        this.toasts.toast('Failed to activate plan', { warn: true });
+        this.toasts.toast(showApiErrorToast(err, 'Failed to activate plan'), { warn: true });
       },
     });
   }
@@ -442,9 +461,9 @@ export class BillingComponent implements OnInit {
           this.redirectToAuthorization(res.authorizationUrl);
         }
       },
-      error: () => {
+      error: (err) => {
         this.isProcessing.set(false);
-        this.toasts.toast('Failed to initiate payment', { warn: true });
+        this.toasts.toast(showApiErrorToast(err, 'Failed to initiate payment'), { warn: true });
       },
     });
   }
@@ -465,23 +484,33 @@ export class BillingComponent implements OnInit {
   }
 
   async cancelSubscription(): Promise<void> {
-    const confirmed = await this.dialogs.confirm({
-      title: 'Cancel Subscription?',
-      message: 'You will continue to have access until the end of the current billing period.',
-      confirmLabel: 'Yes, cancel',
-      cancelLabel: 'Keep it',
-      tone: 'danger',
-    });
+    if (this.isCancelling()) return;
+    this.isCancelling.set(true);
+    let confirmed = false;
+    try {
+      confirmed = await this.dialogs.confirm({
+        title: 'Cancel Subscription?',
+        message: 'You will continue to have access until the end of the current billing period.',
+        confirmLabel: 'Yes, cancel',
+        cancelLabel: 'Keep it',
+        tone: 'danger',
+      });
+    } finally {
+      if (!confirmed) this.isCancelling.set(false);
+    }
     if (!confirmed) return;
-    this.subService.cancel().subscribe({
-      next: () => {
-        this.toasts.toast('Subscription canceled');
-        this.subService.load();
-        this.subService.loadPlans();
-      },
-      error: () => {
-        this.toasts.toast('Failed to cancel', { warn: true });
-      },
-    });
+    this.subService
+      .cancel()
+      .pipe(finalize(() => this.isCancelling.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Subscription canceled');
+          this.subService.load();
+          this.subService.loadPlans();
+        },
+        error: (err) => {
+          this.toasts.toast(showApiErrorToast(err, 'Failed to cancel'), { warn: true });
+        },
+      });
   }
 }

@@ -19,8 +19,10 @@ import {
   TabsApiService,
   User,
   UserApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent, BadgeTone } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { DialogService } from '../../ui/dialog.service';
@@ -177,6 +179,14 @@ const SORT_OPTIONS: readonly UiOption[] = [
         @for (line of [0, 1, 2, 3, 4]; track line) {
           <app-ui-skeleton height="64px" />
         }
+      </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load bills."
+          [message]="message + ' Refresh the page to try again.'"
+        />
       </section>
     } @else {
       <section class="card">
@@ -374,6 +384,7 @@ export class BillsComponent implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly menuApi = inject(MenuApiService);
   private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
 
   readonly statusOptions = STATUS_OPTIONS;
   readonly sourceOptions = SOURCE_OPTIONS;
@@ -386,6 +397,8 @@ export class BillsComponent implements OnInit {
   readonly reportTotalKobo = signal(0);
   readonly reportTransactionCount = signal(0);
   readonly isLoading = signal(true);
+  /** Set when the tab list fails to load, so a failure is not shown as "No bills found." (#33). */
+  readonly loadError = signal<string | null>(null);
 
   readonly search = signal('');
   readonly status = signal<StatusFilter>('all');
@@ -465,13 +478,41 @@ export class BillsComponent implements OnInit {
   }
 
   private loadAllBills(): void {
+    const failed: { part: string; err: unknown }[] = [];
+    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push({ part, err });
+          return of(fallback);
+        }),
+      );
+
     forkJoin({
-      tabs: this.tabsApi.getAllTabsUnpaginated().pipe(catchError(() => of([]))),
-      waiters: this.userApi.listWaiters().pipe(catchError(() => of([]))),
-      waiterList: this.tabsApi.getWaiterList().pipe(catchError(() => of([]))),
-      sales: this.reportsApi.getSales().pipe(catchError(() => of([]))),
-      menuItems: this.menuApi.getAllItems().pipe(catchError(() => of([]))),
+      tabs: orFallback(this.tabsApi.getAllTabsUnpaginated(), 'tabs', [] as Tab[]),
+      waiters: orFallback(this.userApi.listWaiters(), 'waiters', [] as User[]),
+      waiterList: orFallback(
+        this.tabsApi.getWaiterList(),
+        'waiter list',
+        [] as { id: string; fullName: string; role: string }[],
+      ),
+      sales: orFallback(this.reportsApi.getSales(), 'sales', [] as SalesEntry[]),
+      menuItems: orFallback(this.menuApi.getAllItems(), 'menu items', [] as MenuItem[]),
     }).subscribe(({ tabs, waiters, waiterList, sales, menuItems }) => {
+      const tabsFailure = failed.find((f) => f.part === 'tabs');
+      if (tabsFailure) {
+        this.loadError.set(showApiErrorToast(tabsFailure.err, 'The server did not respond.'));
+      }
+      const others = failed.filter((f) => f.part !== 'tabs');
+      if (others.length) {
+        this.toasts.toast(
+          showApiErrorToast(
+            others[0].err,
+            `Could not load ${others.map((f) => f.part).join(', ')}.`,
+          ),
+          { warn: true },
+        );
+      }
+
       const map: Record<string, string> = {};
       (waiters as User[]).forEach((w) => {
         map[w.id] = w.fullName;
@@ -500,33 +541,54 @@ export class BillsComponent implements OnInit {
         this.isLoading.set(false);
         return;
       }
-      const requests = tabList.map((tab) =>
-        this.loadBillForTab(tab).pipe(catchError(() => of(null as BillWithTab | null))),
-      );
+      const lookupErrors: unknown[] = [];
+      const requests = tabList.map((tab) => this.loadBillForTab(tab, lookupErrors));
       forkJoin(requests).subscribe((results) => {
         this.allBills.set(results.filter((r): r is BillWithTab => r !== null));
         this.isLoading.set(false);
+        if (lookupErrors.length) {
+          const count = lookupErrors.length;
+          this.toasts.toast(
+            showApiErrorToast(
+              lookupErrors[0],
+              `Could not load orders for ${count} tab${count > 1 ? 's' : ''}. Some bills may be missing or incomplete.`,
+            ),
+            { warn: true },
+          );
+        }
       });
     });
   }
 
-  private loadBillForTab(tab: Tab) {
+  /** Same fallbacks as before (tab dropped / bill without items); failures are recorded in `errors` (#33). */
+  private loadBillForTab(tab: Tab, errors: unknown[]) {
     return this.billsApi.getByTab(tab.id).pipe(
       switchMap((bill) => {
-        if (bill) return this.fetchOrdersAndWrap(tab, bill, 'receipt');
+        if (bill) return this.fetchOrdersAndWrap(tab, bill, 'receipt', errors);
         return this.ordersApi.getByTab(tab.id).pipe(map((items) => this.wrapComputed(tab, items)));
       }),
-      catchError(() => of(null as BillWithTab | null)),
+      catchError((err: unknown) => {
+        errors.push(err);
+        return of(null as BillWithTab | null);
+      }),
     );
   }
 
-  private fetchOrdersAndWrap(tab: Tab, bill: Bill, source: 'receipt' | 'generated') {
+  private fetchOrdersAndWrap(
+    tab: Tab,
+    bill: Bill,
+    source: 'receipt' | 'generated',
+    errors: unknown[],
+  ) {
     return this.ordersApi.getByTab(tab.id).pipe(
       map((items) => {
         const normalized = items.map((o) => this.normalizeOrderItem(o)) as OrderItem[];
         return { bill: { ...bill, orderItems: normalized }, tab, source } as BillWithTab;
       }),
-      catchError(() => of({ bill, tab, source } as BillWithTab)),
+      catchError((err: unknown) => {
+        errors.push(err);
+        return of({ bill, tab, source } as BillWithTab);
+      }),
     );
   }
 

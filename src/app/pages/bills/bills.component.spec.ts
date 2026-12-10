@@ -20,6 +20,7 @@ import {
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { BillReceiptDialogComponent } from './bill-receipt-dialog.component';
 import { BillsComponent } from './bills.component';
@@ -168,10 +169,49 @@ describe('BillsComponent', () => {
     );
   });
 
-  it('swallows loader errors like the old screen', async () => {
+  it('shows a load error instead of "No bills found." when the tab list fails (#33)', async () => {
     const api = stubApis();
-    api.allTabs.mockReturnValue(throwError(() => new Error('down')));
+    api.allTabs.mockReturnValue(throwError(() => ({ serverMessage: 'Tabs service down' })));
     const fixture = await settle();
+    fixture.detectChanges();
     expect(fixture.componentInstance.allBills()).toEqual([]);
+    expect(fixture.componentInstance.loadError()).toBe('Tabs service down');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Could not load bills.');
+    expect(text).toContain('Tabs service down');
+    expect(text).not.toContain('No bills found.');
+  });
+
+  it('keeps the fallbacks but toasts failed auxiliary loads and per-tab order lookups (#33)', async () => {
+    const api = stubApis();
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    api.sales.mockReturnValue(throwError(() => ({ serverMessage: 'Sales report unavailable' })));
+    api.byOrders.mockReturnValue(throwError(() => ({ serverMessage: 'Orders unavailable' })));
+    const fixture = await settle();
+
+    expect(fixture.componentInstance.loadError()).toBeNull();
+    // Receipt still listed without its items (same fallback as before).
+    expect(fixture.componentInstance.allBills().length).toBe(1);
+    expect(fixture.componentInstance.allBills()[0].bill.orderItems).toEqual(bill.orderItems);
+    expect(toastSpy).toHaveBeenCalledWith('Sales report unavailable', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('Orders unavailable', { warn: true });
+  });
+
+  it('names the failed loads and counts the failed tabs when the backend gives no message (#33)', async () => {
+    const api = stubApis();
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    api.waiters.mockReturnValue(throwError(() => ({})));
+    api.items.mockReturnValue(throwError(() => ({})));
+    api.byTab.mockReturnValue(of(null));
+    api.byOrders.mockReturnValue(throwError(() => ({})));
+    const fixture = await settle();
+
+    // A tab whose orders cannot be loaded has no bill to show (same fallback as before).
+    expect(fixture.componentInstance.allBills()).toEqual([]);
+    expect(toastSpy).toHaveBeenCalledWith('Could not load waiters, menu items.', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith(
+      'Could not load orders for 1 tab. Some bills may be missing or incomplete.',
+      { warn: true },
+    );
   });
 });

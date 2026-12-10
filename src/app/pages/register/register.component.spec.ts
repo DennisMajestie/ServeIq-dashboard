@@ -118,4 +118,52 @@ describe('RegisterComponent', () => {
     expect(toastSpy).toHaveBeenCalledWith('Email already in use', { warn: true });
     fixture.destroy();
   });
+
+  it('step 1 requires an 8-character password (#56)', () => {
+    const fixture = TestBed.createComponent(RegisterComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.businessName.set('Lagos Grill');
+    comp.password.set('short12');
+    expect(comp.canProceed()).toBe(false);
+    comp.nextStep();
+    expect(comp.step()).toBe(1);
+
+    comp.password.set('exactly8');
+    expect(comp.canProceed()).toBe(true);
+    comp.nextStep();
+    expect(comp.step()).toBe(2);
+    fixture.destroy();
+  });
+
+  it('releases isLoading when redirecting after register, including the /login fallback (#56)', () => {
+    const auth = TestBed.inject(AuthService);
+    const router = TestBed.inject(Router);
+    vi.spyOn(auth, 'register').mockReturnValue(of({} as any));
+    const loginSpy = vi
+      .spyOn(auth, 'login')
+      .mockReturnValue(of({ success: true, data: { access_token: 'tok' } }));
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(RegisterComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.businessName.set('Lagos Grill');
+    comp.password.set('secret123');
+    comp.fullName.set('Ada Obi');
+    comp.email.set('ada@grill.com');
+
+    comp.onSubmit();
+    // Still guarded during the redirect delay.
+    expect(comp.isLoading()).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(navSpy).toHaveBeenCalledWith(['/setup']);
+    expect(comp.isLoading()).toBe(false);
+
+    loginSpy.mockReturnValue(throwError(() => ({ serverMessage: 'Login failed' })));
+    comp.onSubmit();
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
+    expect(comp.isLoading()).toBe(false);
+    fixture.destroy();
+  });
 });

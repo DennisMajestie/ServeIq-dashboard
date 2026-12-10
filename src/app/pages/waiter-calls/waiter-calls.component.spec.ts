@@ -13,9 +13,10 @@ import {
   WaiterCallDto,
   WaiterCallsApiService,
 } from '@ombria/shared';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
+import { ToastService } from '../../core/toast.service';
 import { WaiterCallsComponent } from './waiter-calls.component';
 
 describe('WaiterCallsComponent', () => {
@@ -119,5 +120,78 @@ describe('WaiterCallsComponent', () => {
     fixture.componentInstance.openReassign(call);
     fixture.componentInstance.confirmReassign(call);
     expect(api.reassign).not.toHaveBeenCalled();
+  });
+
+  it('blocks resolve and cancel while another action is in flight, then releases', () => {
+    const api = stubApis();
+    const pending = new Subject<WaiterCallDto>();
+    api.cancel.mockReturnValue(pending.asObservable());
+    const fixture = TestBed.createComponent(WaiterCallsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.cancelCall(call);
+    fixture.componentInstance.resolveCall(call);
+    fixture.componentInstance.cancelCall(call);
+    expect(api.cancel).toHaveBeenCalledTimes(1);
+    expect(api.resolve).not.toHaveBeenCalled();
+
+    pending.error({ serverMessage: 'Call already resolved' });
+    expect(fixture.componentInstance.busyId()).toBe('');
+    fixture.componentInstance.resolveCall(call);
+    expect(api.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the backend message when resolve, cancel or reassign fails', () => {
+    const api = stubApis();
+    api.resolve.mockReturnValue(throwError(() => ({ serverMessage: 'Call already resolved' })));
+    api.cancel.mockReturnValue(throwError(() => ({ serverMessage: 'Call already cancelled' })));
+    api.reassign.mockReturnValue(throwError(() => ({ serverMessage: 'Waiter is off shift' })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(WaiterCallsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.resolveCall(call);
+    fixture.componentInstance.cancelCall(call);
+    fixture.componentInstance.openReassign(call);
+    fixture.componentInstance.selectedWaiterId.set('w-1');
+    fixture.componentInstance.confirmReassign(call);
+
+    expect(toast).toHaveBeenCalledWith('Call already resolved', { warn: true });
+    expect(toast).toHaveBeenCalledWith('Call already cancelled', { warn: true });
+    expect(toast).toHaveBeenCalledWith('Waiter is off shift', { warn: true });
+    expect(fixture.componentInstance.busyId()).toBe('');
+    expect(fixture.componentInstance.reassigningId()).toBe('');
+  });
+
+  it('surfaces a polled load error once per failure streak and clears the skeleton', () => {
+    const api = stubApis();
+    api.active.mockReturnValue(throwError(() => ({ serverMessage: 'Branch not found' })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(WaiterCallsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.refresh();
+    fixture.componentInstance.refresh();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith('Branch not found', { warn: true });
+    expect(fixture.componentInstance.loading()).toBe(false);
+
+    api.active.mockReturnValue(of([call]));
+    fixture.componentInstance.refresh();
+    api.active.mockReturnValue(throwError(() => ({ serverMessage: 'Branch not found' })));
+    fixture.componentInstance.refresh();
+    expect(toast).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces table and waiter load errors', () => {
+    const api = stubApis();
+    api.allTables.mockReturnValue(throwError(() => ({ serverMessage: 'Tables down' })));
+    api.waiters.mockReturnValue(throwError(() => ({ serverMessage: 'Staff down' })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(WaiterCallsComponent);
+    fixture.detectChanges();
+
+    expect(toast).toHaveBeenCalledWith('Tables down', { warn: true });
+    expect(toast).toHaveBeenCalledWith('Staff down', { warn: true });
   });
 });

@@ -52,7 +52,11 @@ import { MoneyComponent } from '../../ui/money.component';
             [value]="discountReason()"
             (input)="discountReason.set($any($event.target).value)"
           />
-          <app-ui-button size="sm" [disabled]="discountKobo() <= 0" (click)="applyDiscount.emit()">
+          <app-ui-button
+            size="sm"
+            [disabled]="busy() || discountKobo() <= 0"
+            (click)="applyDiscount.emit()"
+          >
             Apply
           </app-ui-button>
         </div>
@@ -136,6 +140,8 @@ export class TabOrderSummaryComponent {
   readonly serviceChargePercent = input(10);
   readonly serviceChargeKobo = input(0);
   readonly totalKobo = input(0);
+  /** True while a tab-level action is in flight; blocks a second discount submit. */
+  readonly busy = input(false);
 
   readonly discountKobo = model(0);
   readonly discountReason = model('');

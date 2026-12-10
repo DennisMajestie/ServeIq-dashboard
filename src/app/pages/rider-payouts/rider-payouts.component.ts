@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { RiderPendingPayout, RidersApiService } from '@ombria/shared';
+import { RiderPendingPayout, RidersApiService, showApiErrorToast } from '@ombria/shared';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -41,6 +41,14 @@ import {
         @for (line of [0, 1, 2]; track line) {
           <app-ui-skeleton height="72px" />
         }
+      </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load pending payouts."
+          [message]="message + ' Use Refresh to try again.'"
+        />
       </section>
     } @else if (pending().length === 0) {
       <section class="card">
@@ -127,18 +135,24 @@ export class RiderPayoutsComponent implements OnInit {
 
   readonly pending = signal<readonly RiderPendingPayout[]>([]);
   readonly isLoading = signal(true);
+  /** Set when the pending list fails to load, so a failure is not shown as "No pending payouts" (#35). */
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
+    this.loadError.set(null);
     this.api.getPendingPayouts().subscribe({
       next: (items) => {
         this.pending.set(items ?? []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err: unknown) => {
+        this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
+        this.isLoading.set(false);
+      },
     });
   }
 

@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { AuditLog } from '@ombria/shared';
+import { AuditLog, showApiErrorToast } from '@ombria/shared';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -14,6 +15,8 @@ import { OrderQueueActionsService } from './order-queue-actions.service';
     <app-ui-dialog [title]="'Order Timeline — Table ' + data.tableLabel">
       @if (loading()) {
         <p>Loading...</p>
+      } @else if (error()) {
+        <p role="alert">{{ error() }}</p>
       } @else {
         @for (log of logs(); track log.id) {
           <div class="oq-log">
@@ -48,14 +51,23 @@ export class OrderTimelineDialogComponent implements OnInit {
   readonly data = inject<{ groupId: string; tableLabel: string }>(DIALOG_DATA);
   private readonly ref = inject(DialogRef);
   private readonly actions = inject(OrderQueueActionsService);
+  private readonly toasts = inject(ToastService);
   readonly logs = signal<readonly AuditLog[]>([]);
   readonly loading = signal(true);
+  readonly error = signal('');
 
   ngOnInit(): void {
-    this.actions.loadTimeline(this.data.groupId).then((logs) => {
-      this.logs.set(logs);
-      this.loading.set(false);
-    });
+    this.actions.loadTimeline(this.data.groupId).then(
+      (logs) => {
+        this.logs.set(logs);
+        this.loading.set(false);
+      },
+      (err: unknown) => {
+        this.loading.set(false);
+        this.error.set(showApiErrorToast(err, 'Could not load the order timeline'));
+        this.toasts.toast(this.error(), { warn: true });
+      },
+    );
   }
 
   close(): void {

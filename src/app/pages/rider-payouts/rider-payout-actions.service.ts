@@ -6,6 +6,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { ProcessPayoutRequest } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { RiderPayoutCompleteDialogComponent } from './rider-payout-complete-dialog.component';
@@ -19,6 +20,8 @@ export class RiderPayoutActionsService {
   private readonly toasts = inject(ToastService);
 
   readonly processing = signal(false);
+  /** Payout batches with a Mark Completed request in flight (#36 double-click guard). */
+  readonly completingIds = signal<ReadonlySet<string>>(new Set());
 
   process(rider: RiderPendingPayout, onDone: () => void): void {
     if (this.processing()) return;
@@ -30,36 +33,55 @@ export class RiderPayoutActionsService {
       .closed.subscribe((value) => {
         const data = value as ProcessPayoutRequest | undefined;
         if (!data) return;
+        if (this.processing()) return;
         this.processing.set(true);
-        this.api.processRiderPayout(rider.riderId, data).subscribe({
-          next: (result) => {
-            this.processing.set(false);
-            onDone();
-            this.dialogs.open(RiderPayoutResultDialogComponent, {
-              deliveriesPaid: result.deliveriesPaid,
-              totalKobo: result.totalKobo,
-              batchId: result.batch.id,
-            });
-          },
-          error: (err: unknown) => {
-            this.processing.set(false);
-            this.toasts.toast(showApiErrorToast(err, 'Could not process payout'), { warn: true });
-          },
-        });
+        this.api
+          .processRiderPayout(rider.riderId, data)
+          .pipe(finalize(() => this.processing.set(false)))
+          .subscribe({
+            next: (result) => {
+              onDone();
+              this.dialogs.open(RiderPayoutResultDialogComponent, {
+                deliveriesPaid: result.deliveriesPaid,
+                totalKobo: result.totalKobo,
+                batchId: result.batch.id,
+              });
+            },
+            error: (err: unknown) => {
+              this.toasts.toast(showApiErrorToast(err, 'Could not process payout'), { warn: true });
+            },
+          });
       });
   }
 
   complete(batch: PayoutBatch, onDone: () => void): void {
+    if (this.completingIds().has(batch.id)) return;
     this.dialogs.open(RiderPayoutCompleteDialogComponent, { batch }).closed.subscribe((value) => {
       const providerBatchId = typeof value === 'string' ? value.trim() : '';
-      if (!providerBatchId) return;
-      this.api.completePayoutBatch(batch.id, { providerBatchId }).subscribe({
-        next: () => {
-          this.toasts.toast('Payout batch marked completed');
-          onDone();
-        },
-        error: () => this.toasts.toast('Failed to complete payout batch', { warn: true }),
-      });
+      if (!providerBatchId || this.completingIds().has(batch.id)) return;
+      this.setCompleting(batch.id, true);
+      this.api
+        .completePayoutBatch(batch.id, { providerBatchId })
+        .pipe(finalize(() => this.setCompleting(batch.id, false)))
+        .subscribe({
+          next: () => {
+            this.toasts.toast('Payout batch marked completed');
+            onDone();
+          },
+          error: (err: unknown) =>
+            this.toasts.toast(showApiErrorToast(err, 'Failed to complete payout batch'), {
+              warn: true,
+            }),
+        });
+    });
+  }
+
+  private setCompleting(id: string, completing: boolean): void {
+    this.completingIds.update((ids) => {
+      const next = new Set(ids);
+      if (completing) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 }

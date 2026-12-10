@@ -1,3 +1,4 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -22,6 +23,7 @@ import { DialogService } from '../../ui/dialog.service';
 import { OrderApproveDialogComponent } from './order-approve-dialog.component';
 import { OrderQueueActionsService } from './order-queue-actions.service';
 import { OrderQueueComponent } from './order-queue.component';
+import { OrderTimelineDialogComponent } from './order-timeline-dialog.component';
 
 describe('OrderQueueComponent', () => {
   const group: OrderGroup = {
@@ -374,5 +376,49 @@ describe('OrderQueueComponent', () => {
     expect(host.textContent).toContain('Chapman — Waiter not on shift');
     expect(host.textContent).toContain('Retry Failed Pickups');
     fixture.destroy();
+  });
+
+  it('re-arms the departments load error after a successful refresh', () => {
+    const api = stubApis();
+    const getAll = vi
+      .mocked(api.departments.getAll)
+      .mockReturnValue(throwError(() => apiError('Departments down')));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(OrderQueueComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.refreshAll();
+    expect(toast.mock.calls.filter((c) => c[0] === 'Departments down').length).toBe(1);
+
+    getAll.mockReturnValue(of([]));
+    fixture.componentInstance.refreshAll();
+    getAll.mockReturnValue(throwError(() => apiError('Departments down')));
+    fixture.componentInstance.refreshAll();
+    expect(toast.mock.calls.filter((c) => c[0] === 'Departments down').length).toBe(2);
+    fixture.destroy();
+  });
+
+  it('shows the backend message when the order timeline fails to load', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [OrderTimelineDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DIALOG_DATA, useValue: { groupId: 'o-1', tableLabel: '5' } },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+    const audit = TestBed.inject(AuditApiService);
+    vi.spyOn(audit, 'list').mockReturnValue(throwError(() => apiError('Audit log unavailable')));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(OrderTimelineDialogComponent);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(toast).toHaveBeenCalledWith('Audit log unavailable', { warn: true });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Audit log unavailable');
   });
 });

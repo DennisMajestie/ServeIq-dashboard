@@ -7,16 +7,24 @@ import {
   signal,
 } from '@angular/core';
 import { Permission, Role, RolesApiService, showApiErrorToast } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiCheckboxComponent } from '../../ui/checkbox.component';
+import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
 @Component({
   selector: 'app-roles',
-  imports: [UiBadgeComponent, UiButtonComponent, UiCheckboxComponent, UiSkeletonComponent],
+  imports: [
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiCheckboxComponent,
+    UiEmptyStateComponent,
+    UiSkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="phead">
@@ -31,6 +39,14 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         @for (line of [0, 1, 2]; track line) {
           <app-ui-skeleton height="48px" />
         }
+      </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load roles."
+          [message]="message + ' Reload the page to try again.'"
+        />
       </section>
     } @else {
       <div class="rol-grid">
@@ -154,6 +170,8 @@ export class RolesComponent implements OnInit {
   readonly selectedRole = signal<Role | null>(null);
   readonly isLoading = signal(true);
   readonly isSaving = signal(false);
+  /** Set when the role list fails to load, so a failure is not shown as an empty screen (#53). */
+  readonly loadError = signal<string | null>(null);
   readonly isOwnerRole = computed(() => this.selectedRole()?.name === 'Owner');
   readonly categories = computed(() => {
     const groups = new Map<string, Permission[]>();
@@ -171,17 +189,24 @@ export class RolesComponent implements OnInit {
 
   loadData(): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
     this.api.listRoles().subscribe({
       next: (roles) => {
         this.roles.set(roles ?? []);
         this.selectedRole.set(roles?.[0] ?? null);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err) => {
+        this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
+        this.isLoading.set(false);
+      },
     });
     this.api.listPermissions().subscribe({
       next: (permissions) => this.allPermissions.set(permissions ?? []),
-      error: () => undefined,
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load the permission list'), {
+          warn: true,
+        }),
     });
   }
 
@@ -216,22 +241,18 @@ export class RolesComponent implements OnInit {
 
   saveRole(): void {
     const role = this.selectedRole();
-    if (!role || this.isOwnerRole()) return;
+    if (!role || this.isOwnerRole() || this.isSaving()) return;
     this.isSaving.set(true);
     this.api
       .updateRolePermissions(
         role.id,
         role.permissions.map((permission) => permission.id),
       )
+      .pipe(finalize(() => this.isSaving.set(false)))
       .subscribe({
-        next: () => {
-          this.isSaving.set(false);
-          this.toasts.toast('Permissions saved');
-        },
-        error: (err) => {
-          this.isSaving.set(false);
-          this.toasts.toast(showApiErrorToast(err, 'An error occurred'), { warn: true });
-        },
+        next: () => this.toasts.toast('Permissions saved'),
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not save permissions'), { warn: true }),
       });
   }
 }

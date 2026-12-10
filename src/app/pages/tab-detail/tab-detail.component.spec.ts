@@ -403,6 +403,131 @@ describe('TabDetailComponent', () => {
     expect(emitted).toEqual([{ item: order, quantity: 3 }]);
   });
 
+  it('blocks a second tab-level action while one is in flight and shows the backend message (defect #32)', async () => {
+    const { tabsApi } = stubLoaders();
+    const billsApi = TestBed.inject(BillsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const transfer$ = new Subject<Tab>();
+    const transferSpy = vi.spyOn(tabsApi, 'transferTab').mockReturnValue(transfer$);
+    const mergeSpy = vi.spyOn(tabsApi, 'mergeTab');
+    const voidSpy = vi.spyOn(tabsApi, 'voidTab');
+    const applySpy = vi.spyOn(billsApi, 'applyDiscount');
+    const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const openSpy = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of('tbl-avail') } as never);
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+
+    page.transferTab();
+    expect(transferSpy).toHaveBeenCalledTimes(1);
+    expect(page.actionPending()).toBe(true);
+    openSpy.mockClear();
+
+    page.transferTab();
+    page.mergeTab();
+    page.closeTab();
+    await page.voidTab();
+    page.discountKobo.set(5000);
+    page.applyDiscountToTab();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(transferSpy).toHaveBeenCalledTimes(1);
+    expect(mergeSpy).not.toHaveBeenCalled();
+    expect(voidSpy).not.toHaveBeenCalled();
+    expect(applySpy).not.toHaveBeenCalled();
+
+    fixture.detectChanges();
+    const closeButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-ui-button'),
+    ).find((el) => (el.textContent ?? '').includes('Close Tab'));
+    expect(closeButton?.getAttribute('disabled')).not.toBeNull();
+
+    transfer$.error({ serverMessage: 'Table 7 is already occupied' });
+    expect(toastSpy).toHaveBeenCalledWith('Table 7 is already occupied', { warn: true });
+    expect(page.actionPending()).toBe(false);
+  });
+
+  it('holds the close guard across generate and close, and releases it when generate fails (defect #32)', async () => {
+    const { tabsApi } = stubLoaders();
+    const billsApi = TestBed.inject(BillsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(true) } as never);
+    const close$ = new Subject<Tab>();
+    const closeSpy = vi.spyOn(tabsApi, 'closeTab').mockReturnValue(close$);
+    const generateSpy = vi.spyOn(billsApi, 'generate').mockReturnValue(of(bill));
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+
+    page.closeTab();
+    page.closeTab();
+    expect(generateSpy).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(page.actionPending()).toBe(true);
+    close$.error({ serverMessage: 'Tab has unpaid items' });
+    expect(toastSpy).toHaveBeenCalledWith('Tab has unpaid items', { warn: true });
+    expect(page.actionPending()).toBe(false);
+
+    generateSpy.mockReturnValue(throwError(() => ({ serverMessage: 'Bill already generated' })));
+    page.closeTab();
+    expect(toastSpy).toHaveBeenCalledWith('Bill already generated', { warn: true });
+    expect(page.actionPending()).toBe(false);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards quantity changes and removal per order item (defect #32)', async () => {
+    stubLoaders();
+    const ordersApi = TestBed.inject(OrdersApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const update$ = new Subject<OrderItem>();
+    const updateSpy = vi.spyOn(ordersApi, 'updateItem').mockReturnValue(update$);
+    const deleteSpy = vi.spyOn(ordersApi, 'deleteItem');
+    const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+
+    page.updateOrderQuantity(order, 3);
+    page.updateOrderQuantity(order, 4);
+    await page.removeOrderItem(order);
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledWith('o-1', { quantity: 3 });
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(deleteSpy).not.toHaveBeenCalled();
+
+    fixture.detectChanges();
+    const removeButton = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-ui-button[aria-label="Remove item"]',
+    );
+    expect(removeButton?.getAttribute('disabled')).not.toBeNull();
+
+    update$.error({ serverMessage: 'Item already served' });
+    expect(toastSpy).toHaveBeenCalledWith('Item already served', { warn: true });
+    expect(page.itemPendingIds().has('o-1')).toBe(false);
+  });
+
+  it('shows the menu load error in Add Items instead of an empty category', () => {
+    const menuApi = TestBed.inject(MenuApiService);
+    vi.spyOn(menuApi, 'getAllItems').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Menu service down' })),
+    );
+    const dialogFixture = TestBed.createComponent(TabAddItemsDialogComponent);
+    dialogFixture.detectChanges();
+    expect(dialogFixture.componentInstance.menuLoadError()).toBe('Menu service down');
+    const text = (dialogFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Menu service down');
+    expect(text).not.toContain('No items in this category');
+  });
+
   it('gates merge on merge_tables and on having other open tabs', async () => {
     const { permissions } = stubLoaders();
     const dialogs = TestBed.inject(DialogService);

@@ -19,8 +19,9 @@ import {
   TabsApiService,
   User,
   UserApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -138,15 +139,11 @@ export class TableDialogComponent {
           capacity: Number(this.capacity()),
           isVip: this.isVip(),
         })
+        .pipe(finalize(() => this.submitting.set(false)))
         .subscribe({
-          next: (updated) => {
-            this.submitting.set(false);
-            this.ref.close(updated);
-          },
-          error: () => {
-            this.submitting.set(false);
-            this.error.set('Could not update table.');
-          },
+          next: (updated) => this.ref.close(updated),
+          error: (err: unknown) =>
+            this.error.set(showApiErrorToast(err, 'Could not update table.')),
         });
       return;
     }
@@ -166,15 +163,10 @@ export class TableDialogComponent {
         branchId,
         isVip: this.isVip(),
       })
+      .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: (created) => {
-          this.submitting.set(false);
-          this.ref.close(created);
-        },
-        error: () => {
-          this.submitting.set(false);
-          this.error.set('Could not create table.');
-        },
+        next: (created) => this.ref.close(created),
+        error: (err: unknown) => this.error.set(showApiErrorToast(err, 'Could not create table.')),
       });
   }
 }
@@ -227,6 +219,14 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
         @for (item of [0, 1, 2, 3]; track item) {
           <app-ui-skeleton height="64px" />
         }
+      </section>
+    } @else if (loadError(); as message) {
+      <section class="card" role="alert">
+        <app-ui-empty-state
+          icon="info"
+          title="Could not load tables."
+          [message]="message + ' Refresh the page to try again.'"
+        />
       </section>
     } @else {
       <div class="tbl-overview">
@@ -342,6 +342,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Available"
+                  [disabled]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'available')"
                 >
                   <app-ui-icon name="check" [size]="14" />
@@ -350,6 +351,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Occupied"
+                  [disabled]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'occupied')"
                 >
                   <app-ui-icon name="user" [size]="14" />
@@ -358,6 +360,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="ghost"
                   size="sm"
                   aria-label="Set Reserved"
+                  [disabled]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'reserved')"
                 >
                   <app-ui-icon name="clock" [size]="14" />
@@ -366,6 +369,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   variant="danger"
                   size="sm"
                   aria-label="Delete table"
+                  [disabled]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); deleteTable(table)"
                 >
                   <app-ui-icon name="trash" [size]="14" />
@@ -541,6 +545,12 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   ];
 
   readonly isLoading = signal(true);
+  /** Set when the table list fails to load, so a failure is not shown as "No tables yet" (#26). */
+  readonly loadError = signal<string | null>(null);
+  /** Tables with a status change or delete in flight (#26 double-click guard). */
+  readonly pendingIds = signal<ReadonlySet<string>>(new Set());
+  /** True while reservation polling is failing, so the error is toasted once per streak. */
+  private reservationsFailing = false;
   readonly tables = signal<Table[]>([]);
   readonly activeTabs = signal<Map<string, Tab>>(new Map());
   readonly waiterMap = signal<Record<string, string>>({});
@@ -621,11 +631,35 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   readonly recentActivity = computed(() => this.tables().slice(0, 3));
 
   ngOnInit(): void {
+    const failed: { part: string; err: unknown }[] = [];
+    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push({ part, err });
+          return of(fallback);
+        }),
+      );
+
     forkJoin({
-      tables: this.tableService.getAllTables().pipe(catchError(() => of([]))),
-      tabs: this.tabsApi.getAllTabs({ status: 'open' }).pipe(catchError(() => of([]))),
-      waiters: this.userApi.listWaiters().pipe(catchError(() => of([]))),
+      tables: orFallback(this.tableService.getAllTables(), 'tables', [] as Table[]),
+      tabs: orFallback(this.tabsApi.getAllTabs({ status: 'open' }), 'open tabs', [] as Tab[]),
+      waiters: orFallback(this.userApi.listWaiters(), 'waiters', [] as User[]),
     }).subscribe(({ tables, tabs, waiters }) => {
+      const tablesFailure = failed.find((f) => f.part === 'tables');
+      if (tablesFailure) {
+        this.loadError.set(showApiErrorToast(tablesFailure.err, 'The server did not respond.'));
+      }
+      const others = failed.filter((f) => f.part !== 'tables');
+      if (others.length) {
+        this.toasts.toast(
+          showApiErrorToast(
+            others[0].err,
+            `Could not load ${others.map((f) => f.part).join(' and ')}.`,
+          ),
+          { warn: true },
+        );
+      }
+
       this.tables.set((Array.isArray(tables) ? tables : []).filter((t) => !t.isVirtual));
 
       const wm: Record<string, string> = {};
@@ -731,20 +765,28 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   }
 
   updateTableStatus(table: Table, newStatus: 'available' | 'occupied' | 'reserved'): void {
+    if (this.pendingIds().has(table.id)) return;
     const originalStatus = table.status;
     table.status = newStatus;
     this.tables.set([...this.tables()]);
 
-    this.tableService.updateTableStatus(table.id, newStatus).subscribe({
-      error: (err: { error?: { message?: string } }) => {
-        table.status = originalStatus;
-        this.tables.set([...this.tables()]);
-        this.toasts.toast(err?.error?.message || 'Could not update table status.', { warn: true });
-      },
-    });
+    this.setPending(table.id, true);
+    this.tableService
+      .updateTableStatus(table.id, newStatus)
+      .pipe(finalize(() => this.setPending(table.id, false)))
+      .subscribe({
+        error: (err: unknown) => {
+          table.status = originalStatus;
+          this.tables.set([...this.tables()]);
+          this.toasts.toast(showApiErrorToast(err, 'Could not update table status.'), {
+            warn: true,
+          });
+        },
+      });
   }
 
   async deleteTable(table: Table): Promise<void> {
+    if (this.pendingIds().has(table.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Table?',
       message: `Remove Table ${table.tableNumber} permanently?`,
@@ -752,11 +794,25 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
       cancelLabel: 'Cancel',
       tone: 'danger',
     });
-    if (!confirmed) return;
+    if (!confirmed || this.pendingIds().has(table.id)) return;
 
-    this.tableService.deleteTable(table.id).subscribe({
-      next: () => this.tables.update((ts) => ts.filter((t) => t.id !== table.id)),
-      error: () => this.toasts.toast('Could not delete table.', { warn: true }),
+    this.setPending(table.id, true);
+    this.tableService
+      .deleteTable(table.id)
+      .pipe(finalize(() => this.setPending(table.id, false)))
+      .subscribe({
+        next: () => this.tables.update((ts) => ts.filter((t) => t.id !== table.id)),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not delete table.'), { warn: true }),
+      });
+  }
+
+  private setPending(id: string, pending: boolean): void {
+    this.pendingIds.update((ids) => {
+      const next = new Set(ids);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 
@@ -773,7 +829,20 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
     to.setHours(23, 59, 59, 999);
     this.reservationsApi
       .list({ branchId, from: from.toISOString(), to: to.toISOString(), limit: 100 })
-      .pipe(catchError(() => of([] as Reservation[])))
-      .subscribe((res) => this.activeReservations.set(Array.isArray(res) ? res : []));
+      .subscribe({
+        next: (res) => {
+          this.reservationsFailing = false;
+          this.activeReservations.set(Array.isArray(res) ? res : []);
+        },
+        error: (err: unknown) => {
+          // Same fallback as before (no holds shown); toast once per failure streak (polled every minute).
+          this.activeReservations.set([]);
+          if (this.reservationsFailing) return;
+          this.reservationsFailing = true;
+          this.toasts.toast(showApiErrorToast(err, 'Could not load reservations.'), {
+            warn: true,
+          });
+        },
+      });
   }
 }

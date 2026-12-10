@@ -6,7 +6,9 @@ import {
   CreateShiftTemplateRequest,
   ShiftTemplate,
   ShiftType,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiCheckboxComponent } from '../../../ui/checkbox.component';
@@ -69,7 +71,12 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
                 <app-ui-button variant="ghost" size="sm" (click)="editTemplate(tpl)">
                   Edit
                 </app-ui-button>
-                <app-ui-button variant="danger" size="sm" (click)="deleteTemplate(tpl)">
+                <app-ui-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="deletingIds().has(tpl.id)"
+                  (click)="deleteTemplate(tpl)"
+                >
                   Delete
                 </app-ui-button>
               </div>
@@ -241,6 +248,8 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
   readonly editing = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly isSaving = signal(false);
+  /** Template ids with a delete in flight (#61 double-submit guard). */
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
 
   readonly name = signal('');
   readonly type = signal<ShiftType>('morning');
@@ -256,7 +265,12 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
   loadTemplates(): void {
     this.adminApi.listBusinessShiftTemplates(this.data.business.id).subscribe({
       next: (data) => this.templates.set(data || []),
-      error: () => this.templates.set([]),
+      error: (err: unknown) => {
+        this.templates.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load shift templates.'), {
+          warn: true,
+        });
+      },
     });
   }
 
@@ -335,8 +349,7 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.isSaving.set(false);
-        const msg = (err as { error?: { message?: string } })?.error?.message;
-        this.toasts.toast(msg || 'Failed to save template', { warn: true });
+        this.toasts.toast(showApiErrorToast(err, 'Failed to save template'), { warn: true });
       },
     });
   }
@@ -349,16 +362,29 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
       cancelLabel: 'Cancel',
       tone: 'danger',
     });
-    if (!confirmed) return;
+    if (!confirmed || this.deletingIds().has(template.id)) return;
+    this.setDeleting(template.id, true);
 
-    this.adminApi.deleteBusinessShiftTemplate(this.data.business.id, template.id).subscribe({
-      next: () => {
-        this.loadTemplates();
-        this.toasts.toast('Template Deleted');
-      },
-      error: () => {
-        this.toasts.toast('Failed to delete template', { warn: true });
-      },
+    this.adminApi
+      .deleteBusinessShiftTemplate(this.data.business.id, template.id)
+      .pipe(finalize(() => this.setDeleting(template.id, false)))
+      .subscribe({
+        next: () => {
+          this.loadTemplates();
+          this.toasts.toast('Template Deleted');
+        },
+        error: (err: unknown) => {
+          this.toasts.toast(showApiErrorToast(err, 'Failed to delete template'), { warn: true });
+        },
+      });
+  }
+
+  private setDeleting(id: string, deleting: boolean): void {
+    this.deletingIds.update((ids) => {
+      const next = new Set(ids);
+      if (deleting) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 

@@ -17,6 +17,8 @@ import { UiFormFieldComponent } from '../../ui/form-field.component';
 import { UiInputComponent } from '../../ui/input.component';
 
 const DEMO_VIDEO_URL = 'https://www.youtube.com/embed/dQw4w9WgXcQ';
+/** Same minimum the field hint states and Reset Password enforces (#56). */
+const MIN_PASSWORD_LENGTH = 8;
 
 @Component({
   selector: 'app-register-demo-dialog',
@@ -301,7 +303,7 @@ export class RegisterComponent implements OnDestroy {
   );
   readonly canProceed = computed(() =>
     this.step() === 1
-      ? !!(this.businessName() && this.password())
+      ? !!this.businessName() && this.password().length >= MIN_PASSWORD_LENGTH
       : !!(this.fullName() && this.email()),
   );
 
@@ -351,10 +353,18 @@ export class RegisterComponent implements OnDestroy {
         next: () => {
           this.toasts.toast('Platform Initialized! Welcome to ServeIQ.');
           this.auth.login(this.email(), this.password()).subscribe({
+            // isLoading stays true through the 1 s delay so the form cannot re-register,
+            // and is released as the page navigates away (#56).
             next: () => {
-              this.redirectTimer = setTimeout(() => void this.router.navigate(['/setup']), 1000);
+              this.redirectTimer = setTimeout(() => {
+                this.isLoading.set(false);
+                void this.router.navigate(['/setup']);
+              }, 1000);
             },
-            error: () => void this.router.navigate(['/login']),
+            error: () => {
+              this.isLoading.set(false);
+              void this.router.navigate(['/login']);
+            },
           });
         },
         error: (err: any) => {

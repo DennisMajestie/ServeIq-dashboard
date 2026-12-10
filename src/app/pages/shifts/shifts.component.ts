@@ -21,7 +21,7 @@ import {
   UserApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, of } from 'rxjs';
+import { finalize } from 'rxjs';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { ToastService } from '../../core/toast.service';
 import { MoneyComponent } from '../../ui/money.component';
@@ -677,6 +677,11 @@ export class ShiftTemplateDialogComponent {
             </tr>
           </thead>
           <tbody>
+            @if (loadError(); as message) {
+              <tr role="alert">
+                <td colspan="9">Could not load shifts. {{ message }}</td>
+              </tr>
+            }
             @for (shift of shifts(); track shift.id) {
               <tr>
                 <td>{{ shift.openedAt | date: 'short' }}</td>
@@ -713,9 +718,11 @@ export class ShiftTemplateDialogComponent {
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="9">No shifts found.</td>
-              </tr>
+              @if (!loadError()) {
+                <tr>
+                  <td colspan="9">No shifts found.</td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -763,6 +770,8 @@ export class ShiftsComponent implements OnInit {
   readonly shifts = signal<readonly Shift[]>([]);
   readonly currentShift = signal<Shift | null>(null);
   readonly isSaving = signal(false);
+  /** Set when the shift list fails to load, so a failure is not shown as "No shifts found" (#43). */
+  readonly loadError = signal<string | null>(null);
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly status = signal('');
@@ -784,17 +793,25 @@ export class ShiftsComponent implements OnInit {
   }
 
   loadStaff(): void {
-    this.userApi
-      .listWaiters()
-      .pipe(catchError(() => of([])))
-      .subscribe((rows) => this.staff.set(rows ?? []));
+    this.userApi.listWaiters().subscribe({
+      next: (rows) => this.staff.set(rows ?? []),
+      error: (err) => {
+        this.staff.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load staff'), { warn: true });
+      },
+    });
   }
 
   loadTemplates(): void {
-    this.api
-      .listTemplates()
-      .pipe(catchError(() => of([])))
-      .subscribe((rows) => this.templates.set(rows ?? []));
+    this.api.listTemplates().subscribe({
+      next: (rows) => this.templates.set(rows ?? []),
+      error: (err) => {
+        this.templates.set([]);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load shift templates'), {
+          warn: true,
+        });
+      },
+    });
   }
 
   loadShifts(): void {
@@ -805,16 +822,29 @@ export class ShiftsComponent implements OnInit {
         status: this.status() || undefined,
       })
       .subscribe({
-        next: (rows) => this.shifts.set(rows ?? []),
-        error: () => this.shifts.set([]),
+        next: (rows) => {
+          this.loadError.set(null);
+          this.shifts.set(rows ?? []);
+        },
+        error: (err) => {
+          this.shifts.set([]);
+          this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
+        },
       });
   }
 
   loadCurrentShift(): void {
-    this.api
-      .getCurrent()
-      .pipe(catchError(() => of(null)))
-      .subscribe((shift) => this.currentShift.set(shift ?? null));
+    this.api.getCurrent().subscribe({
+      next: (shift) => this.currentShift.set(shift ?? null),
+      error: (err) => {
+        this.currentShift.set(null);
+        // 404 means no shift is open, which is a normal state, not a failure.
+        if ((err as { statusCode?: number } | null)?.statusCode === 404) return;
+        this.toasts.toast(showApiErrorToast(err, 'Could not load the current shift'), {
+          warn: true,
+        });
+      },
+    });
   }
 
   setStatus(value: string): void {
@@ -877,9 +907,9 @@ export class ShiftsComponent implements OnInit {
           this.loadShifts();
           this.loadCurrentShift();
         },
-        error: () => {
+        error: (err) => {
           this.isSaving.set(false);
-          this.toasts.toast('Failed to start shift', { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Failed to start shift'), { warn: true });
         },
       });
   }
@@ -921,9 +951,9 @@ export class ShiftsComponent implements OnInit {
         this.loadShifts();
         this.loadCurrentShift();
       },
-      error: () => {
+      error: (err) => {
         this.isSaving.set(false);
-        this.toasts.toast('Failed to close shift', { warn: true });
+        this.toasts.toast(showApiErrorToast(err, 'Failed to close shift'), { warn: true });
       },
     });
   }
@@ -935,7 +965,8 @@ export class ShiftsComponent implements OnInit {
     }
     this.api.getShiftReport(shift.id).subscribe({
       next: (report) => this.dialogs.open(ShiftReportDialogComponent, { report }),
-      error: () => this.toasts.toast('Failed to load shift report', { warn: true }),
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Failed to load shift report'), { warn: true }),
     });
   }
 
@@ -984,7 +1015,11 @@ export class ShiftsComponent implements OnInit {
           >
           <span>
             <app-ui-button size="sm" variant="ghost" (click)="edit(template)">Edit</app-ui-button>
-            <app-ui-button size="sm" variant="ghost" (click)="remove(template)"
+            <app-ui-button
+              size="sm"
+              variant="ghost"
+              [disabled]="deletingIds().has(template.id)"
+              (click)="remove(template)"
               >Delete</app-ui-button
             >
           </span>
@@ -1018,6 +1053,8 @@ export class ShiftTemplateListDialogComponent {
   private readonly api = inject(ShiftsApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  /** Template ids with a delete in flight (#43). */
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set());
 
   close(): void {
     this.ref.close();
@@ -1042,6 +1079,7 @@ export class ShiftTemplateListDialogComponent {
   }
 
   remove(template: ShiftTemplate): void {
+    if (this.deletingIds().has(template.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete template?',
@@ -1050,14 +1088,30 @@ export class ShiftTemplateListDialogComponent {
         tone: 'danger',
       })
       .then((confirmed) => {
-        if (!confirmed) return;
-        this.api.deleteTemplate(template.id).subscribe({
-          next: () => {
-            this.toasts.toast('Template deleted');
-            this.ref.close();
-          },
-          error: () => this.toasts.toast('Could not delete template', { warn: true }),
-        });
+        if (!confirmed || this.deletingIds().has(template.id)) return;
+        this.setDeleting(template.id, true);
+        this.api
+          .deleteTemplate(template.id)
+          .pipe(finalize(() => this.setDeleting(template.id, false)))
+          .subscribe({
+            next: () => {
+              this.toasts.toast('Template deleted');
+              this.ref.close();
+            },
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not delete template'), {
+                warn: true,
+              }),
+          });
       });
+  }
+
+  private setDeleting(id: string, deleting: boolean): void {
+    this.deletingIds.update((ids) => {
+      const next = new Set(ids);
+      if (deleting) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 }

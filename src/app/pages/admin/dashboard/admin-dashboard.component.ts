@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AdminApiService, AdminBusiness, AdminStats } from '@ombria/shared';
+import { AdminApiService, AdminBusiness, AdminStats, showApiErrorToast } from '@ombria/shared';
 import { Subscription, interval } from 'rxjs';
+import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
 import { UiSkeletonComponent } from '../../../ui/skeleton.component';
@@ -392,6 +393,7 @@ export interface ConsoleLog {
 })
 export class AdminDashboardComponent implements OnInit, OnDestroy {
   private readonly adminApi = inject(AdminApiService);
+  private readonly toasts = inject(ToastService);
 
   readonly loading = signal(true);
   readonly stats = signal<AdminStats | null>(null);
@@ -424,6 +426,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
     this.adminApi.getStats().subscribe({
       next: (s) => this.stats.set(s),
+      error: (err: unknown) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load platform stats.'), {
+          warn: true,
+        }),
     });
 
     this.adminApi.listBusinesses().subscribe({
@@ -436,7 +442,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.businesses.set(list);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err: unknown) => {
+        this.loading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load businesses.'), { warn: true });
+      },
     });
 
     this.intervalSub = interval(4500).subscribe(() => {

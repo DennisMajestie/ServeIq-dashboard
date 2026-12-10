@@ -2,11 +2,18 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ENVIRONMENT_CONFIG, User, UserApiService } from '@ombria/shared';
-import { of } from 'rxjs';
+import {
+  BranchesApiService,
+  ENVIRONMENT_CONFIG,
+  UploadApiService,
+  User,
+  UserApiService,
+} from '@ombria/shared';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import {
   StaffComponent,
@@ -165,5 +172,151 @@ describe('StaffComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).not.toContain('Add Staff');
+  });
+
+  it('shows an error row instead of "No staff members" when the list fails (#42)', () => {
+    const api = stubApi();
+    api.list.mockReturnValue(throwError(() => ({ serverMessage: 'Staff service unavailable' })));
+    const fixture = TestBed.createComponent(StaffComponent);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(fixture.componentInstance.loadError()).toBe('Staff service unavailable');
+    expect(text).toContain('Staff service unavailable');
+    expect(text).not.toContain('No staff members.');
+  });
+
+  it('toasts the server message when branch stats fail to load (#42)', () => {
+    stubApi();
+    vi.spyOn(TestBed.inject(BranchesApiService), 'getStats').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Stats unavailable' })),
+    );
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(StaffComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Stats unavailable', { warn: true });
+  });
+
+  it('shows the server message when reset PIN, deactivate, reactivate or delete fail (#42)', async () => {
+    const api = stubApi();
+    api.pin.mockReturnValue(throwError(() => ({ serverMessage: 'PIN already in use' })));
+    vi.spyOn(api.api, 'deactivateUser').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Cannot deactivate the owner' })),
+    );
+    vi.spyOn(api.api, 'reactivateUser').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Staff limit reached' })),
+    );
+    vi.spyOn(api.api, 'deleteWaiter').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Staff has open tabs' })),
+    );
+    const dialogs = TestBed.inject(DialogService);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of('4821') } as any);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(StaffComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    comp.resetPin(user);
+    expect(toastSpy).toHaveBeenCalledWith('PIN already in use', { warn: true });
+    comp.deactivateWaiter(user);
+    await flush();
+    expect(toastSpy).toHaveBeenCalledWith('Cannot deactivate the owner', { warn: true });
+    comp.reactivateWaiter({ ...user, isActive: false });
+    await flush();
+    expect(toastSpy).toHaveBeenCalledWith('Staff limit reached', { warn: true });
+    comp.deleteWaiter(user);
+    await flush();
+    expect(toastSpy).toHaveBeenCalledWith('Staff has open tabs', { warn: true });
+    expect(comp.busyIds().size).toBe(0);
+  });
+
+  it('blocks a second delete or status change on a row while one is in flight (#42)', async () => {
+    const api = stubApi();
+    const pending = new Subject<void>();
+    const remove = vi.spyOn(api.api, 'deleteWaiter').mockReturnValue(pending as any);
+    const deactivate = vi.spyOn(api.api, 'deactivateUser');
+    const dialogs = TestBed.inject(DialogService);
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(StaffComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    comp.deleteWaiter(user);
+    await flush();
+    comp.deleteWaiter(user);
+    comp.deactivateWaiter(user);
+    comp.resetPin(user);
+    await flush();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(deactivate).not.toHaveBeenCalled();
+    expect(api.pin).not.toHaveBeenCalled();
+    expect(comp.busyIds().has('u-1')).toBe(true);
+
+    pending.next();
+    pending.complete();
+    expect(comp.busyIds().has('u-1')).toBe(false);
+    expect(comp.staff()).toEqual([]);
+  });
+
+  it('blocks a second PIN reset while the first is in flight (#42)', () => {
+    const api = stubApi();
+    const pending = new Subject<void>();
+    api.pin.mockReturnValue(pending as any);
+    const dialogs = TestBed.inject(DialogService);
+    const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of('4821') } as any);
+    const fixture = TestBed.createComponent(StaffComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.resetPin(user);
+    fixture.componentInstance.resetPin(user);
+    expect(api.pin).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+
+    pending.next();
+    pending.complete();
+    expect(fixture.componentInstance.busyIds().has('u-1')).toBe(false);
+  });
+
+  it('warns when the avatar upload fails and still saves without the photo (#42)', () => {
+    TestBed.overrideProvider(DIALOG_DATA, { useValue: { user } });
+    TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn() } });
+    const api = TestBed.inject(UserApiService);
+    const update = vi.spyOn(api, 'updateUser').mockReturnValue(of(user));
+    vi.spyOn(TestBed.inject(UploadApiService), 'uploadFile').mockReturnValue(
+      throwError(() => ({ serverMessage: 'File too large' })),
+    );
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(StaffDialogComponent);
+    const dialog = fixture.componentInstance;
+    (dialog as unknown as { avatarFile: File }).avatarFile = new File(['x'], 'a.png');
+
+    dialog.submit(new Event('submit'));
+
+    expect(toastSpy).toHaveBeenCalledWith('Photo upload failed: File too large. Saving without a photo.', { warn: true });
+    expect(update).toHaveBeenCalledWith(
+      'u-1',
+      expect.objectContaining({ fullName: 'Ada', avatar_url: undefined }),
+    );
+  });
+
+  it('shows the server message when an update fails (#42)', () => {
+    TestBed.overrideProvider(DIALOG_DATA, { useValue: { user } });
+    TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn() } });
+    const api = TestBed.inject(UserApiService);
+    vi.spyOn(api, 'updateUser').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Email already in use' })),
+    );
+    const fixture = TestBed.createComponent(StaffDialogComponent);
+
+    fixture.componentInstance.submit(new Event('submit'));
+
+    expect(fixture.componentInstance.error()).toBe('Email already in use');
+    expect(fixture.componentInstance.submitting()).toBe(false);
   });
 });

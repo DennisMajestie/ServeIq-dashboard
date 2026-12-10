@@ -9,9 +9,11 @@ import {
   Tab,
   TabsApiService,
   WaiterPerformance,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { finalize } from 'rxjs/operators';
+import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
@@ -482,6 +484,7 @@ export class PremiumDashboardComponent implements OnInit {
   private readonly reportsApi = inject(ReportsApiService);
   private readonly tabsApi = inject(TabsApiService);
   private readonly shiftsApi = inject(ShiftsApiService);
+  private readonly toasts = inject(ToastService);
 
   readonly businessName = signal('ServeIQ');
   readonly totalRevenueKobo = signal(0);
@@ -539,16 +542,42 @@ export class PremiumDashboardComponent implements OnInit {
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     const from = thirtyDaysAgo.toISOString().split('T')[0];
 
+    // Each call keeps its fallback so the rest of the page still renders, but failures are
+    // recorded and the first one is toasted once (#63).
+    const failed: unknown[] = [];
+    const orFallback = <T>(source: Observable<T>, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push(err);
+          return of(fallback);
+        }),
+      );
+
     forkJoin({
-      stats: this.branchesApi.getStats().pipe(catchError(() => of(null))),
-      peakHours: this.reportsApi.getPeakHours(undefined, from, today).pipe(catchError(() => of([]))),
-      peakEfficiency: this.reportsApi.getPeakEfficiency(from, today).pipe(catchError(() => of([]))),
-      tabs: this.tabsApi.getAllTabsUnpaginated().pipe(catchError(() => of([]))),
-      shift: this.shiftsApi.getCurrent().pipe(catchError(() => of(null))),
+      stats: orFallback<DashboardStats | null>(this.branchesApi.getStats(), null),
+      peakHours: orFallback<PeakHoursEntry[]>(
+        this.reportsApi.getPeakHours(undefined, from, today),
+        [],
+      ),
+      peakEfficiency: orFallback(this.reportsApi.getPeakEfficiency(from, today), []),
+      tabs: orFallback<Tab[]>(this.tabsApi.getAllTabsUnpaginated(), []),
+      // A 404 means no shift is open, which is a normal state, not a failure.
+      shift: this.shiftsApi.getCurrent().pipe(
+        catchError((err: unknown) => {
+          if ((err as { statusCode?: number } | null)?.statusCode !== 404) failed.push(err);
+          return of(null);
+        }),
+      ),
     })
       .pipe(finalize(() => this.isLoading.set(false)))
       .subscribe({
         next: ({ stats, peakHours, peakEfficiency, tabs, shift }) => {
+          if (failed.length) {
+            this.toasts.toast(
+              showApiErrorToast(failed[0], 'Some dashboard data could not be loaded.'),
+              { warn: true },
+            );
+          }
           if (stats) this.updateFromStats(stats);
           if (peakHours.length) this.updateFromPeakHours(peakHours);
           if (peakEfficiency.length) this.updateFromEfficiency(peakEfficiency);

@@ -9,8 +9,10 @@ import {
   RiderPendingPayout,
   RidersApiService,
   LedgerType,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -66,7 +68,12 @@ export interface RiderPayoutDetailDialogData {
                 <span>
                   <app-money [kobo]="batch.totalKobo" />
                   @if (batch.status === 'pending') {
-                    <app-ui-button size="sm" variant="secondary" (click)="complete(batch)">
+                    <app-ui-button
+                      size="sm"
+                      variant="secondary"
+                      [disabled]="actions.completingIds().has(batch.id)"
+                      (click)="complete(batch)"
+                    >
                       Mark Completed
                     </app-ui-button>
                   }
@@ -141,6 +148,7 @@ export class RiderPayoutDetailDialogComponent implements OnInit {
   private readonly ref = inject(DialogRef);
   private readonly api = inject(RidersApiService);
   readonly actions = inject(RiderPayoutActionsService);
+  private readonly toasts = inject(ToastService);
 
   readonly tabs: readonly UiTabItem[] = [
     { id: 'ledger', label: 'Ledger' },
@@ -162,11 +170,37 @@ export class RiderPayoutDetailDialogComponent implements OnInit {
     this.rider.set(rider);
     this.loading.set(true);
     const id = rider.riderId;
+    // Same empty fallbacks as before; failures are named and the backend message toasted (#35).
+    const failed: { part: string; err: unknown }[] = [];
+    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
+      source.pipe(
+        catchError((err: unknown) => {
+          failed.push({ part, err });
+          return of(fallback);
+        }),
+      );
     forkJoin({
-      detail: this.api.getRiderPendingPayouts(id).pipe(catchError(() => of(null))),
-      ledger: this.api.getRiderLedger(id, 50).pipe(catchError(() => of([]))),
-      batches: this.api.getRiderPayoutBatches(id, 20).pipe(catchError(() => of([]))),
+      detail: orFallback<RiderPayoutDetail | null>(
+        this.api.getRiderPendingPayouts(id),
+        'pending deliveries',
+        null,
+      ),
+      ledger: orFallback(this.api.getRiderLedger(id, 50), 'ledger', [] as RiderLedgerEntry[]),
+      batches: orFallback(
+        this.api.getRiderPayoutBatches(id, 20),
+        'payout batches',
+        [] as PayoutBatch[],
+      ),
     }).subscribe(({ detail, ledger, batches }) => {
+      if (failed.length) {
+        this.toasts.toast(
+          showApiErrorToast(
+            failed[0].err,
+            `Could not load ${failed.map((f) => f.part).join(', ')}.`,
+          ),
+          { warn: true },
+        );
+      }
       this.detail.set(detail ?? { deliveries: [], totalPayoutKobo: 0 });
       this.ledger.set(ledger ?? []);
       this.batches.set(batches ?? []);

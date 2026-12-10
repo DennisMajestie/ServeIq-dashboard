@@ -3,10 +3,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ENVIRONMENT_CONFIG, Permission, Role, RolesApiService } from '@ombria/shared';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { RolesComponent } from './roles.component';
 
 describe('RolesComponent', () => {
@@ -89,6 +90,53 @@ describe('RolesComponent', () => {
     fixture.componentInstance.togglePermission('p-1');
     fixture.componentInstance.saveRole();
     expect(TestBed.inject(RolesApiService).updateRolePermissions).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('shows an error state with the server message when roles fail to load (#53)', () => {
+    const { list } = stubApis();
+    list.mockReturnValue(throwError(() => ({ serverMessage: 'Roles service unavailable' })));
+    const fixture = TestBed.createComponent(RolesComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError()).toBe('Roles service unavailable');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      'Roles service unavailable',
+    );
+    fixture.destroy();
+  });
+
+  it('toasts the server message when the permission list fails to load (#53)', () => {
+    const { api } = stubApis();
+    vi.spyOn(api, 'listPermissions').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Permissions unavailable' })),
+    );
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const fixture = TestBed.createComponent(RolesComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Permissions unavailable', { warn: true });
+    fixture.destroy();
+  });
+
+  it('toasts the server message on a failed save and blocks a second save in flight (#53)', () => {
+    const { update } = stubApis();
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const pending = new Subject<Role>();
+    update.mockReturnValue(pending);
+    const fixture = TestBed.createComponent(RolesComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveRole();
+    fixture.componentInstance.saveRole();
+    expect(update).toHaveBeenCalledTimes(1);
+
+    pending.error({ serverMessage: 'Cannot remove the last admin permission' });
+    expect(toastSpy).toHaveBeenCalledWith('Cannot remove the last admin permission', {
+      warn: true,
+    });
+    expect(fixture.componentInstance.isSaving()).toBe(false);
     fixture.destroy();
   });
 });

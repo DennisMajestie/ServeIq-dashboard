@@ -25,6 +25,7 @@ import { environment } from '../../../environments/environment';
 import { getNavItemsForContext } from '../../core/nav.config';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
+import { ToastService } from '../../core/toast.service';
 import { PremiumDashboardComponent } from './premium-dashboard.component';
 
 describe('PremiumDashboardComponent', () => {
@@ -188,5 +189,52 @@ describe('PremiumDashboardComponent', () => {
       hasPermission: (c) => c === 'view_premium_dashboard',
     });
     expect(allAllowed.some((i) => i.id === 'premium-dashboard')).toBe(true);
+  });
+
+  it('keeps partial data on failure and toasts the first backend message once (#63)', () => {
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const tabsApi = TestBed.inject(TabsApiService);
+    const shiftsApi = TestBed.inject(ShiftsApiService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Peak hours down' })),
+    );
+    vi.spyOn(reportsApi, 'getPeakEfficiency').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Efficiency down' })),
+    );
+    vi.spyOn(tabsApi, 'getAllTabsUnpaginated').mockReturnValue(of(sampleTabs));
+    vi.spyOn(shiftsApi, 'getCurrent').mockReturnValue(of(sampleShift));
+
+    const fixture = TestBed.createComponent(PremiumDashboardComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dataUnavailable()).toBe(false);
+    expect(fixture.componentInstance.totalRevenueKobo()).toBe(450000);
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+    expect(toastSpy).toHaveBeenCalledWith('Peak hours down', { warn: true });
+  });
+
+  it('treats a 404 current shift as no open shift without toasting (#63)', () => {
+    const branchesApi = TestBed.inject(BranchesApiService);
+    const reportsApi = TestBed.inject(ReportsApiService);
+    const tabsApi = TestBed.inject(TabsApiService);
+    const shiftsApi = TestBed.inject(ShiftsApiService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of(samplePeakHours));
+    vi.spyOn(reportsApi, 'getPeakEfficiency').mockReturnValue(of(sampleEfficiency));
+    vi.spyOn(tabsApi, 'getAllTabsUnpaginated').mockReturnValue(of(sampleTabs));
+    vi.spyOn(shiftsApi, 'getCurrent').mockReturnValue(
+      throwError(() => ({ statusCode: 404, serverMessage: 'No open shift' })),
+    );
+
+    const fixture = TestBed.createComponent(PremiumDashboardComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).not.toHaveBeenCalled();
   });
 });

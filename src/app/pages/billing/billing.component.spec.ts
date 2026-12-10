@@ -171,7 +171,7 @@ describe('BillingComponent', () => {
     expect(loadSpy).toHaveBeenCalledTimes(2);
 
     // Free plan error surfacing
-    vi.spyOn(subService, 'initializePlan').mockReturnValue(throwError(() => new Error('500')));
+    vi.spyOn(subService, 'initializePlan').mockReturnValue(throwError(() => ({})));
     fixture.componentInstance.selectPlan(freePlan);
     expect(toastSpy).toHaveBeenCalledWith('Failed to activate plan', { warn: true });
 
@@ -195,5 +195,96 @@ describe('BillingComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/login']));
+  });
+
+  function stubBilling(sub: Subscription | null = null) {
+    const businessApi = TestBed.inject(BusinessApiService);
+    const subService = TestBed.inject(SubscriptionService);
+    const toasts = TestBed.inject(ToastService);
+    vi.spyOn(subService, 'load').mockImplementation(() => {
+      subService.subscription.set(sub);
+      subService.loading.set(false);
+    });
+    vi.spyOn(subService, 'loadPlans').mockImplementation(() => {
+      subService.plans.set([freePlan]);
+      subService.plansLoading.set(false);
+    });
+    const toastSpy = vi.spyOn(toasts, 'toast');
+    return { businessApi, subService, toastSpy };
+  }
+
+  it('surfaces a failed business load with the server message (#59)', () => {
+    const { businessApi, toastSpy } = stubBilling();
+    vi.spyOn(businessApi, 'getBusiness').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Business not found' })),
+    );
+    const fixture = TestBed.createComponent(BillingComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.businessLoading()).toBe(false);
+    expect(toastSpy).toHaveBeenCalledWith('Business not found', { warn: true });
+  });
+
+  it('shows the server message when plan activation, payment or cancel fail (#59)', async () => {
+    const { businessApi, subService, toastSpy } = stubBilling();
+    vi.spyOn(businessApi, 'getBusiness').mockReturnValue(of(sampleBusiness));
+    const fixture = TestBed.createComponent(BillingComponent);
+    fixture.detectChanges();
+
+    const init = vi
+      .spyOn(subService, 'initializePlan')
+      .mockReturnValue(throwError(() => ({ serverMessage: 'Plan is inactive' })));
+    fixture.componentInstance.selectPlan(freePlan);
+    expect(toastSpy).toHaveBeenCalledWith('Plan is inactive', { warn: true });
+
+    init.mockReturnValue(throwError(() => ({ serverMessage: 'Paystack is unavailable' })));
+    fixture.componentInstance.selectPlan(pastDueSub.plan!);
+    expect(toastSpy).toHaveBeenCalledWith('Paystack is unavailable', { warn: true });
+
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    vi.spyOn(subService, 'cancel').mockReturnValue(
+      throwError(() => ({ serverMessage: 'No active subscription' })),
+    );
+    await fixture.componentInstance.cancelSubscription();
+    expect(toastSpy).toHaveBeenCalledWith('No active subscription', { warn: true });
+    expect(fixture.componentInstance.isCancelling()).toBe(false);
+  });
+
+  it('blocks a second cancel while the first is in flight (#59)', async () => {
+    const { businessApi, subService } = stubBilling();
+    vi.spyOn(businessApi, 'getBusiness').mockReturnValue(of(sampleBusiness));
+    const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+    const cancel$ = new Subject<Subscription>();
+    const cancel = vi.spyOn(subService, 'cancel').mockReturnValue(cancel$);
+    const fixture = TestBed.createComponent(BillingComponent);
+    fixture.detectChanges();
+
+    // Second click lands while the confirmation is still open.
+    await Promise.all([
+      fixture.componentInstance.cancelSubscription(),
+      fixture.componentInstance.cancelSubscription(),
+    ]);
+    // Third click lands while the cancel request is pending.
+    await fixture.componentInstance.cancelSubscription();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.isCancelling()).toBe(true);
+
+    cancel$.next(pastDueSub);
+    cancel$.complete();
+    expect(fixture.componentInstance.isCancelling()).toBe(false);
+  });
+
+  it('releases the cancel guard when the confirmation is dismissed (#59)', async () => {
+    const { businessApi, subService } = stubBilling();
+    vi.spyOn(businessApi, 'getBusiness').mockReturnValue(of(sampleBusiness));
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(false);
+    const cancel = vi.spyOn(subService, 'cancel');
+    const fixture = TestBed.createComponent(BillingComponent);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.cancelSubscription();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.isCancelling()).toBe(false);
   });
 });

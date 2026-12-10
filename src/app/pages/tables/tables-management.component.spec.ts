@@ -165,6 +165,85 @@ describe('TablesManagementComponent', () => {
     fixture.destroy();
   });
 
+  it('shows a load error instead of "No tables yet" and toasts auxiliary load failures (#26)', () => {
+    const tablesApi = TestBed.inject(TablesApiService);
+    const tabsApi = TestBed.inject(TabsApiService);
+    const userApi = TestBed.inject(UserApiService);
+    const resApi = TestBed.inject(ReservationsApiService);
+    const toasts = TestBed.inject(ToastService);
+    vi.spyOn(tablesApi, 'getAllTables').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Tables service down' })),
+    );
+    vi.spyOn(tabsApi, 'getAllTabs').mockReturnValue(of([]));
+    vi.spyOn(userApi, 'listWaiters').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Waiters unavailable' })),
+    );
+    vi.spyOn(resApi, 'list').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Reservations unavailable' })),
+    );
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    const fixture = TestBed.createComponent(TablesManagementComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError()).toBe('Tables service down');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Could not load tables.');
+    expect(text).toContain('Tables service down');
+    expect(text).not.toContain('No tables yet');
+    expect(toastSpy).toHaveBeenCalledWith('Waiters unavailable', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('Reservations unavailable', { warn: true });
+    fixture.destroy();
+  });
+
+  it('blocks a second status change or delete on a table while one is in flight (#26)', async () => {
+    const tablesApi = TestBed.inject(TablesApiService);
+    const tabsApi = TestBed.inject(TabsApiService);
+    const userApi = TestBed.inject(UserApiService);
+    const resApi = TestBed.inject(ReservationsApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toasts = TestBed.inject(ToastService);
+    const table: Table = { ...availableTable, id: 'tbl-g' };
+    vi.spyOn(tablesApi, 'getAllTables').mockReturnValue(of([table]));
+    vi.spyOn(tabsApi, 'getAllTabs').mockReturnValue(of([]));
+    vi.spyOn(userApi, 'listWaiters').mockReturnValue(of([]));
+    vi.spyOn(resApi, 'list').mockReturnValue(of([]));
+    const status$ = new Subject<Table>();
+    const statusSpy = vi.spyOn(tablesApi, 'updateTableStatus').mockReturnValue(status$);
+    const delete$ = new Subject<void>();
+    const deleteSpy = vi.spyOn(tablesApi, 'deleteTable').mockReturnValue(delete$);
+    const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    const fixture = TestBed.createComponent(TablesManagementComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    cmp.updateTableStatus(table, 'occupied');
+    cmp.updateTableStatus(table, 'reserved');
+    await cmp.deleteTable(table);
+    expect(statusSpy).toHaveBeenCalledTimes(1);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(cmp.pendingIds().has('tbl-g')).toBe(true);
+    fixture.detectChanges();
+    const deleteBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-ui-button[aria-label="Delete table"]',
+    );
+    expect(deleteBtn?.hasAttribute('disabled')).toBe(true);
+
+    status$.complete();
+    expect(cmp.pendingIds().has('tbl-g')).toBe(false);
+
+    await cmp.deleteTable(table);
+    await cmp.deleteTable(table);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    delete$.error({ serverMessage: 'Table has an open tab' });
+    expect(toastSpy).toHaveBeenCalledWith('Table has an open tab', { warn: true });
+    expect(cmp.pendingIds().has('tbl-g')).toBe(false);
+    fixture.destroy();
+  });
+
   it('enforces open_table guard', async () => {
     const permissions = TestBed.inject(PermissionService);
     const router = TestBed.inject(Router);

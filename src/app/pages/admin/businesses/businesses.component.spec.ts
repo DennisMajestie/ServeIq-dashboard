@@ -18,12 +18,14 @@ import {
   ENVIRONMENT_CONFIG,
   ShiftTemplate,
 } from '@ombria/shared';
-import { Observable, Subject, firstValueFrom, of } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { PermissionService } from '../../../core/permission.service';
 import { superAdminGuard } from '../../../core/super-admin.guard';
+import { ToastService } from '../../../core/toast.service';
 import { DialogService } from '../../../ui/dialog.service';
+import { BusinessShiftTemplatesDialogComponent } from './business-shift-templates-dialog.component';
 import { BusinessesComponent } from './businesses.component';
 
 describe('BusinessesComponent', () => {
@@ -234,5 +236,116 @@ describe('BusinessesComponent', () => {
         ),
       ),
     ).toEqual(router.createUrlTree(['/dashboard']));
+  });
+
+  it('toasts backend messages when stats or businesses fail to load (#61)', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Stats down' })),
+    );
+    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
+      throwError(() => ({ serverMessage: 'List down' })),
+    );
+
+    const fixture = TestBed.createComponent(BusinessesComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Stats down', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('List down', { warn: true });
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+  });
+
+  it('guards toggle, extend and impersonate against double clicks and toasts their errors (#61)', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const auth = TestBed.inject(AuthService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
+      of({ data: sampleBusinesses, meta: { total: 2 } }),
+    );
+    const toggle$ = new Subject<AdminBusiness>();
+    const toggleSpy = vi.spyOn(adminApi, 'toggleBusinessActive').mockReturnValue(toggle$);
+    const extend$ = new Subject<{ success: boolean }>();
+    const extendSpy = vi.spyOn(adminApi, 'extendSubscription').mockReturnValue(extend$);
+    const impersonate$ = new Subject<unknown>();
+    const impersonateSpy = vi.spyOn(auth, 'impersonate').mockReturnValue(impersonate$);
+
+    const fixture = TestBed.createComponent(BusinessesComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    cmp.toggleActive(sampleBusinesses[0]);
+    cmp.toggleActive(sampleBusinesses[0]);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    expect(cmp.togglingIds().has('b-1')).toBe(true);
+    // A different row is not blocked.
+    cmp.toggleActive(sampleBusinesses[1]);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+    toggle$.error({ serverMessage: 'Cannot deactivate' });
+    expect(cmp.togglingIds().size).toBe(0);
+    expect(toastSpy).toHaveBeenCalledWith('Cannot deactivate', { warn: true });
+
+    cmp.extendSubscription(sampleBusinesses[1]);
+    cmp.extendSubscription(sampleBusinesses[1]);
+    expect(extendSpy).toHaveBeenCalledTimes(1);
+    extend$.error({ serverMessage: 'Extension refused' });
+    expect(cmp.extendingIds().size).toBe(0);
+    expect(toastSpy).toHaveBeenCalledWith('Extension refused', { warn: true });
+
+    cmp.openDashboard(sampleBusinesses[0]);
+    cmp.openDashboard(sampleBusinesses[1]);
+    expect(impersonateSpy).toHaveBeenCalledTimes(1);
+    impersonate$.error({ serverMessage: 'Impersonation denied' });
+    expect(cmp.impersonatingId()).toBeNull();
+    expect(toastSpy).toHaveBeenCalledWith('Impersonation denied', { warn: true });
+    cmp.openDashboard(sampleBusinesses[1]);
+    expect(impersonateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('shift templates dialog guards delete and surfaces backend messages (#61)', async () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const dialogs = TestBed.inject(DialogService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
+      of({ data: sampleBusinesses, meta: { total: 2 } }),
+    );
+    const listTplSpy = vi
+      .spyOn(adminApi, 'listBusinessShiftTemplates')
+      .mockReturnValueOnce(throwError(() => ({ serverMessage: 'Templates down' })))
+      .mockReturnValue(of(sampleTemplates));
+    const delete$ = new Subject<{ success: boolean }>();
+    const deleteSpy = vi.spyOn(adminApi, 'deleteBusinessShiftTemplate').mockReturnValue(delete$);
+    vi.spyOn(adminApi, 'createBusinessShiftTemplate').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Name already used' })),
+    );
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(BusinessesComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openShiftTemplates(sampleBusinesses[0]);
+    tick();
+
+    const dialog = TestBed.inject(Dialog).openDialogs[0]
+      .componentInstance as BusinessShiftTemplatesDialogComponent;
+    expect(toastSpy).toHaveBeenCalledWith('Templates down', { warn: true });
+
+    dialog.loadTemplates();
+    expect(listTplSpy).toHaveBeenCalledTimes(2);
+
+    await dialog.deleteTemplate(sampleTemplates[0]);
+    await dialog.deleteTemplate(sampleTemplates[0]);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    expect(dialog.deletingIds().has('tpl-1')).toBe(true);
+    delete$.error({ serverMessage: 'Template in use' });
+    expect(dialog.deletingIds().size).toBe(0);
+    expect(toastSpy).toHaveBeenCalledWith('Template in use', { warn: true });
+
+    dialog.newTemplate();
+    dialog.name.set('Weekend Shift');
+    dialog.saveTemplate();
+    expect(toastSpy).toHaveBeenCalledWith('Name already used', { warn: true });
+    expect(dialog.isSaving()).toBe(false);
   });
 });

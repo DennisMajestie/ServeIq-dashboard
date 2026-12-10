@@ -134,7 +134,7 @@ describe('BusinessSetupComponent', () => {
     const { businessApi } = stubApis([]);
     const toasts = TestBed.inject(ToastService);
     const toastSpy = vi.spyOn(toasts, 'toast');
-    vi.spyOn(businessApi, 'updateBusiness').mockReturnValue(throwError(() => new Error('fail')));
+    vi.spyOn(businessApi, 'updateBusiness').mockReturnValue(throwError(() => ({})));
 
     const fixture = TestBed.createComponent(BusinessSetupComponent);
     fixture.detectChanges();
@@ -154,6 +154,76 @@ describe('BusinessSetupComponent', () => {
       }),
     ).toBe(true);
     expect(canAccessNavItem(setupNav, { role: 'waiter', hasPermission: () => false })).toBe(false);
+    fixture.destroy();
+  });
+
+  it('surfaces failed business and branch loads with the server message (#55)', () => {
+    const { businessApi, branchesApi } = stubApis([]);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(businessApi, 'getBusiness').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Business not found' })),
+    );
+    vi.spyOn(branchesApi, 'list').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Branch service unavailable' })),
+    );
+
+    const fixture = TestBed.createComponent(BusinessSetupComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Business not found', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('Branch service unavailable', { warn: true });
+    expect(fixture.componentInstance.step()).toBe(1);
+    fixture.destroy();
+  });
+
+  it('tells the user a business name is required instead of returning silently (#55)', () => {
+    const { businessApi } = stubApis([]);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    const updateBusiness = vi.spyOn(businessApi, 'updateBusiness');
+    const fixture = TestBed.createComponent(BusinessSetupComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.name.set('   ');
+    fixture.componentInstance.saveBusiness();
+
+    expect(updateBusiness).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('Business name is required', { warn: true });
+    expect(fixture.componentInstance.step()).toBe(1);
+    fixture.destroy();
+  });
+
+  it('shows the server message when save, branch create or invite fail (#55)', () => {
+    const { businessApi, branchesApi, usersApi } = stubApis([]);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(businessApi, 'updateBusiness').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Name already taken' })),
+    );
+    vi.spyOn(branchesApi, 'create').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Branch limit reached for this plan' })),
+    );
+    vi.spyOn(usersApi, 'createWaiter').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Email already in use' })),
+    );
+    const fixture = TestBed.createComponent(BusinessSetupComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.saveBusiness();
+    expect(toastSpy).toHaveBeenCalledWith('Name already taken', { warn: true });
+    expect(comp.savingBusiness()).toBe(false);
+
+    comp.branchName.set('Main');
+    comp.branchAddress.set('1 Rd');
+    comp.createBranch();
+    expect(toastSpy).toHaveBeenCalledWith('Branch limit reached for this plan', { warn: true });
+    expect(comp.savingBranch()).toBe(false);
+
+    localStorage.setItem('branchId', 'br-1');
+    comp.staffName.set('Jane');
+    comp.staffEmail.set('j@b.com');
+    comp.inviteStaff();
+    expect(toastSpy).toHaveBeenCalledWith('Email already in use', { warn: true });
+    expect(comp.invitingStaff()).toBe(false);
     fixture.destroy();
   });
 });

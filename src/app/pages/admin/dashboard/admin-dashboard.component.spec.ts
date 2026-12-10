@@ -15,6 +15,7 @@ import { environment } from '../../../../environments/environment';
 import { getNavItemsForContext } from '../../../core/nav.config';
 import { PermissionService } from '../../../core/permission.service';
 import { superAdminGuard } from '../../../core/super-admin.guard';
+import { ToastService } from '../../../core/toast.service';
 import { AdminDashboardComponent } from './admin-dashboard.component';
 
 describe('AdminDashboardComponent', () => {
@@ -145,5 +146,24 @@ describe('AdminDashboardComponent', () => {
       hasPermission: () => true,
     });
     expect(adminNav.some((i) => i.id === 'admin-dashboard')).toBe(true);
+  });
+
+  it('toasts backend messages when stats or the business list fail to load (#60)', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Stats down' })),
+    );
+    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Businesses down' })),
+    );
+
+    const fixture = TestBed.createComponent(AdminDashboardComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Stats down', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('Businesses down', { warn: true });
+    expect(fixture.componentInstance.loading()).toBe(false);
+    fixture.destroy();
   });
 });

@@ -6,7 +6,10 @@ import {
   AdminStats,
   AuthService,
   SubscriptionFilter,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
+import { ToastService } from '../../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { DialogService } from '../../../ui/dialog.service';
@@ -134,16 +137,27 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                     <td class="num">{{ biz.branches?.length || 0 }}</td>
                     <td (click)="$event.stopPropagation()">
                       <div class="row-actions">
-                        <app-ui-button variant="ghost" size="sm" (click)="openDashboard(biz)">
+                        <app-ui-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="!!impersonatingId()"
+                          (click)="openDashboard(biz)"
+                        >
                           Impersonate
                         </app-ui-button>
-                        <app-ui-button variant="ghost" size="sm" (click)="toggleActive(biz)">
+                        <app-ui-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="togglingIds().has(biz.id)"
+                          (click)="toggleActive(biz)"
+                        >
                           {{ isBizActive(biz) ? 'Deactivate' : 'Activate' }}
                         </app-ui-button>
                         @if (subStatus(biz) === 'expired' || subStatus(biz) === 'past_due') {
                           <app-ui-button
                             variant="secondary"
                             size="sm"
+                            [disabled]="extendingIds().has(biz.id)"
                             (click)="extendSubscription(biz)"
                           >
                             Extend
@@ -295,6 +309,7 @@ export class BusinessesComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
 
   readonly filters = SUB_FILTERS;
   readonly isLoading = signal(true);
@@ -302,6 +317,10 @@ export class BusinessesComponent implements OnInit {
   readonly stats = signal<AdminStats | null>(null);
   readonly subFilter = signal<SubscriptionFilter>('all');
   readonly impersonatingId = signal<string | null>(null);
+  /** Business ids with an activate/deactivate request in flight (#61). */
+  readonly togglingIds = signal<ReadonlySet<string>>(new Set());
+  /** Business ids with a subscription extension in flight (#61). */
+  readonly extendingIds = signal<ReadonlySet<string>>(new Set());
 
   readonly filteredBusinesses = computed(() => {
     const list = this.businesses();
@@ -367,6 +386,10 @@ export class BusinessesComponent implements OnInit {
   private loadStats(): void {
     this.adminApi.getStats().subscribe({
       next: (s) => this.stats.set(s),
+      error: (err: unknown) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load platform stats.'), {
+          warn: true,
+        }),
     });
   }
 
@@ -382,43 +405,71 @@ export class BusinessesComponent implements OnInit {
         this.businesses.set(list);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: (err: unknown) => {
+        this.isLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load businesses.'), { warn: true });
+      },
     });
   }
 
   toggleActive(biz: AdminBusiness): void {
+    if (this.togglingIds().has(biz.id)) return;
+    this.togglingIds.set(withId(this.togglingIds(), biz.id, true));
     const newActiveState = !this.isBizActive(biz);
-    this.adminApi.toggleBusinessActive(biz.id, newActiveState).subscribe({
-      next: (updated) => {
-        this.businesses.update((list) =>
-          list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
-        );
-      },
-    });
+    this.adminApi
+      .toggleBusinessActive(biz.id, newActiveState)
+      .pipe(finalize(() => this.togglingIds.set(withId(this.togglingIds(), biz.id, false))))
+      .subscribe({
+        next: (updated) => {
+          this.businesses.update((list) =>
+            list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+          );
+        },
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not update business status.'), {
+            warn: true,
+          }),
+      });
   }
 
   openDashboard(biz: AdminBusiness): void {
+    // One impersonation at a time; the row and the Impersonate button both land here.
+    if (this.impersonatingId()) return;
     this.impersonatingId.set(biz.name);
     const branchId = biz.branches?.[0]?.id;
     this.authService.impersonate(biz.id, branchId, biz.name).subscribe({
       next: () => void this.router.navigate(['/dashboard']),
-      error: () => this.impersonatingId.set(null),
+      error: (err: unknown) => {
+        this.impersonatingId.set(null);
+        this.toasts.toast(showApiErrorToast(err, 'Could not open this business dashboard.'), {
+          warn: true,
+        });
+      },
     });
   }
 
   extendSubscription(biz: AdminBusiness): void {
+    if (this.extendingIds().has(biz.id)) return;
+    this.extendingIds.set(withId(this.extendingIds(), biz.id, true));
     const days = 30;
-    this.adminApi.extendSubscription(biz.id, days).subscribe({
-      next: () => {
-        this.businesses.update((list) =>
-          list.map((b) =>
-            b.id === biz.id
-              ? { ...b, subscription_status: 'active', subscriptionStatus: 'active' }
-              : b,
-          ),
-        );
-      },
-    });
+    this.adminApi
+      .extendSubscription(biz.id, days)
+      .pipe(finalize(() => this.extendingIds.set(withId(this.extendingIds(), biz.id, false))))
+      .subscribe({
+        next: () => {
+          this.businesses.update((list) =>
+            list.map((b) =>
+              b.id === biz.id
+                ? { ...b, subscription_status: 'active', subscriptionStatus: 'active' }
+                : b,
+            ),
+          );
+        },
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not extend the subscription.'), {
+            warn: true,
+          }),
+      });
   }
 
   openShiftTemplates(biz: AdminBusiness): void {
@@ -428,4 +479,11 @@ export class BusinessesComponent implements OnInit {
       'ui-dialog-panel',
     );
   }
+}
+
+function withId(ids: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
 }

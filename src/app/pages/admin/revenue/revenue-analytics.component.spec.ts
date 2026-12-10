@@ -127,4 +127,20 @@ describe('RevenueAnalyticsComponent', () => {
       ),
     ).toEqual(router.parseUrl('/dashboard'));
   });
+
+  it('surfaces revenue load errors with the backend message (#23)', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    const toasts = TestBed.inject(ToastService);
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'getRevenue').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Revenue unavailable' })),
+    );
+    const toastSpy = vi.spyOn(toasts, 'toast');
+
+    const fixture = TestBed.createComponent(RevenueAnalyticsComponent);
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith('Revenue unavailable', { warn: true });
+    expect(fixture.componentInstance.isRevenueLoading()).toBe(false);
+  });
 });

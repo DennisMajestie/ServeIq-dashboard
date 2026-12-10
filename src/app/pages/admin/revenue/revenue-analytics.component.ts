@@ -6,7 +6,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { AdminApiService, AdminRevenue, AdminRevenueSeries, AdminStats } from '@ombria/shared';
+import {
+  AdminApiService,
+  AdminRevenue,
+  AdminRevenueSeries,
+  AdminStats,
+  showApiErrorToast,
+} from '@ombria/shared';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -367,7 +373,10 @@ export class RevenueAnalyticsComponent implements OnInit {
         this.revenue.set(r);
         this.isRevenueLoading.set(false);
       },
-      error: () => this.isRevenueLoading.set(false),
+      error: (err: unknown) => {
+        this.isRevenueLoading.set(false);
+        this.toasts.toast(showApiErrorToast(err, 'Could not load revenue data.'), { warn: true });
+      },
     });
   }
 

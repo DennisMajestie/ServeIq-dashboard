@@ -99,6 +99,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11b (high defects) | 2026-12-07 | phase-11b-high-defects | Pass, 459.38 kB, no warnings | Pass | Pass, 295/295 | 2026-12-07 (merged to main) |
 | 11b (follow-ups) | 2026-12-07 | phase-11b-followups | Pass, 459.38 kB, no warnings | Pass | Pass, 299/299 | 2026-12-07 (merged to main) |
 | 11b (operations defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 313/313 | No |
+| 11b (remaining defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 366/366 | No |
 
 ## Phase 1 summary
 
@@ -304,6 +305,26 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21â
 | 25 | Reports | Branch list and all five tab loads toast the backend message. When a branch is selected on Sales, Top Items or Peak Efficiency, a note says the report covers all branches. Left: those three endpoints take no `branchId`. |
 | 38 | Inventory | Suppliers, items, stock alerts and untracked-items failures toast; restock and start-tracking dialogs block a second submit and show the backend message; per-row delete guard. Left: alerts and list both write `items` (whichever returns last wins); low-stock filter client-side; â‚¦ form labels. |
 | 39 | Inventory Audit | A failed load shows an error state with the backend message; Refresh shows the skeleton. Page guard and nav now use `view_inventory` (backend `VIEW_INVENTORY`), approved 2026-12-10. |
+| 23 | Revenue Analytics | `loadRevenue()` toasts the backend message. Approved 2026-12-10 (with all rows below). |
+| 26 | Tables | Table list failure shows an error state; open tabs/waiters failures toast; reservations poll toasts once per failure streak; per-row guard on status change and delete; dialog shows backend message. Left: `businessId` fallback on create, unscoped loads. |
+| 32 | Tab Detail | Tab-level guard on transfer, merge, void, discount and generate+close (spans both calls); per-item guard on quantity/remove; backend messages; Add Items menu load error shown (missed by #30). Left: non-atomic close (backend), no reload after the Close choice. |
+| 33 | Bills | Tabs failure shows an error state; other loads and per-tab order lookups toast with counts. Left: `BillsApiService.getByTab` swallows errors inside `packages/shared`, so a failed receipt still becomes a 5% estimate; unscoped calls; unrendered report totals. |
+| 35, 36 | Rider Payouts | List failure shows an error state; detail dialog loads toast; Mark Completed per-batch guard with backend message; process guard releases in `finalize()`. Left: no `branch_id`, fixed 50/20 limits, synthetic rider after completion (dialog title falls back to "Rider"). |
+| 42 | Staff | List failure shows an error row; stats failure toasts; per-row guard on reset PIN, deactivate, reactivate, delete (PIN prompt after deactivate/reactivate opens once the guard releases); backend messages; avatar upload failure warns and saves without photo. |
+| 43 | Shifts | Staff/templates/current-shift (404 = no shift) failures toast; shift list failure shows an error row; backend messages on open/close/report; template delete guard. #44 untouched. |
+| 45 | Waiter Calls | Load errors toast once per failure streak; failed active load clears the skeleton; backend messages on resolve/cancel/reassign; guard releases in `finalize()`. Left: unscoped, Total double-count, socket teardown. |
+| 47 | KDS | Poll/socket loads toast once per failure streak; flag/chef loads toast; per-item guard on Accept/Bump (held while the prep dialog is open), per-station guard on Accept All/Bump All; batch failures summarised in one toast. Left: unscoped, teardown race, poll de-duplication. |
+| 49 | Order Queue | Departments/waiters/profile error flags reset on success; timeline dialog shows load errors instead of loading forever. Left: hardcoded avg approval time, `retryGroup()`, response mutation, idempotency. |
+| 53 | Roles | Roles failure shows an error state; permissions failure toasts; save guard. Left: Owner-lock logic, no permissions refresh after save, `loadPermissions()` without error handler (core). |
+| 55 | Business Setup | Init loads toast; blank business name warns; backend messages on save/branch/invite. Left: role options, `activeBranchId`, Step 4 spinner. |
+| 56 | Register | Step 1 enforces the 8-character password minimum; `isLoading` released on navigation. Left: hardcoded `businessType`, placeholder video link. |
+| 57 | Reset Password | Submit disabled while fields are empty; `isLoading` reset on success. |
+| 58 | Payment Success | Redirect countdown starts only after verification succeeds; backend message shown. Left: "Payment Successful!" heading shows while verification is pending or failed. |
+| 59 | Billing | Business load failure toasts; backend messages on plan choice/retry; cancel guard from click to settle. Left: client `Date.now()` overdue check. |
+| 60 | Admin Dashboard | Stats and business list failures toast. Left: simulated stream, metrics and Autopilot card. |
+| 61 | Businesses | All loads and actions toast backend messages; per-row guards on toggle, extend, impersonate and template delete. Left: 30-day extend with no confirm, whole-row click impersonates. |
+| 62 | Autopilot | Backend messages shown inline. Left: static status and 100% success rate. |
+| 63 | Premium Dashboard | Failed loads recorded and toasted once (404 shift = no shift). Left: unscoped calls, `revenueGrowth`, client-side event totals, unwired buttons. |
 
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 

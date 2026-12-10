@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ENVIRONMENT_CONFIG } from '@ombria/shared';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { SubscriptionService } from '../../core/subscription.service';
@@ -78,7 +78,44 @@ describe('PaymentSuccessComponent', () => {
     );
     const fixture2 = TestBed.createComponent(PaymentSuccessComponent);
     fixture2.detectChanges();
-    expect(fixture2.componentInstance.verifyError()).toBe('Could not confirm your payment.');
+    expect(fixture2.componentInstance.verifyError()).toBe('Invalid ref');
+    fixture2.destroy();
+  });
+
+  it('starts the countdown only after verification succeeds and never after a failure (#58)', () => {
+    setupRoute({ reference: 'ref-7' });
+    const subs = TestBed.inject(SubscriptionService);
+    const router = TestBed.inject(Router);
+    const verify$ = new Subject<any>();
+    vi.spyOn(subs, 'verify').mockReturnValue(verify$);
+    vi.spyOn(subs, 'load').mockImplementation(() => undefined);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(PaymentSuccessComponent);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(15000);
+    expect(fixture.componentInstance.seconds()).toBe(10);
+    expect(fixture.componentInstance.redirecting()).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    verify$.next({});
+    verify$.complete();
+    expect(fixture.componentInstance.redirecting()).toBe(true);
+    vi.advanceTimersByTime(10000);
+    expect(navSpy).toHaveBeenCalledWith(['/dashboard']);
+    fixture.destroy();
+
+    TestBed.resetTestingModule();
+    setupRoute({ reference: 'ref-8' });
+    const subs2 = TestBed.inject(SubscriptionService);
+    const nav2 = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(subs2, 'verify').mockReturnValue(throwError(() => ({ serverMessage: 'Declined' })));
+    const fixture2 = TestBed.createComponent(PaymentSuccessComponent);
+    fixture2.detectChanges();
+    vi.advanceTimersByTime(15000);
+    expect(fixture2.componentInstance.verifyError()).toBe('Declined');
+    expect(fixture2.componentInstance.redirecting()).toBe(false);
+    expect(nav2).not.toHaveBeenCalled();
     fixture2.destroy();
   });
 });

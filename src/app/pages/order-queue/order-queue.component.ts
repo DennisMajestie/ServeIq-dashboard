@@ -370,7 +370,10 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     this.loadReady();
     this.loadCash();
     this.departmentsApi.getAll().subscribe({
-      next: (rows) => this.departments.set(rows ?? []),
+      next: (rows) => {
+        this.departments.set(rows ?? []);
+        this.loadErrorNotified.delete('departments');
+      },
       error: (err: unknown) => {
         this.departments.set([]);
         this.notifyLoadError('departments', err, 'Could not load departments');
@@ -379,7 +382,10 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     this.loadTables();
     this.loadShift();
     this.users.listWaiters().subscribe({
-      next: (rows) => this.waiters.set(rows ?? []),
+      next: (rows) => {
+        this.waiters.set(rows ?? []);
+        this.loadErrorNotified.delete('waiters');
+      },
       error: (err: unknown) => {
         this.waiters.set([]);
         this.notifyLoadError('waiters', err, 'Could not load waiters');
@@ -388,6 +394,7 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     this.users.getMe().subscribe({
       next: (user) => {
         this.currentUser.set(user as User);
+        this.loadErrorNotified.delete('me');
         this.loadActivity();
       },
       error: (err: unknown) => {

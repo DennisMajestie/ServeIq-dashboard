@@ -90,9 +90,9 @@ describe('AutopilotComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.analysisResult()).toBeNull();
 
-    // Error fallback strings preserved
-    vi.spyOn(aiApi, 'generateLogic').mockReturnValue(throwError(() => new Error('down')));
-    vi.spyOn(aiApi, 'analyzeApi').mockReturnValueOnce(throwError(() => new Error('down')));
+    // Error fallback strings used when the error carries no message
+    vi.spyOn(aiApi, 'generateLogic').mockReturnValue(throwError(() => ({})));
+    vi.spyOn(aiApi, 'analyzeApi').mockReturnValueOnce(throwError(() => ({})));
     fixture.componentInstance.prompt.set('Check tables');
     fixture.componentInstance.sendPrompt();
     expect(fixture.componentInstance.messages().at(-1)?.content).toBe(
@@ -100,6 +100,19 @@ describe('AutopilotComponent', () => {
     );
     fixture.componentInstance.analyzeApi();
     expect(fixture.componentInstance.analysisResult()).toBe('Error: Could not analyze the API.');
+
+    // Backend messages are shown inline when present (#62)
+    vi.spyOn(aiApi, 'generateLogic').mockReturnValue(
+      throwError(() => ({ serverMessage: 'AI quota exceeded' })),
+    );
+    vi.spyOn(aiApi, 'analyzeApi').mockReturnValueOnce(
+      throwError(() => ({ serverMessage: 'Analyzer offline' })),
+    );
+    fixture.componentInstance.prompt.set('Check tables');
+    fixture.componentInstance.sendPrompt();
+    expect(fixture.componentInstance.messages().at(-1)?.content).toBe('Error: AI quota exceeded');
+    fixture.componentInstance.analyzeApi();
+    expect(fixture.componentInstance.analysisResult()).toBe('Error: Analyzer offline');
 
     // Super admin guard & nav visibility
     vi.spyOn(permissions, 'loadPermissions').mockReturnValue(of({ permissions: [] }));

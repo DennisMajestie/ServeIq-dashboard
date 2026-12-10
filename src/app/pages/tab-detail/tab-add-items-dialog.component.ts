@@ -105,7 +105,11 @@ interface SelectedMenuItem {
                 </div>
               </article>
             }
-            @if (selectedCategoryItems().length === 0) {
+            @if (menuLoadError(); as message) {
+              <p class="muted td-add__empty" role="alert">
+                {{ message }} Close and reopen Add Items to try again.
+              </p>
+            } @else if (selectedCategoryItems().length === 0) {
               <p class="muted td-add__empty">No items in this category</p>
             }
           </div>
@@ -256,6 +260,8 @@ export class TabAddItemsDialogComponent implements OnInit {
   readonly categories = signal<readonly string[]>(['All']);
   readonly isLoadingMenu = signal(false);
   readonly isAddingItems = signal(false);
+  /** Set when the menu fails to load, so a failure is not shown as an empty category. */
+  readonly menuLoadError = signal<string | null>(null);
   readonly searchQuery = signal('');
   readonly selectedCategory = signal('All');
   readonly selectedMenuItems = signal<readonly SelectedMenuItem[]>([]);
@@ -277,13 +283,17 @@ export class TabAddItemsDialogComponent implements OnInit {
 
   loadMenuItems(): void {
     this.isLoadingMenu.set(true);
+    this.menuLoadError.set(null);
     this.menuApi.getAllItems().subscribe({
       next: (items) => {
         this.menuItems.set(items ?? []);
         this.categories.set(['All', ...groupCategoryNames((items ?? []).map((i) => i.category))]);
         this.isLoadingMenu.set(false);
       },
-      error: () => this.isLoadingMenu.set(false),
+      error: (err: unknown) => {
+        this.menuLoadError.set(showApiErrorToast(err, 'Could not load menu items.'));
+        this.isLoadingMenu.set(false);
+      },
     });
   }
 

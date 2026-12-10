@@ -94,4 +94,30 @@ describe('ResetPasswordComponent', () => {
     expect(toastSpy).toHaveBeenCalledWith('Token expired', { warn: true });
     fixture.destroy();
   });
+
+  it('disables submit while either field is empty and clears loading on success (#57)', () => {
+    const auth = TestBed.inject(AuthService);
+    const router = TestBed.inject(Router);
+    vi.spyOn(auth, 'resetPassword').mockReturnValue(of(void 0));
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(ResetPasswordComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    const button = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-ui-button') as HTMLElement;
+
+    expect(button().hasAttribute('disabled')).toBe(true);
+    comp.password.set('newpass123');
+    fixture.detectChanges();
+    expect(button().hasAttribute('disabled')).toBe(true);
+    comp.confirm.set('newpass123');
+    fixture.detectChanges();
+    expect(button().hasAttribute('disabled')).toBe(false);
+
+    comp.onSubmit();
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
+    expect(comp.isLoading()).toBe(false);
+    fixture.destroy();
+  });
 });

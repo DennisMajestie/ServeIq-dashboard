@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AiApiService } from '@ombria/shared';
+import { AiApiService, showApiErrorToast } from '@ombria/shared';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 
@@ -402,14 +402,14 @@ export class AutopilotComponent {
         this.messages.update((m) => [...m, assistantMsg]);
         this.aiLoading.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
         const elapsed = Math.round(performance.now() - start);
         this.responseTime.set(elapsed);
         this.messages.update((m) => [
           ...m,
           {
             role: 'assistant',
-            content: 'Error: Could not reach the AI service.',
+            content: `Error: ${showApiErrorToast(err, 'Could not reach the AI service.')}`,
             timestamp: new Date(),
           },
         ]);
@@ -431,10 +431,10 @@ export class AutopilotComponent {
         this.analysisResult.set(res.data || 'No analysis data returned.');
         this.aiLoading.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
         const elapsed = Math.round(performance.now() - start);
         this.responseTime.set(elapsed);
-        this.analysisResult.set('Error: Could not analyze the API.');
+        this.analysisResult.set(`Error: ${showApiErrorToast(err, 'Could not analyze the API.')}`);
         this.aiLoading.set(false);
       },
     });

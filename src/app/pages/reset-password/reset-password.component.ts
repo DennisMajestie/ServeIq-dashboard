@@ -41,7 +41,7 @@ import { UiInputComponent } from '../../ui/input.component';
         </app-ui-form-field>
 
         <app-ui-button
-          [disabled]="isLoading() || !token()"
+          [disabled]="isLoading() || !token() || !password() || !confirm()"
           [loading]="isLoading()"
           (click)="onSubmit()"
         >
@@ -125,6 +125,7 @@ export class ResetPasswordComponent {
     this.isLoading.set(true);
     this.auth.resetPassword({ token: this.token(), password: this.password() }).subscribe({
       next: () => {
+        this.isLoading.set(false);
         this.toasts.toast('Password Reset');
         void this.router.navigate(['/login']);
       },

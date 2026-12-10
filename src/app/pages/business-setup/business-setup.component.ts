@@ -8,6 +8,7 @@ import {
   UserApiService,
   getCountryByCode,
   getCountryByCurrency,
+  showApiErrorToast,
 } from '@ombria/shared';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
@@ -362,13 +363,17 @@ export class BusinessSetupComponent implements OnInit {
           if (match) this.country.set(match.code);
         }
       },
-      error: () => undefined,
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load your business details'), {
+          warn: true,
+        }),
     });
     this.branchesApi.list().subscribe({
       next: (branches) => {
         if (branches?.length) this.step.set(4);
       },
-      error: () => undefined,
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load your branches'), { warn: true }),
     });
   }
 
@@ -394,7 +399,11 @@ export class BusinessSetupComponent implements OnInit {
   }
 
   saveBusiness(): void {
-    if (!this.name().trim() || this.savingBusiness()) return;
+    if (this.savingBusiness()) return;
+    if (!this.name().trim()) {
+      this.toasts.toast('Business name is required', { warn: true });
+      return;
+    }
     this.savingBusiness.set(true);
     this.businessApi
       .updateBusiness({
@@ -408,9 +417,11 @@ export class BusinessSetupComponent implements OnInit {
           this.savingBusiness.set(false);
           this.step.set(2);
         },
-        error: () => {
+        error: (err) => {
           this.savingBusiness.set(false);
-          this.toasts.toast('Failed to save business settings', { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Failed to save business settings'), {
+            warn: true,
+          });
         },
       });
   }
@@ -437,9 +448,9 @@ export class BusinessSetupComponent implements OnInit {
           this.savingBranch.set(false);
           this.step.set(3);
         },
-        error: () => {
+        error: (err) => {
           this.savingBranch.set(false);
-          this.toasts.toast('Failed to create branch', { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Failed to create branch'), { warn: true });
         },
       });
   }
@@ -468,9 +479,9 @@ export class BusinessSetupComponent implements OnInit {
           this.invitingStaff.set(false);
           this.step.set(4);
         },
-        error: () => {
+        error: (err) => {
           this.invitingStaff.set(false);
-          this.toasts.toast('Failed to invite staff', { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Failed to invite staff'), { warn: true });
         },
       });
   }

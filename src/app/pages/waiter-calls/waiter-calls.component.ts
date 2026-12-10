@@ -17,7 +17,10 @@ import {
   WaiterCallDto,
   WaiterCallEvent,
   WaiterCallsApiService,
+  showApiErrorToast,
 } from '@ombria/shared';
+import { finalize } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -229,6 +232,9 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly users = inject(UserApiService);
   private readonly tablesApi = inject(TablesApiService);
+  private readonly toasts = inject(ToastService);
+  /** Loads whose current failure streak has already been surfaced (polling repeats every 10 s). */
+  private readonly loadErrorNotified = new Set<string>();
 
   readonly active = signal<readonly WaiterCallDto[]>([]);
   readonly queue = signal<readonly WaiterCallDto[]>([]);
@@ -265,15 +271,24 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
 
   loadTableLabels(): void {
     this.tablesApi.getAllTables().subscribe({
-      next: (rows) => this.tables.set(rows ?? []),
-      error: () => undefined,
+      next: (rows) => {
+        this.tables.set(rows ?? []);
+        this.loadErrorNotified.delete('tables');
+      },
+      error: (err: unknown) => this.notifyLoadError('tables', err, 'Could not load tables'),
     });
   }
 
   loadWaiters(): void {
     this.users.listWaiters().subscribe({
-      next: (rows) => this.waiters.set(rows ?? []),
-      error: () => this.waiters.set([]),
+      next: (rows) => {
+        this.waiters.set(rows ?? []);
+        this.loadErrorNotified.delete('waiters');
+      },
+      error: (err: unknown) => {
+        this.waiters.set([]);
+        this.notifyLoadError('waiters', err, 'Could not load waiters');
+      },
     });
   }
 
@@ -282,13 +297,28 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
       next: (rows) => {
         this.active.set(rows ?? []);
         this.loading.set(false);
+        this.loadErrorNotified.delete('active');
       },
-      error: () => undefined,
+      error: (err: unknown) => {
+        this.loading.set(false);
+        this.notifyLoadError('active', err, 'Could not load active waiter calls');
+      },
     });
     this.api.getQueue().subscribe({
-      next: (rows) => this.queue.set(rows ?? []),
-      error: () => undefined,
+      next: (rows) => {
+        this.queue.set(rows ?? []);
+        this.loadErrorNotified.delete('queue');
+      },
+      error: (err: unknown) =>
+        this.notifyLoadError('queue', err, 'Could not load the waiter call queue'),
     });
+  }
+
+  /** Toast a load failure once per failure streak; a later success re-arms it. */
+  private notifyLoadError(key: string, err: unknown, fallback: string): void {
+    if (this.loadErrorNotified.has(key)) return;
+    this.loadErrorNotified.add(key);
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
   }
 
   isActionable(status: WaiterCallDto['status']): boolean {
@@ -316,25 +346,27 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
   resolveCall(call: WaiterCallDto): void {
     if (this.busyId()) return;
     this.busyId.set(call.id);
-    this.api.resolve(call.id).subscribe({
-      next: () => {
-        this.busyId.set('');
-        this.refresh();
-      },
-      error: () => this.busyId.set(''),
-    });
+    this.api
+      .resolve(call.id)
+      .pipe(finalize(() => this.busyId.set('')))
+      .subscribe({
+        next: () => this.refresh(),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not resolve this call'), { warn: true }),
+      });
   }
 
   cancelCall(call: WaiterCallDto): void {
     if (this.busyId()) return;
     this.busyId.set(call.id);
-    this.api.cancel(call.id).subscribe({
-      next: () => {
-        this.busyId.set('');
-        this.refresh();
-      },
-      error: () => this.busyId.set(''),
-    });
+    this.api
+      .cancel(call.id)
+      .pipe(finalize(() => this.busyId.set('')))
+      .subscribe({
+        next: () => this.refresh(),
+        error: (err: unknown) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not cancel this call'), { warn: true }),
+      });
   }
 
   openReassign(call: WaiterCallDto): void {
@@ -346,16 +378,20 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
     const waiterId = this.selectedWaiterId();
     if (!waiterId || this.busyId()) return;
     this.busyId.set(call.id);
-    this.api.reassign(call.id, waiterId).subscribe({
-      next: () => {
-        this.busyId.set('');
-        this.reassigningId.set('');
-        this.refresh();
-      },
-      error: () => {
-        this.busyId.set('');
-        this.reassigningId.set('');
-      },
-    });
+    this.api
+      .reassign(call.id, waiterId)
+      .pipe(finalize(() => this.busyId.set('')))
+      .subscribe({
+        next: () => {
+          this.reassigningId.set('');
+          this.refresh();
+        },
+        error: (err: unknown) => {
+          this.reassigningId.set('');
+          this.toasts.toast(showApiErrorToast(err, 'Could not reassign this call'), {
+            warn: true,
+          });
+        },
+      });
   }
 }

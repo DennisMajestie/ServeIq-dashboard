@@ -17,8 +17,10 @@ import {
   OrderGroupItem,
   OrdersApiService,
   RealtimeSocketService,
+  showApiErrorToast,
 } from '@ombria/shared';
-import { tap } from 'rxjs';
+import { Observable, finalize, tap } from 'rxjs';
+import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -161,12 +163,19 @@ interface DoneItem {
                 <strong>{{ station.name }}</strong>
                 <span class="muted">{{ itemCount(station) }} items</span>
                 @if (anyAcceptable(station)) {
-                  <app-ui-button size="sm" variant="secondary" (click)="acceptAllStation(station)"
+                  <app-ui-button
+                    size="sm"
+                    variant="secondary"
+                    [disabled]="busyStations().has(station.name)"
+                    (click)="acceptAllStation(station)"
                     >Accept All</app-ui-button
                   >
                 }
                 @if (anyBumpable(station)) {
-                  <app-ui-button size="sm" (click)="bumpAllStation(station)"
+                  <app-ui-button
+                    size="sm"
+                    [disabled]="busyStations().has(station.name)"
+                    (click)="bumpAllStation(station)"
                     >Bump All</app-ui-button
                   >
                 }
@@ -185,12 +194,21 @@ interface DoneItem {
                         <span class="muted">{{ item.notes }}</span>
                       }
                       @if (canAccept(item)) {
-                        <app-ui-button size="sm" variant="secondary" (click)="acceptItem(item)"
+                        <app-ui-button
+                          size="sm"
+                          variant="secondary"
+                          [disabled]="busyItemIds().has(item.id)"
+                          (click)="acceptItem(item)"
                           >Accept</app-ui-button
                         >
                       }
                       @if (canBump(item)) {
-                        <app-ui-button size="sm" (click)="bumpItem(item)">Bump</app-ui-button>
+                        <app-ui-button
+                          size="sm"
+                          [disabled]="busyItemIds().has(item.id)"
+                          (click)="bumpItem(item)"
+                          >Bump</app-ui-button
+                        >
                       }
                       @if (remainingSeconds(item)) {
                         <span
@@ -310,6 +328,14 @@ export class KdsComponent implements OnInit, OnDestroy {
   private readonly sockets = inject(RealtimeSocketService);
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
+  /** Loads whose current failure streak has already been surfaced (polling repeats every 15 s). */
+  private readonly loadErrorNotified = new Set<string>();
+
+  /** Order item ids with an Accept or Bump in flight (including the prep-time dialog). */
+  readonly busyItemIds = signal<ReadonlySet<string>>(new Set());
+  /** Station names with an Accept All or Bump All chain in flight. */
+  readonly busyStations = signal<ReadonlySet<string>>(new Set());
 
   readonly preparing = signal<readonly OrderGroup[]>([]);
   readonly ready = signal<readonly OrderGroup[]>([]);
@@ -374,23 +400,34 @@ export class KdsComponent implements OnInit, OnDestroy {
         this.activeChefId.set(me.id ?? '');
         if (me.branchId) this.branchId = me.branchId;
       },
-      error: () => undefined,
+      error: (err: unknown) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load your profile'), { warn: true }),
     });
   }
 
   loadFeatureFlag(): void {
     this.branchesApi.getFeatureFlags(this.branchId).subscribe({
       next: (flags) => this.kdsEnabled.set(flags['kds_enabled'] !== false),
-      error: () => this.kdsEnabled.set(false),
+      error: (err: unknown) => {
+        this.kdsEnabled.set(false);
+        this.toasts.toast(
+          showApiErrorToast(err, 'Could not load the kitchen display setting for this branch'),
+          { warn: true },
+        );
+      },
     });
   }
 
   loadAll(): void {
     this.loadPreparing();
     this.loadReady();
-    this.api
-      .getKitchenCrew()
-      .subscribe({ next: (rows) => this.crew.set(rows ?? []), error: () => undefined });
+    this.api.getKitchenCrew().subscribe({
+      next: (rows) => {
+        this.crew.set(rows ?? []);
+        this.loadErrorNotified.delete('crew');
+      },
+      error: (err: unknown) => this.notifyLoadError('crew', err, 'Could not load the kitchen crew'),
+    });
   }
 
   loadPreparing(): void {
@@ -398,16 +435,31 @@ export class KdsComponent implements OnInit, OnDestroy {
       next: (rows) => {
         this.preparing.set(rows ?? []);
         this.isLoading.set(false);
+        this.loadErrorNotified.delete('preparing');
       },
-      error: () => this.isLoading.set(false),
+      error: (err: unknown) => {
+        this.isLoading.set(false);
+        this.notifyLoadError('preparing', err, 'Could not load orders being prepared');
+      },
     });
   }
 
   loadReady(): void {
     this.api.getReadyForPickup().subscribe({
-      next: (rows) => this.ready.set(rows ?? []),
-      error: () => undefined,
+      next: (rows) => {
+        this.ready.set(rows ?? []);
+        this.loadErrorNotified.delete('ready');
+      },
+      error: (err: unknown) =>
+        this.notifyLoadError('ready', err, 'Could not load orders ready for pickup'),
     });
+  }
+
+  /** Toast a load failure once per failure streak; a later success re-arms it. */
+  private notifyLoadError(key: string, err: unknown, fallback: string): void {
+    if (this.loadErrorNotified.has(key)) return;
+    this.loadErrorNotified.add(key);
+    this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
   }
 
   private async connectRealtime(): Promise<void> {
@@ -529,78 +581,166 @@ export class KdsComponent implements OnInit, OnDestroy {
   }
 
   acceptItem(item: OrderGroupItem): void {
+    if (this.busyItemIds().has(item.id)) return;
+    this.setItemsBusy([item.id], true);
     void this.promptPrepTime(1).then((seconds) => {
-      if (seconds == null) return;
-      this.api.acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds }).subscribe({
-        next: () => this.refreshAll(),
-        error: () => this.loadAll(),
-      });
+      if (seconds == null) {
+        this.setItemsBusy([item.id], false);
+        return;
+      }
+      this.api
+        .acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds })
+        .pipe(finalize(() => this.setItemsBusy([item.id], false)))
+        .subscribe({
+          next: () => this.refreshAll(),
+          error: (err: unknown) => {
+            this.toasts.toast(showApiErrorToast(err, 'Could not accept this item'), {
+              warn: true,
+            });
+            this.loadAll();
+          },
+        });
     });
   }
 
   acceptAllStation(station: Station): void {
+    if (this.busyStations().has(station.name)) return;
     const items = station.groups.flatMap((group) =>
-      group.items.filter((item) => this.canAccept(item)),
+      group.items.filter((item) => this.canAccept(item) && !this.busyItemIds().has(item.id)),
     );
     if (!items.length) return;
+    this.setStationBusy(station.name, true);
+    this.setItemsBusy(
+      items.map((item) => item.id),
+      true,
+    );
     void this.promptPrepTime(items.length).then((seconds) => {
-      if (seconds == null) return;
+      if (seconds == null) {
+        this.setItemsBusy(
+          items.map((item) => item.id),
+          false,
+        );
+        this.setStationBusy(station.name, false);
+        return;
+      }
       this.executeBatched(
-        items.map(
-          (item) => () =>
-            this.api.acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds }),
-        ),
+        station.name,
+        'accept',
+        items.map((item) => ({
+          item,
+          call: () => this.api.acceptOrder(item.id, { estimatedPreparationTimeSeconds: seconds }),
+        })),
       );
     });
   }
 
   bumpItem(item: OrderGroupItem): void {
+    if (this.busyItemIds().has(item.id)) return;
     const group = this.preparing().find((candidate) =>
       candidate.items.some((i) => i.id === item.id),
     );
-    this.api.bumpOrder(item.id).subscribe({
-      next: () => {
-        this.addDone(item, group?.tableNumber ?? '');
-        this.refreshAll();
-      },
-      error: () => this.loadAll(),
-    });
+    this.setItemsBusy([item.id], true);
+    this.api
+      .bumpOrder(item.id)
+      .pipe(finalize(() => this.setItemsBusy([item.id], false)))
+      .subscribe({
+        next: () => {
+          this.addDone(item, group?.tableNumber ?? '');
+          this.refreshAll();
+        },
+        error: (err: unknown) => {
+          this.toasts.toast(showApiErrorToast(err, 'Could not bump this item'), { warn: true });
+          this.loadAll();
+        },
+      });
   }
 
   bumpAllStation(station: Station): void {
+    if (this.busyStations().has(station.name)) return;
     const items = station.groups.flatMap((group) =>
-      group.items.filter((item) => this.canBump(item)),
+      group.items.filter((item) => this.canBump(item) && !this.busyItemIds().has(item.id)),
+    );
+    if (!items.length) return;
+    this.setStationBusy(station.name, true);
+    this.setItemsBusy(
+      items.map((item) => item.id),
+      true,
     );
     this.executeBatched(
+      station.name,
+      'bump',
       items.map((item) => {
         const group = this.preparing().find((candidate) =>
           candidate.items.some((i) => i.id === item.id),
         );
-        return () =>
-          this.api.bumpOrder(item.id).pipe(tap(() => this.addDone(item, group?.tableNumber ?? '')));
+        return {
+          item,
+          call: () =>
+            this.api
+              .bumpOrder(item.id)
+              .pipe(tap(() => this.addDone(item, group?.tableNumber ?? ''))),
+        };
       }),
     );
   }
 
-  private executeBatched(calls: readonly (() => unknown)[]): void {
+  /**
+   * Runs the calls one after another. A failed call does not stop the chain (unchanged); failures
+   * are collected and reported in one toast once the chain finishes.
+   */
+  private executeBatched(
+    stationName: string,
+    action: 'accept' | 'bump',
+    calls: readonly { item: OrderGroupItem; call: () => Observable<unknown> }[],
+  ): void {
+    const failures: string[] = [];
     const run = (index: number): void => {
       if (index >= calls.length) {
+        this.setStationBusy(stationName, false);
+        if (failures.length) {
+          const verb = action === 'accept' ? 'accepted' : 'bumped';
+          this.toasts.toast(
+            `${failures.length} of ${calls.length} items could not be ${verb} (${failures.join('; ')})`,
+            { warn: true },
+          );
+        }
         this.refreshAll();
         return;
       }
-      const result = calls[index]();
-      if (result && typeof (result as { subscribe?: unknown }).subscribe === 'function') {
-        (
-          result as { subscribe: (observer: { complete: () => void; error: () => void }) => void }
-        ).subscribe({
+      const { item, call } = calls[index];
+      call()
+        .pipe(finalize(() => this.setItemsBusy([item.id], false)))
+        .subscribe({
           complete: () => run(index + 1),
-          error: () => run(index + 1),
+          error: (err: unknown) => {
+            failures.push(
+              `${item.menuItemName}: ${showApiErrorToast(err, `Could not ${action} this item`)}`,
+            );
+            run(index + 1);
+          },
         });
-      } else {
-        run(index + 1);
-      }
     };
     run(0);
+  }
+
+  private setItemsBusy(ids: readonly string[], busy: boolean): void {
+    this.busyItemIds.update((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (busy) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  private setStationBusy(name: string, busy: boolean): void {
+    this.busyStations.update((current) => {
+      const next = new Set(current);
+      if (busy) next.add(name);
+      else next.delete(name);
+      return next;
+    });
   }
 
   private addDone(item: OrderGroupItem, tableNumber: string): void {
