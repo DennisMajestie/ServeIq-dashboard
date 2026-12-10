@@ -19,7 +19,7 @@ The `public-menu` app in `/reference/serveiq/apps/public-menu` already has real-
 | Old admin route | Destination in `public-menu` | Status |
 |---|---|---|
 | `/public/menu/:branchId` | `/public/menu/:branchId` → `MenuPageComponent` | Exists; needs parity check |
-| `/tracking/:code` | `/public/track/:code` → `StatusPageComponent` | Exists at a different path; needs redirect/alias decision |
+| `/tracking/:code` | `/public/track/:code` → `StatusPageComponent` | Exists at a different path. The new dashboard already issues `/public/track/:code` links; verified end to end by the user on 2026-12-10 (QR scanned from the new dashboard). Alias/redirect still needed for links issued by the old admin before cutover. |
 
 `public-menu` routes use path routing already, so no hash-routing work is needed there. Its API calls go through the same shared libs; those libs must stay available to it per `/docs/shared-libs-plan.md`.
 
@@ -39,3 +39,14 @@ The `public-menu` app in `/reference/serveiq/apps/public-menu` already has real-
 - Final hostnames/origins for the public site and `public-menu`, and who owns DNS/CORS configuration.
 - Whether the old admin's `/public/menu` and `/tracking` routes must remain as redirects indefinitely (bookmarks, printed QR codes).
 - The old top-level duplicate `/setup` route is dead code and is not relocated.
+
+## Status update (2026-12-10)
+
+Checked against the ServeIQ monorepo (`github.com/DennisMajestie/ServeIQ`, cloned at `/Users/mac/Downloads/ServeIQ`):
+
+- **Public site:** already exists as an Astro app in `marketing/` (site `https://serveiqhq.com`, live). It has the landing page plus 8 of the 11 routed pages: about, pricing, features/{split-payments, qr-menu, pos, offline-mode}, compare/serveiq-vs-toast, learn/bill-splitting-guide. **Missing: privacy, terms, contact.** Its Login/Register links already point at the new dashboard (`serve-iq-dashboard-sage.vercel.app`).
+- **Public menu:** live at `serve-iq-menu.vercel.app`. Tracking at `/public/track/:code` verified working with a QR from the new dashboard.
+- **New dashboard:** live at `serve-iq-dashboard-sage.vercel.app`; the waiter app's `adminBaseUrl` already points there. Deep links work (SPA fallback in place).
+- **Remaining 11c work:** add privacy, terms and contact to `marketing/`; add a `/tracking/:code` alias in `public-menu` (or a redirect on the old admin domain) for links issued before cutover; decide how long old-domain redirects stay up.
+- **Config fix pending:** this dashboard's `waiterBaseUrl` (production and staging) is `https://serve-iq-one.vercel.app`, which is the old admin; the waiter app is `https://serve-iq-waiter.vercel.app`. Nothing reads the value today.
+
