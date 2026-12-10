@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnDestroy,
   OnInit,
   computed,
   inject,
@@ -11,6 +12,7 @@ import {
   BranchesApiService,
   CreateMenuItemRequest,
   MenuApiService,
+  UploadApiService,
   showApiErrorToast,
 } from '@ombria/shared';
 import {
@@ -64,6 +66,13 @@ interface RowView extends BulkRow {
 /** Items created at the same time; keeps the backend and slow connections comfortable. */
 const CONCURRENCY = 3;
 const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+interface RowPhoto {
+  readonly file: File;
+  /** Object URL for the thumbnail; revoked when the photo is replaced or removed. */
+  readonly preview: string;
+}
 
 @Component({
   selector: 'app-menu-bulk-add',
@@ -117,6 +126,11 @@ const MAX_FILE_BYTES = 1024 * 1024;
           <dd>Fill these to track stock. Giving a quantity turns tracking on.</dd>
           <dt>barcode</dt>
           <dd>Optional.</dd>
+          <dt>image_url</dt>
+          <dd>
+            Optional link to a photo already online (https://…). You can also add a photo from your
+            device on each row after uploading the file.
+          </dd>
         </dl>
         <p class="muted">Up to {{ maxRows }} items per file.</p>
       </details>
@@ -183,6 +197,7 @@ const MAX_FILE_BYTES = 1024 * 1024;
                 @for (col of columns; track col.field) {
                   <th scope="col">{{ col.label }}</th>
                 }
+                <th scope="col">Photo</th>
                 <th scope="col">Status</th>
                 <th scope="col"><span class="sr">Remove</span></th>
               </tr>
@@ -212,10 +227,41 @@ const MAX_FILE_BYTES = 1024 * 1024;
                       />
                     </td>
                   }
+                  <td class="bulk-photo">
+                    @if (photoSrc(row); as src) {
+                      <img
+                        [src]="src"
+                        [alt]="'Photo for ' + (row.draft.name || 'line ' + row.draft.line)"
+                      />
+                    }
+                    @if (!locked(row)) {
+                      <label class="bulk-photo__pick">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          class="sr"
+                          (change)="onPhoto(row.id, $event)"
+                        />
+                        {{ photoSrc(row) ? 'Change' : 'Add photo' }}
+                      </label>
+                      @if (photos().has(row.id)) {
+                        <button
+                          type="button"
+                          class="bulk-photo__remove"
+                          (click)="removePhoto(row.id)"
+                        >
+                          Remove photo
+                        </button>
+                      }
+                    }
+                  </td>
                   <td class="bulk-status">
                     @switch (row.status) {
                       @case ('done') {
                         <app-ui-badge tone="good">Added</app-ui-badge>
+                        @if (row.message) {
+                          <span class="bulk-msg">{{ row.message }}</span>
+                        }
                       }
                       @case ('saving') {
                         <app-ui-badge tone="info">Saving…</app-ui-badge>
@@ -351,6 +397,37 @@ const MAX_FILE_BYTES = 1024 * 1024;
     .bulk-row--bad .bulk-input {
       border-color: var(--bad);
     }
+    .bulk-photo {
+      min-width: 110px;
+    }
+    .bulk-photo img {
+      display: block;
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: var(--r-md);
+      margin-bottom: 4px;
+    }
+    .bulk-photo__pick,
+    .bulk-photo__remove {
+      display: inline-block;
+      cursor: pointer;
+      font-size: var(--fs-sm);
+      color: var(--accent-text, var(--accent));
+      font-weight: 600;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+    .bulk-photo__pick:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .bulk-photo__remove {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+    }
     .bulk-status {
       min-width: 160px;
     }
@@ -370,15 +447,19 @@ const MAX_FILE_BYTES = 1024 * 1024;
     }
   `,
 })
-export class MenuBulkAddComponent implements OnInit {
+export class MenuBulkAddComponent implements OnInit, OnDestroy {
   private readonly menuApi = inject(MenuApiService);
+  private readonly uploads = inject(UploadApiService);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly branchContext = inject(BranchContextService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
 
   readonly maxRows = MAX_ROWS;
-  readonly columns: readonly { field: BulkField; label: string }[] = COLUMNS.map((c) => ({
+  /** Text columns; the image link is shown in the Photo column instead. */
+  readonly columns: readonly { field: BulkField; label: string }[] = COLUMNS.filter(
+    (c) => c.field !== 'imageUrl',
+  ).map((c) => ({
     field: c.field,
     label: COLUMN_LABELS[c.field] + (c.required ? ' *' : ''),
   }));
@@ -388,6 +469,8 @@ export class MenuBulkAddComponent implements OnInit {
   readonly fileError = signal('');
   readonly running = signal(false);
   readonly runMessage = signal('');
+  /** Photos picked from the device, by row id. They are uploaded when the row is added. */
+  readonly photos = signal<ReadonlyMap<number, RowPhoto>>(new Map());
 
   /** Names already on the menu (lower case), and the category/unit names that exist. */
   private readonly existingNames = signal<ReadonlySet<string>>(new Set());
@@ -442,6 +525,37 @@ export class MenuBulkAddComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    this.photos().forEach((photo) => URL.revokeObjectURL(photo.preview));
+  }
+
+  /** Thumbnail source: a picked photo first, else the row's image link. */
+  photoSrc(row: BulkRow): string {
+    const picked = this.photos().get(row.id);
+    if (picked) return picked.preview;
+    return /^https?:\/\//i.test(row.draft.imageUrl.trim()) ? row.draft.imageUrl.trim() : '';
+  }
+
+  onPhoto(id: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.toasts.toast('Choose an image file (JPG, PNG or WebP).', { warn: true });
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      this.toasts.toast('That photo is larger than 5 MB. Choose a smaller one.', { warn: true });
+      return;
+    }
+    this.setPhoto(id, { file, preview: URL.createObjectURL(file) });
+  }
+
+  removePhoto(id: number): void {
+    this.setPhoto(id, null);
+  }
+
   downloadTemplate(): void {
     downloadCsv('serveiq-menu-template.csv', templateCsv());
   }
@@ -469,6 +583,7 @@ export class MenuBulkAddComponent implements OnInit {
     const parsed = parseMenuCsv(text);
     this.fileProblems.set(parsed.problems);
     this.runMessage.set('');
+    this.clearPhotos();
     const existing = this.existingNames();
     this.rows.set(
       parsed.rows.map((draft) => ({
@@ -497,6 +612,7 @@ export class MenuBulkAddComponent implements OnInit {
   }
 
   clear(): void {
+    this.clearPhotos();
     this.rows.set([]);
     this.fileProblems.set([]);
     this.runMessage.set('');
@@ -516,6 +632,7 @@ export class MenuBulkAddComponent implements OnInit {
   }
 
   remove(id: number): void {
+    this.setPhoto(id, null);
     this.rows.update((rows) => rows.filter((r) => r.id !== id));
   }
 
@@ -584,26 +701,46 @@ export class MenuBulkAddComponent implements OnInit {
       });
   }
 
-  /** Creates one item; never errors, so one failure doesn't stop the others. */
+  /**
+   * Uploads the row's photo (if any), then creates the item. Never errors, so one failure doesn't
+   * stop the others. A failed photo upload saves the item without a photo, like the Add Item form.
+   */
   private createOne(row: RowView, branchId: string): Observable<boolean> {
     const value = row.check.value!;
-    const payload: CreateMenuItemRequest = {
-      branchId,
-      name: value.name,
-      category: this.canonical(value.category, this.existingCategories()),
-      priceKobo: value.priceKobo,
-      unit: this.canonical(value.unit, this.existingUnits()),
-      prepType: value.prepType,
-      ...(value.costPriceKobo !== undefined && { costPriceKobo: value.costPriceKobo }),
-      ...(value.trackStock !== undefined && { trackStock: value.trackStock }),
-      ...(value.quantityInStock !== undefined && { quantityInStock: value.quantityInStock }),
-      ...(value.reorderLevel !== undefined && { reorderLevel: value.reorderLevel }),
-      ...(value.barcode !== undefined && { barcode: value.barcode }),
-    };
+    const photo = this.photos().get(row.id);
+    let photoNote = '';
     this.patchRow(row.id, (r) => ({ ...r, status: 'saving', message: '' }));
-    return this.menuApi.createItem(payload).pipe(
+
+    const imageUrl$: Observable<string | undefined> = photo
+      ? this.uploads.uploadFile(photo.file).pipe(
+          map((result): string | undefined => result.url),
+          catchError((err: unknown) => {
+            photoNote = `Saved without the photo: ${showApiErrorToast(err, 'upload failed')}`;
+            return of(value.imageUrl);
+          }),
+        )
+      : of(value.imageUrl);
+
+    return imageUrl$.pipe(
+      concatMap((imageUrl) => {
+        const payload: CreateMenuItemRequest = {
+          branchId,
+          name: value.name,
+          category: this.canonical(value.category, this.existingCategories()),
+          priceKobo: value.priceKobo,
+          unit: this.canonical(value.unit, this.existingUnits()),
+          prepType: value.prepType,
+          ...(value.costPriceKobo !== undefined && { costPriceKobo: value.costPriceKobo }),
+          ...(value.trackStock !== undefined && { trackStock: value.trackStock }),
+          ...(value.quantityInStock !== undefined && { quantityInStock: value.quantityInStock }),
+          ...(value.reorderLevel !== undefined && { reorderLevel: value.reorderLevel }),
+          ...(value.barcode !== undefined && { barcode: value.barcode }),
+          ...(imageUrl !== undefined && { imageUrl }),
+        };
+        return this.menuApi.createItem(payload);
+      }),
       map(() => {
-        this.patchRow(row.id, (r) => ({ ...r, status: 'done', message: '' }));
+        this.patchRow(row.id, (r) => ({ ...r, status: 'done', message: photoNote }));
         return true;
       }),
       catchError((err: unknown) => {
@@ -663,6 +800,22 @@ export class MenuBulkAddComponent implements OnInit {
     this.existingNames.update((set) => new Set([...set, ...added]));
   }
 
+  private setPhoto(id: number, photo: RowPhoto | null): void {
+    this.photos.update((current) => {
+      const next = new Map(current);
+      const old = next.get(id);
+      if (old) URL.revokeObjectURL(old.preview);
+      if (photo) next.set(id, photo);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  private clearPhotos(): void {
+    this.photos().forEach((photo) => URL.revokeObjectURL(photo.preview));
+    this.photos.set(new Map());
+  }
+
   private patchRow(id: number, change: (row: BulkRow) => BulkRow): void {
     this.rows.update((rows) => rows.map((r) => (r.id === id ? change(r) : r)));
   }
@@ -679,6 +832,7 @@ const COLUMN_LABELS: Record<BulkField, string> = {
   quantityInStock: 'Stock',
   reorderLevel: 'Reorder at',
   barcode: 'Barcode',
+  imageUrl: 'Image link',
 };
 
 /** Names (deduplicated, case-insensitive) that are not in the existing list. */

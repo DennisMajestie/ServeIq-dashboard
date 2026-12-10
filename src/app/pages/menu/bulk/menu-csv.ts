@@ -20,6 +20,7 @@ export interface BulkRowDraft {
   quantityInStock: string;
   reorderLevel: string;
   barcode: string;
+  imageUrl: string;
 }
 
 export type BulkField = Exclude<keyof BulkRowDraft, 'line'>;
@@ -36,6 +37,7 @@ export interface ValidBulkRow {
   quantityInStock?: number;
   reorderLevel?: number;
   barcode?: string;
+  imageUrl?: string;
 }
 
 export interface RowCheck {
@@ -63,6 +65,7 @@ export const COLUMNS: readonly { field: BulkField; header: string; required: boo
   { field: 'quantityInStock', header: 'quantity_in_stock', required: false },
   { field: 'reorderLevel', header: 'reorder_level', required: false },
   { field: 'barcode', header: 'barcode', required: false },
+  { field: 'imageUrl', header: 'image_url', required: false },
 ];
 
 /** Accepted header spellings, normalised (lower case, non-letters removed). */
@@ -87,11 +90,28 @@ const HEADER_ALIASES: Record<string, BulkField> = {
   stock: 'quantityInStock',
   reorderlevel: 'reorderLevel',
   barcode: 'barcode',
+  imageurl: 'imageUrl',
+  image: 'imageUrl',
+  imagelink: 'imageUrl',
+  photo: 'imageUrl',
+  photourl: 'imageUrl',
 };
 
 const TEMPLATE_EXAMPLES: readonly string[][] = [
-  ['Jollof Rice', 'Main Course', '3500', 'Plate', 'cook', '1800', '', '', '', ''],
-  ['Heineken', 'Drinks', '1500', 'Bottle', 'instant', '900', 'yes', '48', '12', '8712000025649'],
+  ['Jollof Rice', 'Main Course', '3500', 'Plate', 'cook', '1800', '', '', '', '', ''],
+  [
+    'Heineken',
+    'Drinks',
+    '1500',
+    'Bottle',
+    'instant',
+    '900',
+    'yes',
+    '48',
+    '12',
+    '8712000025649',
+    '',
+  ],
 ];
 
 /** The downloadable template: header row plus two example rows. */
@@ -195,6 +215,7 @@ export function emptyDraft(line: number): BulkRowDraft {
     quantityInStock: '',
     reorderLevel: '',
     barcode: '',
+    imageUrl: '',
   };
 }
 
@@ -221,6 +242,11 @@ export function checkRow(row: BulkRowDraft): RowCheck {
   const quantity = parseCount(row.quantityInStock, 'Stock quantity', errors);
   const reorder = parseCount(row.reorderLevel, 'Reorder level', errors);
 
+  const imageUrl = row.imageUrl.trim();
+  if (imageUrl && !/^https?:\/\/\S+$/i.test(imageUrl)) {
+    errors.push(`Image link "${imageUrl}" must start with http:// or https://.`);
+  }
+
   let track = parseYesNo(row.trackStock);
   if (track === null) errors.push(`Track stock "${row.trackStock}" must be yes or no.`);
   // Giving a stock figure implies the item is tracked, unless the row says otherwise.
@@ -242,6 +268,7 @@ export function checkRow(row: BulkRowDraft): RowCheck {
   if (quantity !== undefined) value.quantityInStock = quantity;
   if (reorder !== undefined) value.reorderLevel = reorder;
   if (row.barcode.trim()) value.barcode = row.barcode.trim();
+  if (imageUrl) value.imageUrl = imageUrl;
   return { errors: [], value };
 }
 

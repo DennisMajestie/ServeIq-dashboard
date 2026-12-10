@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ENVIRONMENT_CONFIG, MenuApiService, MenuItem } from '@ombria/shared';
+import { ENVIRONMENT_CONFIG, MenuApiService, MenuItem, UploadApiService } from '@ombria/shared';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
@@ -161,5 +161,88 @@ describe('MenuBulkAddComponent', () => {
     const { page } = setup();
     page.onFiles([new File(['x'], 'menu.xlsx')]);
     expect(page.fileError()).toContain('Choose a .csv file');
+  });
+
+  describe('photos', () => {
+    const PHOTO_CSV = [
+      'name,category,price,unit,image_url',
+      'Zobo,Main Course,800,Plate,',
+      'Chapman,Main Course,1200,Plate,https://cdn.example.com/chapman.jpg',
+    ].join('\n');
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: vi.fn() }),
+      );
+    });
+
+    function photoEvent(file: File): Event {
+      const input = document.createElement('input');
+      Object.defineProperty(input, 'files', { value: [file] });
+      return { target: input } as unknown as Event;
+    }
+
+    it('uploads a picked photo first and sends its URL; keeps a CSV image link as is', () => {
+      const fixture = TestBed.createComponent(MenuBulkAddComponent);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.load(PHOTO_CSV);
+      const zobo = page.view().find((r) => r.draft.name === 'Zobo')!;
+      page.onPhoto(zobo.id, photoEvent(new File(['img'], 'zobo.jpg', { type: 'image/jpeg' })));
+      fixture.detectChanges();
+      expect(page.photoSrc(zobo)).toBe('blob:preview');
+
+      const upload = vi
+        .spyOn(TestBed.inject(UploadApiService), 'uploadFile')
+        .mockReturnValue(of({ url: '/uploads/zobo.jpg' }));
+      const createItem = vi.spyOn(api, 'createItem').mockReturnValue(of({} as MenuItem));
+      page.addItems();
+
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Zobo', imageUrl: '/uploads/zobo.jpg' }),
+      );
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Chapman',
+          imageUrl: 'https://cdn.example.com/chapman.jpg',
+        }),
+      );
+      expect(page.counts().done).toBe(2);
+    });
+
+    it('saves the item without the photo when the upload fails, and says so', () => {
+      const fixture = TestBed.createComponent(MenuBulkAddComponent);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.load(PHOTO_CSV);
+      const zobo = page.view().find((r) => r.draft.name === 'Zobo')!;
+      page.onPhoto(zobo.id, photoEvent(new File(['img'], 'zobo.jpg', { type: 'image/jpeg' })));
+      vi.spyOn(TestBed.inject(UploadApiService), 'uploadFile').mockReturnValue(
+        throwError(() => ({ serverMessage: 'File too large' })),
+      );
+      const createItem = vi.spyOn(api, 'createItem').mockReturnValue(of({} as MenuItem));
+
+      page.addItems();
+      fixture.detectChanges();
+
+      const zoboCall = createItem.mock.calls.find((c) => c[0].name === 'Zobo')![0];
+      expect(zoboCall.imageUrl).toBeUndefined();
+      expect(page.view().find((r) => r.id === zobo.id)!.message).toBe(
+        'Saved without the photo: File too large',
+      );
+      expect(page.counts().done).toBe(2);
+    });
+
+    it('refuses non-image files', () => {
+      const fixture = TestBed.createComponent(MenuBulkAddComponent);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.load(PHOTO_CSV);
+      const id = page.view()[0].id;
+      page.onPhoto(id, photoEvent(new File(['x'], 'menu.pdf', { type: 'application/pdf' })));
+      expect(page.photos().has(id)).toBe(false);
+    });
   });
 });

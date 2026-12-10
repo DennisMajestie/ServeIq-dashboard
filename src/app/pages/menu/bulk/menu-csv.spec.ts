@@ -94,4 +94,14 @@ describe('menu CSV', () => {
     expect(parsed.rows.length).toBe(500);
     expect(parsed.problems[0]).toContain('502 items');
   });
+
+  it('accepts an optional image link and rejects anything that is not http(s)', () => {
+    const parsed = parseMenuCsv(
+      'name,category,price,unit,photo\nA,B,1,C,https://cdn.example.com/a.jpg\nD,E,2,F,a.jpg\n',
+    );
+    expect(checkRow(parsed.rows[0]).value?.imageUrl).toBe('https://cdn.example.com/a.jpg');
+    expect(checkRow(parsed.rows[1]).errors).toEqual([
+      'Image link "a.jpg" must start with http:// or https://.',
+    ]);
+  });
 });
