@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { checkRow, emptyDraft, parseMenuCsv, parseNaira, splitCsv, templateCsv } from './menu-csv';
+import {
+  checkRow,
+  emptyDraft,
+  matchPhotos,
+  parseMenuCsv,
+  parseNaira,
+  photoKey,
+  splitCsv,
+  templateCsv,
+} from './menu-csv';
 
 describe('menu CSV', () => {
   it('splits quoted cells, escaped quotes, CRLF and a BOM', () => {
@@ -103,5 +112,27 @@ describe('menu CSV', () => {
     expect(checkRow(parsed.rows[1]).errors).toEqual([
       'Image link "a.jpg" must start with http:// or https://.',
     ]);
+  });
+
+  it('matches photo file names to dish names, ignoring case, separators and copy markers', () => {
+    expect(photoKey('Jollof-Rice (1).JPG')).toBe('jollof rice');
+    expect(photoKey('jollof_rice copy.jpeg')).toBe('jollof rice');
+    expect(photoKey('  Jollof   Rice ')).toBe('jollof rice');
+
+    const rows = [
+      { id: 1, name: 'Jollof Rice' },
+      { id: 2, name: 'Heineken' },
+      { id: 3, name: 'Heineken' },
+    ];
+    const result = matchPhotos(
+      ['heineken.png', 'JOLLOF-RICE.jpg', 'Heineken (2).png', 'IMG_2041.jpg'],
+      rows,
+    );
+    expect([...result.matched.entries()]).toEqual([
+      [2, 0],
+      [1, 1],
+      [3, 2],
+    ]);
+    expect(result.unmatched).toEqual([3]);
   });
 });

@@ -42,6 +42,7 @@ import {
   RowCheck,
   checkRow,
   emptyDraft,
+  matchPhotos,
   parseMenuCsv,
   templateCsv,
 } from './menu-csv';
@@ -74,6 +75,11 @@ interface RowPhoto {
   readonly preview: string;
 }
 
+/** A photo from a batch drop whose file name matched no dish. */
+interface LoosePhoto extends RowPhoto {
+  readonly key: number;
+}
+
 @Component({
   selector: 'app-menu-bulk-add',
   imports: [MoneyComponent, UiBadgeComponent, UiButtonComponent, UiFileUploadComponent],
@@ -96,7 +102,12 @@ interface RowPhoto {
           Required: name, category, price and unit. Prices are in naira, e.g. 3500.
         </li>
         <li><strong>Save it as CSV</strong> (File → Save as / Download → .csv).</li>
-        <li><strong>Upload it below</strong>, fix anything marked in red, then add the items.</li>
+        <li><strong>Upload it below</strong> and fix anything marked in red.</li>
+        <li>
+          <strong>Optional: drop all your food photos at once.</strong> Name each photo after its
+          dish (e.g. <em>jollof-rice.jpg</em> for Jollof Rice) and they are matched for you.
+        </li>
+        <li><strong>Add the items.</strong></li>
       </ol>
       <div class="bulk-start__actions">
         <app-ui-button variant="secondary" (click)="downloadTemplate()"
@@ -138,6 +149,53 @@ interface RowPhoto {
 
     @for (problem of fileProblems(); track problem) {
       <p class="bulk-notice" role="alert">{{ problem }}</p>
+    }
+
+    @if (rows().length && !running()) {
+      <section class="card bulk-photos">
+        <header class="section-head">
+          <div>
+            <h2>Photos</h2>
+            <p class="muted">
+              Drop all the photos at once. Each one is matched to the dish with the same name.
+            </p>
+          </div>
+        </header>
+        <app-ui-file-upload
+          accept="image/*"
+          [multiple]="true"
+          hint="or drop the photos here"
+          (filesChange)="onPhotoBatch($event)"
+        />
+        @if (photoMessage()) {
+          <p class="bulk-run" role="status">{{ photoMessage() }}</p>
+        }
+        @if (loosePhotos().length) {
+          <p class="muted">These photos did not match a dish name. Choose the dish for each:</p>
+          <ul class="bulk-loose">
+            @for (photo of loosePhotos(); track photo.key) {
+              <li>
+                <img [src]="photo.preview" [alt]="photo.file.name" />
+                <span class="bulk-loose__name">{{ photo.file.name }}</span>
+                <select
+                  [attr.aria-label]="'Dish for ' + photo.file.name"
+                  (change)="assignLoose(photo.key, $any($event.target).value)"
+                >
+                  <option value="">Assign to dish…</option>
+                  @for (row of rowsWithoutPhoto(); track row.id) {
+                    <option [value]="row.id">
+                      {{ row.draft.name || 'Line ' + row.draft.line }}
+                    </option>
+                  }
+                </select>
+                <button type="button" class="bulk-photo__remove" (click)="discardLoose(photo.key)">
+                  Discard
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
     }
 
     @if (rows().length) {
@@ -397,6 +455,50 @@ interface RowPhoto {
     .bulk-row--bad .bulk-input {
       border-color: var(--bad);
     }
+    .bulk-photos {
+      display: grid;
+      gap: 12px;
+      margin-bottom: var(--gap);
+    }
+    .bulk-photos h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+    }
+    .bulk-photos p {
+      margin: 0;
+    }
+    .bulk-loose {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+    .bulk-loose li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .bulk-loose img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: var(--r-md);
+    }
+    .bulk-loose__name {
+      min-width: 140px;
+      font-size: var(--fs-sm);
+    }
+    .bulk-loose select {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: var(--fs-sm);
+    }
     .bulk-photo {
       min-width: 110px;
     }
@@ -471,6 +573,15 @@ export class MenuBulkAddComponent implements OnInit, OnDestroy {
   readonly runMessage = signal('');
   /** Photos picked from the device, by row id. They are uploaded when the row is added. */
   readonly photos = signal<ReadonlyMap<number, RowPhoto>>(new Map());
+  /** Batch photos that matched no dish, waiting to be assigned or discarded. */
+  readonly loosePhotos = signal<readonly LoosePhoto[]>([]);
+  readonly photoMessage = signal('');
+  private nextPhotoKey = 1;
+
+  /** Rows that can still take a photo (for the "Assign to dish" lists). */
+  readonly rowsWithoutPhoto = computed(() =>
+    this.rows().filter((r) => r.status !== 'done' && !this.photos().has(r.id)),
+  );
 
   /** Names already on the menu (lower case), and the category/unit names that exist. */
   private readonly existingNames = signal<ReadonlySet<string>>(new Set());
@@ -526,7 +637,54 @@ export class MenuBulkAddComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.photos().forEach((photo) => URL.revokeObjectURL(photo.preview));
+    this.clearPhotos();
+  }
+
+  /** Matches a batch of photos to dishes by file name; the rest wait to be assigned. */
+  onPhotoBatch(files: readonly File[]): void {
+    if (this.running() || files.length === 0) return;
+    const images = files.filter((f) => f.type.startsWith('image/') && f.size <= MAX_PHOTO_BYTES);
+    const rejected = files.length - images.length;
+    const candidates = this.rows()
+      .filter((r) => r.status !== 'done')
+      .map((r) => ({ id: r.id, name: r.draft.name }));
+    const { matched, unmatched } = matchPhotos(
+      images.map((f) => f.name),
+      candidates,
+    );
+    matched.forEach((index, rowId) => {
+      const file = images[index];
+      this.setPhoto(rowId, { file, preview: URL.createObjectURL(file) });
+    });
+    this.loosePhotos.update((list) => [
+      ...list,
+      ...unmatched.map((index) => ({
+        key: this.nextPhotoKey++,
+        file: images[index],
+        preview: URL.createObjectURL(images[index]),
+      })),
+    ]);
+    const parts = [
+      `Matched ${matched.size} of ${images.length} photo${images.length === 1 ? '' : 's'}.`,
+    ];
+    if (unmatched.length) parts.push(`${unmatched.length} need a dish chosen below.`);
+    if (rejected) parts.push(`${rejected} skipped (not an image, or larger than 5 MB).`);
+    this.photoMessage.set(parts.join(' '));
+  }
+
+  assignLoose(key: number, rowIdText: string): void {
+    const rowId = Number(rowIdText);
+    const photo = this.loosePhotos().find((p) => p.key === key);
+    if (!photo || !rowId) return;
+    this.loosePhotos.update((list) => list.filter((p) => p.key !== key));
+    // The preview URL moves with the photo, so it is not revoked here.
+    this.setPhoto(rowId, { file: photo.file, preview: photo.preview });
+  }
+
+  discardLoose(key: number): void {
+    const photo = this.loosePhotos().find((p) => p.key === key);
+    if (photo) URL.revokeObjectURL(photo.preview);
+    this.loosePhotos.update((list) => list.filter((p) => p.key !== key));
   }
 
   /** Thumbnail source: a picked photo first, else the row's image link. */
@@ -813,7 +971,10 @@ export class MenuBulkAddComponent implements OnInit, OnDestroy {
 
   private clearPhotos(): void {
     this.photos().forEach((photo) => URL.revokeObjectURL(photo.preview));
+    this.loosePhotos().forEach((photo) => URL.revokeObjectURL(photo.preview));
     this.photos.set(new Map());
+    this.loosePhotos.set([]);
+    this.photoMessage.set('');
   }
 
   private patchRow(id: number, change: (row: BulkRow) => BulkRow): void {

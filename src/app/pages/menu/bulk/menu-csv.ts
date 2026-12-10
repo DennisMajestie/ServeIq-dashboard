@@ -315,3 +315,36 @@ function normaliseHeader(text: string): string {
 function escapeCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
+
+/**
+ * Normalises a dish name or a photo file name so they can be matched:
+ * "Jollof-Rice (1).JPG" and "jollof rice" both become "jollof rice".
+ */
+export function photoKey(text: string): string {
+  return text
+    .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .toLowerCase()
+    .replace(/\(\d+\)|\bcopy\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Matches photo file names to rows by dish name. Each photo goes to the first row with the
+ * same name that does not already have a photo from this batch.
+ * Returns row id → photo index, plus the indexes of photos that matched nothing.
+ */
+export function matchPhotos(
+  fileNames: readonly string[],
+  rows: readonly { id: number; name: string }[],
+): { matched: Map<number, number>; unmatched: number[] } {
+  const matched = new Map<number, number>();
+  const unmatched: number[] = [];
+  fileNames.forEach((fileName, index) => {
+    const key = photoKey(fileName);
+    const row = key ? rows.find((r) => !matched.has(r.id) && photoKey(r.name) === key) : undefined;
+    if (row) matched.set(row.id, index);
+    else unmatched.push(index);
+  });
+  return { matched, unmatched };
+}

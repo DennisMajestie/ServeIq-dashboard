@@ -200,25 +200,6 @@ describe('MenuManagementComponent', () => {
     expect(fixture.componentInstance.deletingIds().has(item.id)).toBe(false);
     expect(fixture.componentInstance.items()).toEqual([item]);
   });
-
-  it('sends one CSV import while one is in flight and surfaces import errors', () => {
-    const { api } = stubApis();
-    const pending = new Subject<{ imported: number; errors: string[] }>();
-    const importCsv = vi.spyOn(api, 'importCsv').mockReturnValue(pending.asObservable() as never);
-    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
-    const fixture = TestBed.createComponent(MenuManagementComponent);
-    fixture.detectChanges();
-    const file = new File(['name'], 'menu.csv', { type: 'text/csv' });
-
-    fixture.componentInstance.importCsv([file]);
-    fixture.componentInstance.importCsv([file]);
-    expect(importCsv).toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.importing()).toBe(true);
-
-    pending.error({ status: 400 });
-    expect(fixture.componentInstance.importing()).toBe(false);
-    expect(toast).toHaveBeenCalledWith('Import failed', { warn: true });
-  });
 });
 
 describe('MenuItemDialogComponent', () => {

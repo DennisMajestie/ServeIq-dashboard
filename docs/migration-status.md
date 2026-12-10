@@ -379,3 +379,9 @@ Confirmed with the backend owner. Frontend must honour these; no backend changes
 
 origin/main gained 13 commits (2026-12-08/09: UI passes, `1419e73` error surfacing and in-flight guards, `b5fcfbc` backend-generated staff PINs, `224d240` inventory list race, `dedf00a` Active Tables KPI) in parallel with the 11b defect work above. 16 files conflicted. Resolution rules: origin/main wins for UI, markup and features (including the staff PIN flow and the inventory load fix); where both sides fixed the same defect, one guard mechanism is kept per action (the more complete one), errors show the backend message via `showApiErrorToast`, and guarded buttons carry both `[disabled]` and `[loading]`. No request, money, branch-scoping, polling or socket change from either side was altered.
 
+
+## Menu bulk add (2026-12-10, new feature, approved by the user)
+
+- New `/menu/bulk-add` screen (`create_menu`, lazy): CSV template download, upload, editable preview with per-row validation and duplicate checks, new categories/units created once, items created three at a time through the existing `createItem` request (same contract as Add Item), per-row result and Retry Failed. Optional columns: prep type, cost price, track stock, stock quantity, reorder level, barcode, image link.
+- Photos: per-row picker, an `image_url` column, or a batch drop matched to dishes by file name (unmatched photos are assigned from a list). A failed upload saves the item without its photo and says so.
+- **Removed (user decision 2026-12-10):** the Menu page's quick CSV upload. It posted to `/api/v1/menu/import`, while the backend documents `/api/v1/menu-items/import`, so it most likely failed in production; it also accepted only five columns and did not show which rows failed. `MenuApiService.importCsv` is left in the shared package, unused.

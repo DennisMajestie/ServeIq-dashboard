@@ -235,6 +235,29 @@ describe('MenuBulkAddComponent', () => {
       expect(page.counts().done).toBe(2);
     });
 
+    it('matches a batch of photos by dish name and lets the rest be assigned', () => {
+      const fixture = TestBed.createComponent(MenuBulkAddComponent);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.load(PHOTO_CSV);
+      const [zobo, chapman] = page.view();
+      const img = (name: string) => new File(['img'], name, { type: 'image/jpeg' });
+
+      page.onPhotoBatch([img('ZOBO.jpg'), img('IMG_2041.jpg'), new File(['x'], 'notes.txt')]);
+      fixture.detectChanges();
+
+      expect(page.photos().has(zobo.id)).toBe(true);
+      expect(page.loosePhotos().map((p) => p.file.name)).toEqual(['IMG_2041.jpg']);
+      expect(page.photoMessage()).toBe(
+        'Matched 1 of 2 photos. 1 need a dish chosen below. 1 skipped (not an image, or larger than 5 MB).',
+      );
+      expect(page.rowsWithoutPhoto().map((r) => r.id)).toEqual([chapman.id]);
+
+      page.assignLoose(page.loosePhotos()[0].key, String(chapman.id));
+      expect(page.photos().get(chapman.id)?.file.name).toBe('IMG_2041.jpg');
+      expect(page.loosePhotos()).toEqual([]);
+    });
+
     it('refuses non-image files', () => {
       const fixture = TestBed.createComponent(MenuBulkAddComponent);
       fixture.detectChanges();

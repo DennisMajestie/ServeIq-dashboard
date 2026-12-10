@@ -395,7 +395,6 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
     UiBadgeComponent,
     UiButtonComponent,
     UiEmptyStateComponent,
-    UiFileUploadComponent,
     UiIconComponent,
     UiSkeletonComponent,
   ],
@@ -430,17 +429,10 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
             <app-ui-icon name="list" [size]="16" /> List
           </button>
         </div>
-        <app-ui-file-upload
-          accept=".csv"
-          [disabled]="importing()"
-          (filesChange)="importCsv($event)"
-        />
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
           >Add to Inventory</app-ui-button
         >
-        <app-ui-button variant="secondary" (click)="goTo('/menu/bulk-add')"
-          >Bulk Add</app-ui-button
-        >
+        <app-ui-button variant="secondary" (click)="goTo('/menu/bulk-add')">Bulk Add</app-ui-button>
         <app-ui-button (click)="openAddModal()">Add Item</app-ui-button>
       </div>
     </div>
@@ -742,7 +734,6 @@ export class MenuManagementComponent implements OnInit {
   readonly apiUnits = signal<readonly string[]>([]);
   readonly togglingIds = signal<ReadonlySet<string>>(new Set());
   readonly deletingIds = signal<ReadonlySet<string>>(new Set());
-  readonly importing = signal(false);
 
   readonly categories = computed<readonly string[]>(() => {
     const set = new Set<string>(['All', ...DEFAULT_CATEGORIES, ...this.apiCategories()]);
@@ -856,22 +847,6 @@ export class MenuManagementComponent implements OnInit {
             error: (err) =>
               this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
           });
-      });
-  }
-
-  importCsv(files: readonly File[]): void {
-    const file = files[0];
-    if (!file || this.importing()) return;
-    this.importing.set(true);
-    this.menuApi
-      .importCsv(file)
-      .pipe(finalize(() => this.importing.set(false)))
-      .subscribe({
-        next: (result) => {
-          this.toasts.toast(`Imported ${result.imported} items. ${result.errors.length} errors.`);
-          this.loadMenu();
-        },
-        error: (err) => this.toasts.toast(showApiErrorToast(err, 'Import failed'), { warn: true }),
       });
   }
 }
