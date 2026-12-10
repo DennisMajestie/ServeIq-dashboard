@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuditEntry, InventoryApiService, showApiErrorToast } from '@ombria/shared';
 import { UiBadgeComponent, BadgeTone } from '../../../ui/badge.component';
+import { UiAlertComponent } from '../../../ui/alert.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
 import { UiSkeletonComponent } from '../../../ui/skeleton.component';
@@ -10,6 +11,7 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
 @Component({
   selector: 'app-inventory-audit',
   imports: [
+    UiAlertComponent,
     DatePipe,
     UiBadgeComponent,
     UiButtonComponent,
@@ -38,13 +40,18 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load the audit."
-          [message]="message + ' Use Refresh to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load the audit">
+        {{ message }}
+        <app-ui-button
+          alertAction
+          variant="secondary"
+          size="sm"
+          icon="refresh"
+          [loading]="isLoading()"
+          (click)="load()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     } @else {
       <section class="card">
         <div class="table-wrap">

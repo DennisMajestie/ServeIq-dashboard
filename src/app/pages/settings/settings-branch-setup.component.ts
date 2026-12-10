@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import { Branch, Business, COUNTRIES } from '@ombria/shared';
 import { DialogService } from '../../ui/dialog.service';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 
@@ -25,6 +26,7 @@ import { SettingsFormService } from './settings-form.service';
 @Component({
   selector: 'app-settings-branch-setup',
   imports: [
+    UiAlertComponent,
     UiButtonComponent,
     UiFormFieldComponent,
     UiIconComponent,
@@ -45,7 +47,9 @@ import { SettingsFormService } from './settings-form.service';
             >Copy</app-ui-button
           >
         </div>
-        <p class="set-notice">Share this code with your staff so they can log in to the waiter app.</p>
+        <app-ui-alert tone="info" compact
+          >Share this code with your staff so they can log in to the waiter app.</app-ui-alert
+        >
       </div>
 
       <div class="set-card">
@@ -65,7 +69,11 @@ import { SettingsFormService } from './settings-form.service';
             <app-ui-input id="set-profile-email" [value]="kds.profile()?.email || ''" readonly />
           </app-ui-form-field>
         </div>
-        <app-ui-button variant="brand" [disabled]="kds.saving()" [loading]="kds.saving()" (click)="saveProfile()"
+        <app-ui-button
+          variant="brand"
+          [disabled]="kds.saving()"
+          [loading]="kds.saving()"
+          (click)="saveProfile()"
           >Save Changes</app-ui-button
         >
       </div>
@@ -84,7 +92,9 @@ import { SettingsFormService } from './settings-form.service';
           />
         </app-ui-form-field>
         <app-ui-button variant="brand" (click)="setActiveBranch()">Set Active Branch</app-ui-button>
-        <p class="set-notice">Global identity changes take up to 5 minutes to propagate.</p>
+        <app-ui-alert tone="info" compact icon="clock"
+          >Global identity changes take up to 5 minutes to propagate.</app-ui-alert
+        >
       </div>
 
       <div class="set-card">
@@ -118,7 +128,10 @@ import { SettingsFormService } from './settings-form.service';
                 readonly
               />
             </app-ui-form-field>
-            <app-ui-button variant="brand" size="sm" (click)="kds.saveKdsDepartment(kdsDepartment())"
+            <app-ui-button
+              variant="brand"
+              size="sm"
+              (click)="kds.saveKdsDepartment(kdsDepartment())"
               >Save Default</app-ui-button
             >
           </div>
@@ -276,15 +289,6 @@ import { SettingsFormService } from './settings-form.service';
       border-radius: var(--r-sm);
       background: var(--brand-soft);
       color: var(--brand);
-    }
-    .set-notice {
-      margin: 0;
-      padding: 10px 12px;
-      border-radius: var(--r-sm);
-      background: var(--brand-soft);
-      color: var(--brand);
-      font-size: var(--fs-xs);
-      font-weight: 600;
     }
     .set-help {
       margin: -6px 0 4px;

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   BranchesApiService,
   DashboardStats,
@@ -15,6 +22,7 @@ import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -42,6 +50,7 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
 @Component({
   selector: 'app-premium-dashboard',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     UiBadgeComponent,
     UiButtonComponent,
@@ -67,9 +76,18 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       </header>
 
       @if (dataUnavailable()) {
-        <div class="unavailable-notice" role="status">
-          Unable to load live metrics. Please try again later.
-        </div>
+        <app-ui-alert tone="bad" title="Live metrics are unavailable">
+          The dashboard could not load its figures. Check your connection and try again.
+          <app-ui-button
+            alertAction
+            variant="secondary"
+            size="sm"
+            icon="refresh"
+            [loading]="isLoading()"
+            (click)="loadData()"
+            >Try Again</app-ui-button
+          >
+        </app-ui-alert>
       }
 
       @if (isLoading()) {
@@ -118,7 +136,14 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
             <span class="card-label">Avg Turnaround</span>
             <div class="turnaround-ring">
               <svg viewBox="0 0 96 96" class="ring-svg" aria-hidden="true">
-                <circle cx="48" cy="48" r="40" fill="transparent" stroke="var(--line)" stroke-width="8" />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  fill="transparent"
+                  stroke="var(--line)"
+                  stroke-width="8"
+                />
                 <circle
                   cx="48"
                   cy="48"
@@ -202,10 +227,7 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
                 @if (av.isMore) {
                   <div class="avatar-item avatar-item--more">{{ av.initial }}</div>
                 } @else {
-                  <div
-                    class="avatar-item"
-                    [style.background]="'var(' + av.colorToken + ')'"
-                  >
+                  <div class="avatar-item" [style.background]="'var(' + av.colorToken + ')'">
                     {{ av.initial }}
                   </div>
                 }
@@ -269,13 +291,6 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
     }
     .status-dot.is-active {
       background: var(--good);
-    }
-    .unavailable-notice {
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      background: var(--warn-soft);
-      color: var(--warn);
-      font-weight: 600;
     }
     .bento-grid {
       display: grid;
@@ -536,7 +551,7 @@ export class PremiumDashboardComponent implements OnInit {
     this.loadData();
   }
 
-  private loadData(): void {
+  protected loadData(): void {
     const today = new Date().toISOString().split('T')[0];
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);

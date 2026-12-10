@@ -157,7 +157,7 @@ describe('PremiumDashboardComponent', () => {
 
     expect(fixture.componentInstance.dataUnavailable()).toBe(true);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Unable to load live metrics');
+    expect(text).toContain('Live metrics are unavailable');
     expect(text).not.toContain('₦1.2M');
     expect(text).not.toContain('#TX_8829');
 

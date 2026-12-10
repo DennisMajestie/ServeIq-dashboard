@@ -188,7 +188,7 @@ describe('TablesManagementComponent', () => {
 
     expect(fixture.componentInstance.loadError()).toBe('Tables service down');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load tables.');
+    expect(text).toContain('Could not load tables');
     expect(text).toContain('Tables service down');
     expect(text).not.toContain('No tables yet');
     expect(toastSpy).toHaveBeenCalledWith('Waiters unavailable', { warn: true });

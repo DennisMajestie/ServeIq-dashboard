@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RiderPendingPayout, RidersApiService, showApiErrorToast } from '@ombria/shared';
 import { MoneyComponent } from '../../ui/money.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -16,6 +17,7 @@ import {
 @Component({
   selector: 'app-rider-payouts',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     UiBadgeComponent,
     UiButtonComponent,
@@ -48,13 +50,18 @@ import {
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load pending payouts."
-          [message]="message + ' Use Refresh to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load pending payouts">
+        {{ message }}
+        <app-ui-button
+          alertAction
+          variant="secondary"
+          size="sm"
+          icon="refresh"
+          [loading]="isLoading()"
+          (click)="load()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     } @else if (pending().length === 0) {
       <section class="card">
         <app-ui-empty-state

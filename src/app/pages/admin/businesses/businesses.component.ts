@@ -18,6 +18,7 @@ import {
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../../ui/badge.component';
+import { UiAlertComponent } from '../../../ui/alert.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { DialogService } from '../../../ui/dialog.service';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
@@ -35,13 +36,19 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
 
 @Component({
   selector: 'app-admin-businesses',
-  imports: [UiBadgeComponent, UiButtonComponent, UiEmptyStateComponent, UiSkeletonComponent],
+  imports: [
+    UiAlertComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiEmptyStateComponent,
+    UiSkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (impersonatingId()) {
-      <div class="impersonate-banner" role="status">
+      <app-ui-alert class="impersonate-alert" tone="brand" icon="eye" role="status">
         Opening <strong>{{ impersonatingId() }}</strong> dashboard…
-      </div>
+      </app-ui-alert>
     }
 
     <div class="biz-page">
@@ -201,12 +208,7 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     .table-head h2 {
       margin: 0;
     }
-    .impersonate-banner {
-      padding: 12px 16px;
-      border-radius: var(--r-md);
-      background: var(--accent-soft);
-      color: var(--ink);
-      border: 1px solid var(--accent);
+    .impersonate-alert {
       margin-bottom: 12px;
     }
     .stats-grid {

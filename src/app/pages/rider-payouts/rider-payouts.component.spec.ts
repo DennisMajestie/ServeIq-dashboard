@@ -168,7 +168,7 @@ describe('RiderPayoutsComponent', () => {
 
     expect(fixture.componentInstance.loadError()).toBe('Payouts service down');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load pending payouts.');
+    expect(text).toContain('Could not load pending payouts');
     expect(text).toContain('Payouts service down');
     expect(text).not.toContain('No pending payouts');
 

@@ -24,6 +24,7 @@ import {
 import { Observable, catchError, finalize, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiCheckboxComponent } from '../../ui/checkbox.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -195,6 +196,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
 @Component({
   selector: 'app-table-management',
   imports: [
+    UiAlertComponent,
     UiBadgeComponent,
     UiButtonComponent,
     UiEmptyStateComponent,
@@ -240,13 +242,9 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load tables."
-          [message]="message + ' Refresh the page to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load tables">
+        {{ message }} Refresh the page to try again.
+      </app-ui-alert>
     } @else {
       <div class="tbl-overview">
         <section class="card tbl-hall">

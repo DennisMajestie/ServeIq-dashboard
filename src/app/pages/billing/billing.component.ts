@@ -19,6 +19,7 @@ import { finalize } from 'rxjs';
 import { SubscriptionService } from '../../core/subscription.service';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -28,6 +29,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 @Component({
   selector: 'app-billing',
   imports: [
+    UiAlertComponent,
     DatePipe,
     TitleCasePipe,
     MoneyComponent,
@@ -44,13 +46,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       </header>
 
       @if (restrictionReason()) {
-        <div class="card restriction-alert" role="alert">
-          <strong>Subscription action required</strong>
-          <p>{{ restrictionReason() }}</p>
+        <app-ui-alert tone="bad" icon="card" title="Subscription action required">
+          {{ restrictionReason() }}
           @if (suggestedAction()) {
-            <p class="muted">Suggested action: {{ suggestedAction() }}</p>
+            <span class="restriction-hint">Suggested action: {{ suggestedAction() }}</span>
           }
-        </div>
+        </app-ui-alert>
       }
 
       @if (subService.loading()) {
@@ -69,11 +70,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             </div>
 
             @if (isOverdue()) {
-              <div class="overdue-alert" role="alert">
+              <app-ui-alert tone="warn" icon="clock" title="Renewal overdue" role="alert" compact>
                 Your renewal date ({{ sub.currentPeriodEnd | date: 'mediumDate' }}) has passed and
                 payment may have failed. Retry payment now to keep using ServeIQ without
                 interruption.
-              </div>
+              </app-ui-alert>
             }
 
             <dl class="sub-details">
@@ -252,20 +253,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       gap: 12px;
       flex-wrap: wrap;
     }
-    .overdue-alert,
-    .restriction-alert {
-      padding: 12px 14px;
-      border-radius: var(--r-sm);
-      background: var(--warn-soft);
-      color: var(--warn);
-      font-weight: 500;
-    }
-    .restriction-alert {
-      display: grid;
-      gap: 6px;
-    }
-    .restriction-alert p {
-      margin: 0;
+    .restriction-hint {
+      display: block;
+      margin-top: 4px;
     }
     .sub-details {
       display: grid;

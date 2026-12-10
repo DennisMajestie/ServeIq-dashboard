@@ -31,6 +31,7 @@ import { BranchContextService } from '../../../core/branch-context.service';
 import { downloadCsv } from '../../../core/csv-export';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
+import { UiAlertComponent } from '../../../ui/alert.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { UiFileUploadComponent } from '../../../ui/file-upload.component';
 import { MoneyComponent } from '../../../ui/money.component';
@@ -82,7 +83,13 @@ interface LoosePhoto extends RowPhoto {
 
 @Component({
   selector: 'app-menu-bulk-add',
-  imports: [MoneyComponent, UiBadgeComponent, UiButtonComponent, UiFileUploadComponent],
+  imports: [
+    UiAlertComponent,
+    MoneyComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiFileUploadComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="phead">
@@ -148,7 +155,7 @@ interface LoosePhoto extends RowPhoto {
     </section>
 
     @for (problem of fileProblems(); track problem) {
-      <p class="bulk-notice" role="alert">{{ problem }}</p>
+      <app-ui-alert class="bulk-alert" tone="bad">{{ problem }}</app-ui-alert>
     }
 
     @if (rows().length && !running()) {
@@ -410,13 +417,8 @@ interface LoosePhoto extends RowPhoto {
     .bulk-guide dd {
       margin: 0;
     }
-    .bulk-notice {
+    .bulk-alert {
       margin: 0 0 var(--gap);
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      background: var(--bad-soft);
-      color: var(--bad);
-      font-weight: 600;
     }
     .bulk-head {
       flex-wrap: wrap;

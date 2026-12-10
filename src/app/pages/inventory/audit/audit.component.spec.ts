@@ -66,7 +66,25 @@ describe('AuditComponent', () => {
     expect(fixture.componentInstance.entries()).toEqual([]);
     expect(fixture.componentInstance.loadError()).toBe('Audit down.');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load the audit.');
+    expect(text).toContain('Could not load the audit');
     expect(text).not.toContain('No audit records');
+  });
+
+  it('retries from the alert after a failure, then shows the entries', () => {
+    const api = TestBed.inject(InventoryApiService);
+    const audit = vi
+      .spyOn(api, 'getAudit')
+      .mockReturnValueOnce(throwError(() => ({ serverMessage: 'Audit down.' })))
+      .mockReturnValue(of([entry]));
+    const fixture = TestBed.createComponent(AuditComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const retry = el.querySelector('app-ui-alert [alertAction]') as HTMLElement;
+    expect(retry.textContent).toContain('Try Again');
+    retry.click();
+    fixture.detectChanges();
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.loadError()).toBeNull();
+    expect(el.querySelector('app-ui-alert')).toBeNull();
   });
 });

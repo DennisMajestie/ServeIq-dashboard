@@ -20,6 +20,7 @@ import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { downloadCsv } from '../../core/csv-export';
 import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiDateComponent } from '../../ui/date.component';
@@ -70,6 +71,7 @@ const HOUR_LABELS = [
 @Component({
   selector: 'app-analytics',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     RouterLink,
     UiBadgeComponent,
@@ -92,14 +94,19 @@ const HOUR_LABELS = [
     </div>
 
     @if (dataUnavailable()) {
-      <div class="an-notice" role="status">
-        Unable to load live data for this period. Try a different date range or refresh.
-      </div>
+      <app-ui-alert class="an-alert" tone="bad" title="Live data is unavailable">
+        Unable to load live data for this period. Try a different date range or try again.
+        <app-ui-button alertAction variant="secondary" size="sm" icon="refresh" (click)="loadAll()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     } @else if (failedParts().length) {
-      <div class="an-notice" role="status">
-        Some figures could not be loaded ({{ failedParts().join(', ') }}). They are shown as
-        empty below. Refresh to try again.
-      </div>
+      <app-ui-alert class="an-alert" tone="warn" title="Some figures are missing">
+        Could not load {{ failedParts().join(', ') }}. They are shown as empty below.
+        <app-ui-button alertAction variant="secondary" size="sm" icon="refresh" (click)="loadAll()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     }
 
     <section class="an-toolbar card">
@@ -234,14 +241,8 @@ const HOUR_LABELS = [
     }
   `,
   styles: `
-    .an-notice {
+    .an-alert {
       margin-bottom: 14px;
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      background: var(--warn-soft);
-      color: var(--warn);
-      font-size: var(--fs-md);
-      font-weight: 600;
     }
     .an-toolbar {
       display: flex;

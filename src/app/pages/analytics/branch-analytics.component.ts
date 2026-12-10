@@ -22,6 +22,7 @@ import { ToastService } from '../../core/toast.service';
 import { downloadCsv } from '../../core/csv-export';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiDateComponent } from '../../ui/date.component';
@@ -62,6 +63,7 @@ const RANGE_OPTIONS: readonly UiOption[] = [
 @Component({
   selector: 'app-branch-analytics',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     UiBadgeComponent,
     UiButtonComponent,
@@ -105,17 +107,19 @@ const RANGE_OPTIONS: readonly UiOption[] = [
     </section>
 
     @if (branches().length > 1) {
-      <div class="ba-notice" role="note">
-        Revenue, orders, average ticket, active tables and open tabs are business-wide totals,
-        not per branch, so they read the same for every branch. Only table turnover is measured
-        per branch.
-      </div>
+      <app-ui-alert class="ba-alert" tone="info" role="note" title="Most figures are business-wide">
+        Revenue, orders, average ticket, active tables and open tabs are business-wide totals, not
+        per branch, so they read the same for every branch. Only table turnover is measured per
+        branch.
+      </app-ui-alert>
     }
     @if (failedParts().length) {
-      <div class="ba-notice" role="status">
-        Some figures could not be loaded ({{ failedParts().join(', ') }}). They are shown as
-        zero below. Refresh to try again.
-      </div>
+      <app-ui-alert class="ba-alert" tone="warn" title="Some figures are missing">
+        Could not load {{ failedParts().join(', ') }}. They are shown as zero below.
+        <app-ui-button alertAction variant="secondary" size="sm" icon="refresh" (click)="loadAll()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     }
 
     @if (isLoading()) {
@@ -394,14 +398,8 @@ const RANGE_OPTIONS: readonly UiOption[] = [
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-    .ba-notice {
+    .ba-alert {
       margin-bottom: 14px;
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      background: var(--warn-soft);
-      color: var(--warn);
-      font-size: var(--fs-md);
-      font-weight: 600;
     }
     @media (max-width: 640px) {
       .metrics-grid,

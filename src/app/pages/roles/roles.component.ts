@@ -11,18 +11,18 @@ import { finalize } from 'rxjs';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiCheckboxComponent } from '../../ui/checkbox.component';
-import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
 @Component({
   selector: 'app-roles',
   imports: [
+    UiAlertComponent,
     UiBadgeComponent,
     UiButtonComponent,
     UiCheckboxComponent,
-    UiEmptyStateComponent,
     UiSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,13 +41,18 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load roles."
-          [message]="message + ' Reload the page to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load roles">
+        {{ message }}
+        <app-ui-button
+          alertAction
+          variant="secondary"
+          size="sm"
+          icon="refresh"
+          [loading]="isLoading()"
+          (click)="loadData()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     } @else {
       <div class="rol-grid">
         <aside class="card rol-roles">

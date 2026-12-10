@@ -179,6 +179,6 @@ describe('AnalyticsComponent', () => {
     expect(fixture.componentInstance.failedParts()).toEqual(['sales']);
     expect(toast).toHaveBeenCalledWith('Sales unavailable', { warn: true });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Some figures could not be loaded (sales)');
+    expect(text).toContain('Could not load sales');
   });
 });

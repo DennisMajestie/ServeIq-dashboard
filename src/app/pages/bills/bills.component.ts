@@ -24,6 +24,7 @@ import {
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent, BadgeTone } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -69,6 +70,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
 @Component({
   selector: 'app-bills',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     UiBadgeComponent,
     UiButtonComponent,
@@ -181,13 +183,9 @@ const SORT_OPTIONS: readonly UiOption[] = [
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load bills."
-          [message]="message + ' Refresh the page to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load bills">
+        {{ message }} Refresh the page to try again.
+      </app-ui-alert>
     } @else {
       <section class="card">
         <div class="table-scroll">

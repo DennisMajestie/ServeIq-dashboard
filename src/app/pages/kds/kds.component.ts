@@ -24,6 +24,7 @@ import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
@@ -118,7 +119,13 @@ interface DoneItem {
 
 @Component({
   selector: 'app-kds',
-  imports: [UiBadgeComponent, UiButtonComponent, UiEmptyStateComponent, UiSkeletonComponent],
+  imports: [
+    UiAlertComponent,
+    UiBadgeComponent,
+    UiButtonComponent,
+    UiEmptyStateComponent,
+    UiSkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="phead">
@@ -138,7 +145,9 @@ interface DoneItem {
     </div>
 
     @if (!kdsEnabled()) {
-      <section class="card kds-banner">Kitchen display is disabled for this branch.</section>
+      <app-ui-alert tone="warn" icon="ban" title="Kitchen display is off">
+        Kitchen display is disabled for this branch.
+      </app-ui-alert>
     }
 
     <section class="card kds-crew">
@@ -267,10 +276,6 @@ interface DoneItem {
       display: flex;
       gap: 12px;
       flex-wrap: wrap;
-    }
-    .kds-banner {
-      color: var(--warn);
-      font-size: var(--fs-sm);
     }
     .kds-crew {
       display: flex;

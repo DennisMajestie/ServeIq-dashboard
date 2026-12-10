@@ -28,6 +28,8 @@ import { interval } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
+import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { IconName, UiIconComponent } from '../../ui/icon.component';
@@ -37,6 +39,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 @Component({
   selector: 'app-dashboard',
   imports: [
+    UiAlertComponent,
+    UiButtonComponent,
     DatePipe,
     RouterLink,
     MoneyComponent,
@@ -285,16 +289,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             @if (needsAttention().length > 0) {
               <div class="attention-list">
                 @for (item of needsAttention(); track item.label) {
-                  <div class="attention-alert">
-                    <span class="attention-alert__mark" aria-hidden="true">
-                      <app-ui-icon [name]="item.icon" [size]="20" />
-                    </span>
-                    <span class="attention-alert__text">
-                      <strong>{{ item.label }}</strong>
-                      <small>{{ item.sub }}</small>
-                    </span>
-                    <a class="attention-alert__action" [routerLink]="item.route">View</a>
-                  </div>
+                  <app-ui-alert [icon]="item.icon" [title]="item.label">
+                    {{ item.sub }}
+                    <app-ui-button alertAction variant="brand" size="sm" [routerLink]="item.route"
+                      >View</app-ui-button
+                    >
+                  </app-ui-alert>
                 }
               </div>
             } @else {
@@ -391,57 +391,6 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: grid;
       gap: 8px;
     }
-    .attention-alert {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 14px 16px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: var(--card-2);
-    }
-    .attention-alert__mark {
-      width: 42px;
-      height: 42px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border: 2px solid var(--brand);
-      border-radius: var(--r-full);
-      color: var(--brand);
-      background: var(--brand-soft);
-    }
-    .attention-alert__text {
-      display: grid;
-      gap: 4px;
-      flex: 1;
-      min-width: 0;
-    }
-    .attention-alert__text strong {
-      font-size: var(--fs-md);
-      color: var(--ink);
-    }
-    .attention-alert__text small {
-      font-size: var(--fs-xs);
-      color: var(--muted);
-    }
-    .attention-alert__action {
-      flex: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 8px 16px;
-      border-radius: var(--r-full);
-      background: var(--brand-soft);
-      color: var(--brand);
-      font-size: var(--fs-sm);
-      font-weight: 700;
-      text-decoration: none;
-    }
-    .attention-alert__action:hover {
-      background: var(--brand);
-      color: var(--brand-ink);
-    }
     .order-row,
     .attention-row {
       display: flex;
@@ -529,9 +478,7 @@ export class DashboardComponent implements OnInit {
   );
   readonly roleLabel = computed(() => {
     const role = this.currentUser()?.role || '';
-    return role
-      .replaceAll('_', ' ')
-      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    return role.replaceAll('_', ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
   });
   readonly peakHours = signal<PeakHoursEntry[]>([]);
   readonly tableVelocity = signal<TableVelocityEntry[]>([]);
@@ -775,7 +722,9 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (entries) => this.tableVelocity.set(entries || []),
         error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to load table velocity.'), { warn: true }),
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load table velocity.'), {
+            warn: true,
+          }),
       });
   }
 
@@ -786,7 +735,9 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (entries) => this.peakEfficiency.set(entries || []),
         error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak efficiency.'), { warn: true }),
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak efficiency.'), {
+            warn: true,
+          }),
       });
   }
 

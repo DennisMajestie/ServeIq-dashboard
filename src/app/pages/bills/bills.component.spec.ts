@@ -177,7 +177,7 @@ describe('BillsComponent', () => {
     expect(fixture.componentInstance.allBills()).toEqual([]);
     expect(fixture.componentInstance.loadError()).toBe('Tabs service down');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load bills.');
+    expect(text).toContain('Could not load bills');
     expect(text).toContain('Tabs service down');
     expect(text).not.toContain('No bills found.');
   });

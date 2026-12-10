@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { RouterLink } from '@angular/router';
 import { DailyTallyReport, InventoryApiService, showApiErrorToast } from '@ombria/shared';
 import { UiBadgeComponent } from '../../ui/badge.component';
+import { UiAlertComponent } from '../../ui/alert.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDateComponent } from '../../ui/date.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -11,6 +12,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 @Component({
   selector: 'app-daily-tally',
   imports: [
+    UiAlertComponent,
     MoneyComponent,
     RouterLink,
     UiBadgeComponent,
@@ -140,13 +142,18 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         }
       </section>
     } @else if (loadError(); as message) {
-      <section class="card" role="alert">
-        <app-ui-empty-state
-          icon="info"
-          title="Could not load the tally for this date."
-          [message]="message + ' Use Refresh to try again.'"
-        />
-      </section>
+      <app-ui-alert tone="bad" title="Could not load the tally for this date">
+        {{ message }}
+        <app-ui-button
+          alertAction
+          variant="secondary"
+          size="sm"
+          icon="refresh"
+          [loading]="isLoading()"
+          (click)="loadTally()"
+          >Try Again</app-ui-button
+        >
+      </app-ui-alert>
     } @else {
       <section class="card">
         <app-ui-empty-state icon="clock" title="No data for this date." />
