@@ -56,13 +56,20 @@ export class DialogService {
       [attr.aria-label]="data.title"
       cdkTrapFocus
     >
+      <div
+        class="confirm__mark"
+        [class.confirm__mark--danger]="data.tone === 'danger'"
+        aria-hidden="true"
+      >
+        ?
+      </div>
       <h2>{{ data.title }}</h2>
       <p>{{ data.message }}</p>
       <div class="ui-dialog__actions">
         <app-ui-button variant="secondary" (click)="close(false)">{{
           data.cancelLabel ?? 'Cancel'
         }}</app-ui-button>
-        <app-ui-button [variant]="data.tone ?? 'primary'" (click)="close(true)">{{
+        <app-ui-button [variant]="data.tone === 'danger' ? 'danger' : 'brand'" (click)="close(true)">{{
           data.confirmLabel ?? 'Confirm'
         }}</app-ui-button>
       </div>
@@ -70,22 +77,46 @@ export class DialogService {
   `,
   styles: `
     .ui-dialog {
-      min-width: 280px;
+      min-width: 300px;
+      display: grid;
+      justify-items: center;
+      text-align: center;
+      padding: 8px 4px 4px;
+    }
+    .confirm__mark {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 3px solid var(--brand);
+      border-radius: var(--r-full);
+      color: var(--brand);
+      font-size: 40px;
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: 16px;
+    }
+    .confirm__mark--danger {
+      border-color: var(--bad);
+      color: var(--bad);
     }
     h2 {
       margin: 0;
       font-size: var(--fs-xl);
+      font-weight: 700;
       color: var(--ink);
     }
     p {
-      margin: 0;
+      margin: 8px 0 0;
       color: var(--muted);
+      font-size: var(--fs-md);
     }
     .ui-dialog__actions {
       display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 8px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 22px;
     }
   `,
 })

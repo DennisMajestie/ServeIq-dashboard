@@ -51,7 +51,11 @@ const PROVIDERS: readonly UiOption[] = [
       </app-ui-form-field>
       <div dialog-actions class="rp-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button [disabled]="actions.processing()" (click)="confirm()">
+        <app-ui-button
+          [disabled]="actions.processing()"
+          [loading]="actions.processing()"
+          (click)="confirm()"
+        >
           {{ actions.processing() ? 'Processing...' : 'Process Payout' }}
         </app-ui-button>
       </div>

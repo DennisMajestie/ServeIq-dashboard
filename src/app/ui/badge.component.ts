@@ -19,7 +19,7 @@ export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
       gap: 6px;
       height: 24px;
       padding: 0 9px;
-      border-radius: var(--r-sm);
+      border-radius: var(--r-full);
       font-size: var(--fs-xs);
       font-weight: 600;
       background: var(--well);
@@ -30,20 +30,37 @@ export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
       height: 6px;
       border-radius: 50%;
       background: currentColor;
+      animation: ui-badge-pulse 2s ease-in-out infinite;
     }
-    .ui-badge--good {
+    @keyframes ui-badge-pulse {
+      0%,
+      100% {
+        opacity: 0.45;
+        box-shadow: 0 0 0 0 currentColor;
+      }
+      50% {
+        opacity: 1;
+        box-shadow: 0 0 0 3px color-mix(in oklab, currentColor 20%, transparent);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ui-badge__dot {
+        animation: none;
+      }
+    }
+    :host(.ui-badge--good) {
       background: var(--good-soft);
       color: var(--good);
     }
-    .ui-badge--warn {
+    :host(.ui-badge--warn) {
       background: var(--warn-soft);
       color: var(--warn);
     }
-    .ui-badge--bad {
+    :host(.ui-badge--bad) {
       background: var(--bad-soft);
       color: var(--bad);
     }
-    .ui-badge--info {
+    :host(.ui-badge--info) {
       background: var(--info-soft);
       color: var(--info);
     }

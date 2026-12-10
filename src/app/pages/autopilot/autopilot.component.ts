@@ -121,6 +121,7 @@ export interface AutopilotChatMessage {
               variant="secondary"
               size="sm"
               [disabled]="aiLoading()"
+              [loading]="aiLoading()"
               (click)="analyzeApi()"
             >
               {{ aiLoading() ? 'Analyzing...' : 'Run Analysis' }}

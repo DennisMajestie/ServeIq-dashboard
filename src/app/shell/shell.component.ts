@@ -1,13 +1,17 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   HostListener,
+  OnDestroy,
   OnInit,
   computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -16,6 +20,7 @@ import { interval } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { BranchContextService } from '../core/branch-context.service';
 import { FinderComponent } from '../core/finder.component';
+import { MotionService } from '../core/motion.service';
 import {
   NavContext,
   getMobileTabsForContext,
@@ -56,9 +61,11 @@ export interface ShellProfile {
   styleUrl: './shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ShellComponent implements OnInit {
+export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly motion = inject(MotionService);
   private readonly authService = inject(AuthService);
   private readonly userApi = inject(UserApiService);
   private readonly notificationsApi = inject(NotificationsApiService);
@@ -69,12 +76,15 @@ export class ShellComponent implements OnInit {
   readonly theme = inject(ThemeService);
   readonly ui = inject(UiService);
 
+  private readonly mainView = viewChild<ElementRef<HTMLElement>>('mainView');
+
   readonly activeId = signal('dashboard');
   readonly title = signal('Dashboard');
   readonly rail = signal(false);
   readonly mobileNavOpen = signal(false);
   readonly impersLoading = signal(false);
   readonly hasNotifications = signal(false);
+  readonly unreadCount = signal(0);
   readonly notifLoading = signal(true);
   readonly profile = signal<ShellProfile>({
     fullName: 'Admin',
@@ -157,7 +167,22 @@ export class ShellComponent implements OnInit {
         this.updateRouteMeta(event.urlAfterRedirects);
         this.ui.closePopovers();
         this.mobileNavOpen.set(false);
+        this.playPageMotion();
       });
+  }
+
+  ngAfterViewInit(): void {
+    this.motion.intro(this.host.nativeElement);
+    this.playPageMotion();
+  }
+
+  ngOnDestroy(): void {
+    this.motion.destroy();
+  }
+
+  private playPageMotion(): void {
+    const main = this.mainView()?.nativeElement;
+    if (main) this.motion.entrance(main);
   }
 
   ngOnInit(): void {
@@ -237,9 +262,9 @@ export class ShellComponent implements OnInit {
     const confirmed = await this.dialogs.confirm({
       title: 'Logout?',
       message: 'You will be redirected to the login screen.',
-      confirmLabel: 'Yes, logout',
-      cancelLabel: 'Cancel',
-      tone: 'danger',
+        confirmLabel: 'Yes, logout',
+        cancelLabel: 'Cancel',
+        tone: 'primary',
     });
     if (confirmed) {
       this.authService.logout();
@@ -285,10 +310,12 @@ export class ShellComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
-          const hasUnread =
-            Array.isArray(data) &&
-            data.some((n) => !(n.isRead ?? (n as unknown as { is_read?: boolean }).is_read));
-          this.hasNotifications.set(hasUnread);
+          const rows = Array.isArray(data) ? data : [];
+          const unread = rows.filter(
+            (n) => !(n.isRead ?? (n as unknown as { is_read?: boolean }).is_read),
+          ).length;
+          this.unreadCount.set(unread);
+          this.hasNotifications.set(unread > 0);
           this.notifLoading.set(false);
         },
         error: () => {

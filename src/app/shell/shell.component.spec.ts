@@ -142,6 +142,7 @@ describe('ShellComponent', () => {
     expect(host.querySelector('app-feedback-widget')).toBeTruthy();
     expect(host.querySelector('router-outlet')).toBeTruthy();
     expect(host.querySelector('.ibtn__badge')).toBeTruthy();
+    expect(host.querySelector('app-sidebar .side__count--notify')?.textContent?.trim()).toBe('1');
 
     const before = fixture.componentInstance.rail();
     fixture.componentInstance.toggleRail();

@@ -185,6 +185,7 @@ export class DepartmentDialogComponent {
         [loading]="isLoading()"
         [error]="loadError()"
         [actions]="rowActions"
+        [busyRowIds]="deletingIds()"
         emptyTitle="No Departments Yet"
         emptyMessage="Create departments like Kitchen, Bar, Grill to assign orders during approval."
         (rowActionItem)="onRowAction($event)"
@@ -197,7 +198,7 @@ export class DepartmentsComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
-  private readonly deletingIds = new Set<string>();
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set<string>());
 
   readonly departments = signal<Department[]>([]);
   readonly isLoading = signal(true);
@@ -287,7 +288,7 @@ export class DepartmentsComponent implements OnInit {
 
   async deleteDepartment(dept: Department): Promise<void> {
     // Guard against concurrent deletes for the same row (double-click / double confirm).
-    if (this.deletingIds.has(dept.id)) return;
+    if (this.deletingIds().has(dept.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Department',
       message: `Are you sure you want to delete "${dept.name}"? This cannot be undone.`,
@@ -296,17 +297,25 @@ export class DepartmentsComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
-    if (this.deletingIds.has(dept.id)) return;
-    this.deletingIds.add(dept.id);
+    if (this.deletingIds().has(dept.id)) return;
+    this.deletingIds.update((set) => new Set(set).add(dept.id));
 
     this.departmentsApi.remove(dept.id).subscribe({
       next: () => {
         this.departments.set(this.departments().filter((d) => d.id !== dept.id));
-        this.deletingIds.delete(dept.id);
+        this.deletingIds.update((set) => {
+          const next = new Set(set);
+          next.delete(dept.id);
+          return next;
+        });
         this.toasts.toast('Department Deleted');
       },
       error: () => {
-        this.deletingIds.delete(dept.id);
+        this.deletingIds.update((set) => {
+          const next = new Set(set);
+          next.delete(dept.id);
+          return next;
+        });
         this.toasts.toast('Delete Failed', { warn: true });
       },
     });

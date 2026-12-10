@@ -49,7 +49,7 @@ describe('StaffComponent', () => {
     const api = TestBed.inject(UserApiService);
     const list = vi.spyOn(api, 'listStaff').mockReturnValue(of([user]));
     const create = vi.spyOn(api, 'createWaiter').mockReturnValue(of(user));
-    const pin = vi.spyOn(api, 'resetStaffPin').mockReturnValue(of(void 0));
+    const pin = vi.spyOn(api, 'resetStaffPin').mockReturnValue(of({ pin: '4821' }));
     return { api, list, create, pin };
   }
 
@@ -74,64 +74,54 @@ describe('StaffComponent', () => {
     expect(open).toHaveBeenCalledWith(StaffDialogComponent, { user: null });
   });
 
-  it('sends the PIN the manager entered in the reset confirmation, never a hardcoded value', () => {
+  it('shows the backend-generated PIN after a confirmed reset', async () => {
     const api = stubApi();
     const dialogs = TestBed.inject(DialogService);
-    const open = vi
-      .spyOn(dialogs, 'open')
-      .mockImplementation(((component: unknown) =>
-        component === StaffResetPinDialogComponent
-          ? { closed: of('4821') }
-          : { closed: of(undefined) }) as any);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as any);
     const fixture = TestBed.createComponent(StaffComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.resetPin(user);
+    await Promise.resolve();
+    await Promise.resolve();
 
-    expect(open).toHaveBeenCalledWith(
-      StaffResetPinDialogComponent,
-      expect.objectContaining({ title: 'Reset PIN?', confirmLabel: 'Reset PIN' }),
-    );
-    expect(api.pin).toHaveBeenCalledWith('u-1', '4821');
-    expect(api.pin).not.toHaveBeenCalledWith('u-1', '1234');
+    expect(api.pin).toHaveBeenCalledWith('u-1', '');
     expect(open).toHaveBeenCalledWith(StaffPinDialogComponent, { pin: '4821' });
+    expect(fixture.componentInstance.staff()[0].pin).toBe('4821');
   });
 
-  it('does not reset the PIN when the confirmation is cancelled', () => {
+  it('does not reset the PIN when the confirmation is cancelled', async () => {
     const api = stubApi();
     const dialogs = TestBed.inject(DialogService);
-    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as any);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
     const fixture = TestBed.createComponent(StaffComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.resetPin(user);
+    await Promise.resolve();
+
     expect(api.pin).not.toHaveBeenCalled();
   });
 
-  it('asks for the new PIN after deactivation instead of using a fixed value', async () => {
+  it('generates a new PIN after deactivation instead of using a fixed value', async () => {
     const api = stubApi();
+    api.pin.mockReturnValue(of({ pin: '0902' }));
     vi.spyOn(api.api, 'deactivateUser').mockReturnValue(of({ ...user, isActive: false }));
     const dialogs = TestBed.inject(DialogService);
     vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
-    const open = vi
-      .spyOn(dialogs, 'open')
-      .mockImplementation(((component: unknown) =>
-        component === StaffResetPinDialogComponent
-          ? { closed: of('0902') }
-          : { closed: of(undefined) }) as any);
+    const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as any);
     const fixture = TestBed.createComponent(StaffComponent);
     fixture.detectChanges();
 
     fixture.componentInstance.deactivateWaiter(user);
     await Promise.resolve();
     await Promise.resolve();
+    await Promise.resolve();
 
-    expect(dialogs.confirm).toHaveBeenCalledTimes(1);
-    expect(open).toHaveBeenCalledWith(
-      StaffResetPinDialogComponent,
-      expect.objectContaining({ title: 'Reset PIN?' }),
-    );
-    expect(api.pin).toHaveBeenCalledWith('u-1', '0902');
+    expect(dialogs.confirm).toHaveBeenCalledTimes(2);
+    expect(api.pin).toHaveBeenCalledWith('u-1', '');
+    expect(open).toHaveBeenCalledWith(StaffPinDialogComponent, { pin: '0902' });
   });
 
   it('accepts only exactly four digits as a PIN', () => {
@@ -220,6 +210,7 @@ describe('StaffComponent', () => {
     const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     comp.resetPin(user);
+    await flush();
     expect(toastSpy).toHaveBeenCalledWith('PIN already in use', { warn: true });
     comp.deactivateWaiter(user);
     await flush();
@@ -264,22 +255,30 @@ describe('StaffComponent', () => {
     expect(comp.staff()).toEqual([]);
   });
 
-  it('blocks a second PIN reset while the first is in flight (#42)', () => {
+  it('blocks a second PIN reset while the first is in flight (#42)', async () => {
     const api = stubApi();
-    const pending = new Subject<void>();
-    api.pin.mockReturnValue(pending as any);
+    const pending = new Subject<{ pin?: string }>();
+    api.pin.mockReturnValue(pending);
     const dialogs = TestBed.inject(DialogService);
-    const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of('4821') } as any);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as any);
     const fixture = TestBed.createComponent(StaffComponent);
     fixture.detectChanges();
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     fixture.componentInstance.resetPin(user);
     fixture.componentInstance.resetPin(user);
+    await flush();
     expect(api.pin).toHaveBeenCalledTimes(1);
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.busyIds().has('u-1')).toBe(true);
+    fixture.componentInstance.resetPin(user);
+    await flush();
+    expect(api.pin).toHaveBeenCalledTimes(1);
 
-    pending.next();
+    pending.next({ pin: '4821' });
     pending.complete();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith(StaffPinDialogComponent, { pin: '4821' });
     expect(fixture.componentInstance.busyIds().has('u-1')).toBe(false);
   });
 
@@ -298,7 +297,10 @@ describe('StaffComponent', () => {
 
     dialog.submit(new Event('submit'));
 
-    expect(toastSpy).toHaveBeenCalledWith('Photo upload failed: File too large. Saving without a photo.', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith(
+      'Photo upload failed: File too large. Saving without a photo.',
+      { warn: true },
+    );
     expect(update).toHaveBeenCalledWith(
       'u-1',
       expect.objectContaining({ fullName: 'Ada', avatar_url: undefined }),

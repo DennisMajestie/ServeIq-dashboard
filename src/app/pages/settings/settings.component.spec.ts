@@ -17,7 +17,6 @@ import { environment } from '../../../environments/environment';
 import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
-import { StaffResetPinDialogComponent } from '../staff/staff-reset-pin-dialog.component';
 import { PinResultDialogComponent } from './pin-result-dialog.component';
 import { SettingsBranchSetupComponent } from './settings-branch-setup.component';
 import { SettingsFormService } from './settings-form.service';
@@ -180,15 +179,27 @@ describe('SettingsComponent', () => {
     expect(toast).toHaveBeenCalledWith('File too large', { warn: true });
   });
 
+  it('passes the backend-generated PIN from staff creation to the caller', () => {
+    const api = stubApis();
+    vi.spyOn(api.users, 'createWaiter').mockReturnValue(
+      of({ id: 'u-2', fullName: 'Ada', pin: '3917' } as any),
+    );
+    const form = TestBed.inject(SettingsFormService);
+    const done = vi.fn();
+
+    form.createWaiter({ fullName: 'Ada', branchId: 'br-1' }, done);
+    expect(done).toHaveBeenCalledWith('3917');
+  });
+
   it('guards PIN reset per staff member and surfaces the backend error', () => {
     const api = stubApis();
     const toast = toastSpy();
-    const pending = new Subject<void>();
+    const pending = new Subject<{ pin?: string }>();
     const reset = vi.spyOn(api.users, 'resetStaffPin').mockReturnValue(pending);
     const form = TestBed.inject(SettingsFormService);
 
-    form.resetPin('u-1', '4821', () => undefined);
-    form.resetPin('u-1', '4821', () => undefined);
+    form.resetPin('u-1', () => undefined);
+    form.resetPin('u-1', () => undefined);
     expect(reset).toHaveBeenCalledTimes(1);
     expect(form.pinResetIds().has('u-1')).toBe(true);
 
@@ -197,31 +208,24 @@ describe('SettingsComponent', () => {
     expect(toast).toHaveBeenCalledWith('Staff member not found', { warn: true });
   });
 
-  it('sends the manager-entered PIN and shows that PIN, not 0000 (defect #52)', () => {
+  it('shows the backend-generated PIN after a confirmed reset', async () => {
     const api = stubApis();
-    const reset = vi.spyOn(api.users, 'resetStaffPin').mockReturnValue(of(undefined));
+    const reset = vi.spyOn(api.users, 'resetStaffPin').mockReturnValue(of({ pin: '4821' }));
     const dialogs = TestBed.inject(DialogService);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
     const open = vi.spyOn(dialogs, 'open');
     const fixture = TestBed.createComponent(SettingsStaffComponent);
     fixture.detectChanges();
 
-    open.mockReturnValueOnce({ closed: of(undefined) } as never);
     fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
     expect(reset).not.toHaveBeenCalled();
 
-    open.mockReturnValueOnce({ closed: of('12a4') } as never);
+    vi.mocked(dialogs.confirm).mockResolvedValue(true);
     fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
-    expect(reset).not.toHaveBeenCalled();
+    await Promise.resolve();
 
-    open.mockReturnValueOnce({ closed: of('4821') } as never);
-    open.mockReturnValueOnce({ closed: of(undefined) } as never);
-    fixture.componentInstance.resetPin({ id: 'u-1', fullName: 'Ada' });
-    expect(reset).toHaveBeenCalledWith('u-1', '4821');
+    expect(reset).toHaveBeenCalledWith('u-1', '');
     expect(open).toHaveBeenLastCalledWith(PinResultDialogComponent, { pin: '4821' });
-    expect(open).toHaveBeenCalledWith(
-      StaffResetPinDialogComponent,
-      expect.objectContaining({ message: 'Enter a new 4-digit PIN for Ada.' }),
-    );
   });
 
   it('guards staff deactivation and releases the guard when it completes', () => {

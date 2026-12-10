@@ -61,7 +61,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             }
           </span>
           @if (value.failed) {
-            <app-ui-button size="sm" variant="secondary" (click)="retry.emit()"
+            <app-ui-button size="sm" variant="secondary" icon="refresh" (click)="retry.emit()"
               >Retry Remaining</app-ui-button
             >
           }
@@ -82,20 +82,24 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
         </div>
       }
 
-      <footer class="oq-card__actions">
+      <footer class="row-actions oq-card__actions">
         @switch (tab()) {
           @case ('pending') {
             <app-ui-button
               size="sm"
+              icon="check"
               [disabled]="busy() || processingGroup()"
+              [loading]="processingGroup()"
               (click)="approve.emit()"
             >
               {{ processingGroup() ? 'Approving...' : 'Approve' }}
             </app-ui-button>
             <app-ui-button
               size="sm"
-              variant="secondary"
+              variant="danger"
+              icon="ban"
               [disabled]="busy() || processingGroup()"
+              [loading]="processingGroup()"
               (click)="decline.emit()"
             >
               {{ processingGroup() ? 'Processing...' : 'Decline' }}
@@ -105,7 +109,10 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             @if (selfService()) {
               <app-ui-button
                 size="sm"
+                variant="success"
+                icon="check"
                 [disabled]="busy() || processingGroup()"
+                [loading]="processingGroup()"
                 (click)="letGo.emit()"
               >
                 {{ processingGroup() ? 'Clearing...' : 'Let it go' }}
@@ -114,6 +121,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             } @else {
               <app-ui-button
                 size="sm"
+                icon="check"
                 [disabled]="pickingUp() || processingGroup()"
                 [loading]="pickingUp()"
                 (click)="pickup.emit()"
@@ -131,7 +139,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
           @case ('cash') {
             <app-ui-button
               size="sm"
+              icon="card"
               [disabled]="cashProcessing() || cashRemoving()"
+              [loading]="cashProcessing()"
               (click)="cashConfirm.emit()"
             >
               {{ cashProcessing() ? 'Confirming...' : 'Confirm Cash Payment' }}
@@ -139,14 +149,18 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
             <app-ui-button
               size="sm"
               variant="secondary"
+              icon="trash"
               [disabled]="cashProcessing() || cashRemoving()"
+              [loading]="cashRemoving()"
               (click)="cashRemove.emit()"
             >
               {{ cashRemoving() ? 'Removing...' : 'Remove' }}
             </app-ui-button>
           }
         }
-        <app-ui-button size="sm" variant="ghost" (click)="timeline.emit()">Timeline</app-ui-button>
+        <app-ui-button size="sm" variant="ghost" icon="clock" (click)="timeline.emit()"
+          >Timeline</app-ui-button
+        >
       </footer>
     </article>
   `,

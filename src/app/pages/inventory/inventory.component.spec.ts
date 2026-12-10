@@ -58,13 +58,20 @@ describe('InventoryComponent', () => {
     return { api, alerts, list, supplierList, restock, update };
   }
 
-  it('loads alerts, items and suppliers unscoped and renders money via app-money', () => {
-    stubApis();
+  it('loads the full inventory by default and switches to alerts only when filtered', () => {
+    const { alerts, list } = stubApis();
     const fixture = TestBed.createComponent(InventoryComponent);
     fixture.detectChanges();
 
+    expect(list).toHaveBeenCalled();
+    expect(alerts).not.toHaveBeenCalled();
     expect(fixture.componentInstance.items()).toEqual([item]);
     expect(fixture.componentInstance.lowStock(item)).toBe(true);
+
+    fixture.componentInstance.toggleLowStockOnly();
+    expect(alerts).toHaveBeenCalled();
+    expect(fixture.componentInstance.lowStockOnly()).toBe(true);
+
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-money').length).toBeGreaterThan(0);
   });

@@ -1,5 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { MotionService } from '../core/motion.service';
 import { NAV_GROUPS, NavItem, getNavItemsForContext } from '../core/nav.config';
 import { PermissionService } from '../core/permission.service';
 
@@ -50,10 +64,12 @@ import { PermissionService } from '../core/permission.service';
       </div>
 
       <nav class="side__nav" aria-label="Sections">
+        <span class="side__pill" #sidePill aria-hidden="true"></span>
         @for (section of sections(); track section.id) {
           <span class="side__label">{{ section.label }}</span>
           @for (item of section.items; track item.id) {
             <a
+              #navItem
               class="side__item"
               [routerLink]="item.path"
               [attr.aria-current]="activeId() === item.id ? 'page' : null"
@@ -63,6 +79,11 @@ import { PermissionService } from '../core/permission.service';
                 <path [attr.d]="item.icon"></path>
               </svg>
               <span>{{ item.label }}</span>
+              @if (item.id === 'notifications' && unreadCount() > 0) {
+                <span class="side__count side__count--notify" aria-label="Unread notifications">{{
+                  unreadCount()
+                }}</span>
+              }
             </a>
           }
         }
@@ -84,10 +105,46 @@ import { PermissionService } from '../core/permission.service';
     </aside>
   `,
   styles: `
+    .side__head {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      padding: 10px 2px 8px 4px;
+      background: var(--panel);
+      border-radius: var(--r-md);
+    }
+    .side__pill {
+      border-radius: 16px;
+    }
     .side__item[aria-current='page'] {
-      background: var(--accent);
+      background: transparent;
       color: var(--accent-ink);
-      box-shadow: 0 10px 22px -14px var(--accent-glow);
+      box-shadow: none;
+    }
+    .side__count--notify {
+      flex: none;
+      background: var(--bad);
+      color: #fff;
+      box-shadow: none;
+      border-radius: 99px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      padding: 0 5px;
+    }
+    :host-context([data-theme='dark']) .side__count--notify {
+      color: #2a0a08;
+    }
+    :host-context(.is-rail) .side__item .side__count--notify {
+      display: grid;
+      position: absolute;
+      top: 4px;
+      right: 10px;
+      width: 18px;
+      min-width: 18px;
+      height: 18px;
+      font-size: var(--fs-2xs);
+      box-shadow: 0 0 0 2px var(--panel);
     }
     .side__foot {
       margin-top: auto;
@@ -147,10 +204,15 @@ import { PermissionService } from '../core/permission.service';
 })
 export class SidebarComponent {
   private readonly permissions = inject(PermissionService);
+  private readonly motion = inject(MotionService);
+  private readonly injector = inject(Injector);
+  private readonly pill = viewChild<ElementRef<HTMLElement>>('sidePill');
+  private readonly navItems = viewChildren<ElementRef<HTMLElement>>('navItem');
 
   readonly activeId = input.required<string>();
   readonly rail = input.required<boolean>();
   readonly mobileOpen = input(false);
+  readonly unreadCount = input(0);
   readonly homePath = input('/dashboard');
   readonly items = input<readonly NavItem[] | undefined>(undefined);
 
@@ -178,6 +240,24 @@ export class SidebarComponent {
       items: list.filter((item) => item.group === group.id),
     })).filter((section) => section.items.length > 0);
   });
+
+  private readonly flatItems = computed(() => this.sections().flatMap((section) => section.items));
+
+  constructor() {
+    effect(() => {
+      const active = this.activeId();
+      const items = this.flatItems();
+      const elements = this.navItems();
+      const pill = this.pill();
+      const index = items.findIndex((item) => item.id === active);
+      const activeElement = elements[index]?.nativeElement;
+      if (!pill || !activeElement) return;
+      afterNextRender(
+        () => this.motion.spotlight(pill.nativeElement, activeElement),
+        { injector: this.injector },
+      );
+    });
+  }
 
   onNavClick(): void {
     if (this.mobileOpen()) {

@@ -134,7 +134,7 @@ export interface PlanDialogData {
 
         <div class="plan-actions">
           <app-ui-button variant="secondary" (click)="close(false)">Cancel</app-ui-button>
-          <app-ui-button [disabled]="submitting()" (click)="submit($event)">
+          <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit($event)">
             {{ submitting() ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Plan' }}
           </app-ui-button>
         </div>
@@ -380,6 +380,8 @@ export class PlanDialogComponent {
                         variant="ghost"
                         size="sm"
                         [attr.aria-label]="p.isActive ? 'Deactivate' : 'Activate'"
+                        [loading]="busyIds().has(p.id)"
+                        [disabled]="busyIds().has(p.id)"
                         (click)="toggleActive(p)"
                       >
                         {{ p.isActive ? 'Deactivate' : 'Activate' }}
@@ -398,6 +400,8 @@ export class PlanDialogComponent {
                         size="sm"
                         aria-label="Delete"
                         (click)="remove(p)"
+                        [loading]="busyIds().has(p.id)"
+                        [disabled]="busyIds().has(p.id)"
                       >
                         <app-ui-icon name="trash" [size]="15" />
                         Delete
@@ -462,7 +466,7 @@ export class PlansComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
-  private readonly busyIds = new Set<string>();
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly plans = signal<AdminPlan[]>([]);
   readonly isLoading = signal(true);
@@ -500,11 +504,11 @@ export class PlansComponent implements OnInit {
 
   toggleActive(p: AdminPlan): void {
     // Guard against concurrent toggles for the same plan (double-click).
-    if (this.busyIds.has(p.id)) return;
-    this.busyIds.add(p.id);
+    if (this.busyIds().has(p.id)) return;
+    this.busyIds.update((s) => new Set(s).add(p.id));
     this.subApi
       .togglePlanActive(p.id)
-      .pipe(finalize(() => this.busyIds.delete(p.id)))
+      .pipe(finalize(() => this.clearBusy(p.id)))
       .subscribe({
         next: () => {
           this.load();
@@ -517,7 +521,7 @@ export class PlansComponent implements OnInit {
 
   async remove(p: AdminPlan): Promise<void> {
     // Guard against concurrent deletes for the same plan (double-click).
-    if (this.busyIds.has(p.id)) return;
+    if (this.busyIds().has(p.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete plan?',
       message: `"${p.name}" (${p.currency}) will be removed. Active subscriptions on this plan will be affected.`,
@@ -526,19 +530,28 @@ export class PlansComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed) return;
-    if (this.busyIds.has(p.id)) return;
-    this.busyIds.add(p.id);
+    if (this.busyIds().has(p.id)) return;
+    this.busyIds.update((s) => new Set(s).add(p.id));
 
-    this.subApi.deletePlan(p.id).subscribe({
-      next: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Plan Deleted');
-        this.load();
-      },
-      error: () => {
-        this.busyIds.delete(p.id);
-        this.toasts.toast('Delete Failed', { warn: true });
-      },
+    this.subApi
+      .deletePlan(p.id)
+      .pipe(finalize(() => this.clearBusy(p.id)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Plan Deleted');
+          this.load();
+        },
+        error: () => {
+          this.toasts.toast('Delete Failed', { warn: true });
+        },
+      });
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

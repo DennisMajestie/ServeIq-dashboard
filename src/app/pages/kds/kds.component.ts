@@ -127,6 +127,9 @@ interface DoneItem {
         <p>Live orders by station and items ready for pickup.</p>
       </div>
       <div class="kds-head">
+        @if (kdsEnabled()) {
+          <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
+        }
         <app-ui-button variant="ghost" (click)="toggleMute()">
           {{ muted() ? 'Unmute' : 'Mute' }}
         </app-ui-button>
@@ -167,6 +170,7 @@ interface DoneItem {
                     size="sm"
                     variant="secondary"
                     [disabled]="busyStations().has(station.name)"
+                    [loading]="busyStations().get(station.name) === 'accept'"
                     (click)="acceptAllStation(station)"
                     >Accept All</app-ui-button
                   >
@@ -175,6 +179,7 @@ interface DoneItem {
                   <app-ui-button
                     size="sm"
                     [disabled]="busyStations().has(station.name)"
+                    [loading]="busyStations().get(station.name) === 'bump'"
                     (click)="bumpAllStation(station)"
                     >Bump All</app-ui-button
                   >
@@ -198,6 +203,7 @@ interface DoneItem {
                           size="sm"
                           variant="secondary"
                           [disabled]="busyItemIds().has(item.id)"
+                          [loading]="busyItemIds().has(item.id)"
                           (click)="acceptItem(item)"
                           >Accept</app-ui-button
                         >
@@ -206,6 +212,7 @@ interface DoneItem {
                         <app-ui-button
                           size="sm"
                           [disabled]="busyItemIds().has(item.id)"
+                          [loading]="busyItemIds().has(item.id)"
                           (click)="bumpItem(item)"
                           >Bump</app-ui-button
                         >
@@ -334,8 +341,8 @@ export class KdsComponent implements OnInit, OnDestroy {
 
   /** Order item ids with an Accept or Bump in flight (including the prep-time dialog). */
   readonly busyItemIds = signal<ReadonlySet<string>>(new Set());
-  /** Station names with an Accept All or Bump All chain in flight. */
-  readonly busyStations = signal<ReadonlySet<string>>(new Set());
+  /** Station names with an Accept All or Bump All chain in flight, and which of the two. */
+  readonly busyStations = signal<ReadonlyMap<string, 'accept' | 'bump'>>(new Map());
 
   readonly preparing = signal<readonly OrderGroup[]>([]);
   readonly ready = signal<readonly OrderGroup[]>([]);
@@ -609,7 +616,7 @@ export class KdsComponent implements OnInit, OnDestroy {
       group.items.filter((item) => this.canAccept(item) && !this.busyItemIds().has(item.id)),
     );
     if (!items.length) return;
-    this.setStationBusy(station.name, true);
+    this.setStationBusy(station.name, 'accept');
     this.setItemsBusy(
       items.map((item) => item.id),
       true,
@@ -661,7 +668,7 @@ export class KdsComponent implements OnInit, OnDestroy {
       group.items.filter((item) => this.canBump(item) && !this.busyItemIds().has(item.id)),
     );
     if (!items.length) return;
-    this.setStationBusy(station.name, true);
+    this.setStationBusy(station.name, 'bump');
     this.setItemsBusy(
       items.map((item) => item.id),
       true,
@@ -734,10 +741,11 @@ export class KdsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private setStationBusy(name: string, busy: boolean): void {
+  /** Marks a station's Accept All / Bump All chain as running, or idle when `action` is false. */
+  private setStationBusy(name: string, action: 'accept' | 'bump' | false): void {
     this.busyStations.update((current) => {
-      const next = new Set(current);
-      if (busy) next.add(name);
+      const next = new Map(current);
+      if (action) next.set(name, action);
       else next.delete(name);
       return next;
     });

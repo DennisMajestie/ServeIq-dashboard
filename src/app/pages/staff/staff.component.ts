@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  type WritableSignal,
 } from '@angular/core';
 import {
   BranchesApiService,
@@ -18,7 +19,7 @@ import {
 import { finalize } from 'rxjs';
 import {
   StaffResetPinDialogComponent,
-  StaffResetPinDialogData,
+  type StaffResetPinDialogData,
   isValidStaffPin,
 } from './staff-reset-pin-dialog.component';
 import { PermissionDirective } from '../../core/permission.directive';
@@ -26,6 +27,7 @@ import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiButtonComponent } from '../../ui/button.component';
+import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiIconComponent } from '../../ui/icon.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
 import { UiFileUploadComponent } from '../../ui/file-upload.component';
@@ -156,6 +158,7 @@ export class StaffDialogComponent {
   private readonly branchesApi = inject(BranchesApiService);
   private readonly uploads = inject(UploadApiService);
   private readonly toasts = inject(ToastService);
+  private readonly dialogs = inject(DialogService);
   readonly roles = ROLE_OPTIONS;
   readonly name = signal(this.data.user?.fullName ?? '');
   readonly email = signal(this.data.user?.email ?? '');
@@ -231,6 +234,8 @@ export class StaffDialogComponent {
         next: (user) => {
           this.submitting.set(false);
           this.toasts.toast('Staff member added');
+          const pin = (user as User & { pin?: string }).pin;
+          if (pin) this.dialogs.open(StaffPinDialogComponent, { pin });
           this.close(user);
         },
         error: (err) => {
@@ -296,6 +301,7 @@ export class StaffPinDialogComponent {
     PermissionDirective,
     UiBadgeComponent,
     UiButtonComponent,
+    UiChartComponent,
     UiIconComponent,
     UiInputComponent,
   ],
@@ -319,90 +325,220 @@ export class StaffPinDialogComponent {
       </div>
     </div>
 
-    <section class="card">
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @if (loadError(); as message) {
-              <tr role="alert">
-                <td colspan="5">Could not load staff. {{ message }}</td>
-              </tr>
-            }
-            @for (user of filteredWaiters(); track user.id) {
-              <tr>
-                <td>{{ user.fullName }}</td>
-                <td>{{ user.email || '—' }}</td>
-                <td>
-                  <span class="stf-role"
-                    ><app-ui-icon name="user" [size]="14" /> {{ user.role }}</span
-                  >
-                </td>
-                <td>
-                  <app-ui-badge [dot]="true" [tone]="user.isActive === false ? 'bad' : 'good'">{{
-                    user.isActive === false ? 'Inactive' : 'Active'
-                  }}</app-ui-badge>
-                </td>
-                <td>
-                  <div class="row-actions">
+    <div class="stf-overview">
+      <div class="stf-main">
+        <section class="card stf-block">
+          <header class="section-head"><h2>Top Performers</h2></header>
+          <div class="stf-performers">
+            @for (user of topPerformers(); track user.id) {
+              <article class="stf-performer">
+                <span class="av av--sm" aria-hidden="true">
+                  @if (user.avatarUrl) {
+                    <img [src]="user.avatarUrl" [alt]="user.fullName" />
+                  } @else {
+                    {{ initialsOf(user.fullName) }}
+                  }
+                </span>
+                <span class="stf-performer__text">
+                  <strong>{{ user.fullName }}</strong>
+                  <small class="muted">{{ user.role || 'Staff' }}</small>
+                  <span class="stf-performer__actions">
                     <app-ui-button
                       *appPermission="'edit_staff'"
+                      class="icon-action"
                       icon="edit"
                       variant="secondary"
                       size="sm"
+                      title="Edit"
+                      aria-label="Edit"
                       (click)="openEditWaiter(user)"
-                      >Edit</app-ui-button
-                    >
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'reset_password'"
+                      class="icon-action"
                       icon="key"
                       variant="warning"
                       size="sm"
+                      title="Reset PIN"
+                      aria-label="Reset PIN"
                       [disabled]="busyIds().has(user.id)"
+                      [loading]="resettingIds().has(user.id)"
                       (click)="resetPin(user)"
-                      >Reset PIN</app-ui-button
-                    >
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'edit_staff'"
+                      class="icon-action"
                       [icon]="user.isActive === false ? 'refresh' : 'power'"
                       [variant]="user.isActive === false ? 'success' : 'danger'"
                       size="sm"
+                      [title]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
+                      [attr.aria-label]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
                       [disabled]="busyIds().has(user.id)"
+                      [loading]="togglingIds().has(user.id)"
                       (click)="toggleStatus(user)"
-                    >
-                      {{ user.isActive === false ? 'Reactivate' : 'Deactivate' }}
-                    </app-ui-button>
+                    ></app-ui-button>
                     <app-ui-button
                       *appPermission="'delete_staff'"
+                      class="icon-action"
                       icon="trash"
                       variant="danger"
                       size="sm"
+                      title="Delete"
+                      aria-label="Delete"
                       [disabled]="busyIds().has(user.id)"
+                      [loading]="deletingIds().has(user.id)"
                       (click)="deleteWaiter(user)"
-                      >Delete</app-ui-button
-                    >
-                  </div>
-                </td>
-              </tr>
+                    ></app-ui-button>
+                  </span>
+                </span>
+              </article>
             } @empty {
-              @if (!loadError()) {
-                <tr>
-                  <td colspan="5">No staff members.</td>
-                </tr>
-              }
+              <p class="muted">No active staff yet.</p>
             }
-          </tbody>
-        </table>
+          </div>
+        </section>
+
+        <section class="card stf-block">
+          <header class="section-head"><h2>Personnel Roster</h2></header>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (loadError(); as message) {
+                  <tr role="alert">
+                    <td colspan="5">Could not load staff. {{ message }}</td>
+                  </tr>
+                }
+                @for (user of filteredWaiters(); track user.id) {
+                  <tr>
+                    <td>{{ user.fullName }}</td>
+                    <td>{{ user.email || '—' }}</td>
+                    <td>
+                      <span class="stf-role"
+                        ><app-ui-icon name="user" [size]="14" /> {{ user.role }}</span
+                      >
+                    </td>
+                    <td>
+                      <app-ui-badge
+                        [dot]="true"
+                        [tone]="user.isActive === false ? 'bad' : 'good'"
+                        >{{ user.isActive === false ? 'Inactive' : 'Active' }}</app-ui-badge
+                      >
+                    </td>
+                    <td>
+                      <div class="row-actions">
+                        <app-ui-button
+                          *appPermission="'edit_staff'"
+                          class="icon-action"
+                          icon="edit"
+                          variant="secondary"
+                          size="sm"
+                          title="Edit"
+                          aria-label="Edit"
+                          (click)="openEditWaiter(user)"
+                        ></app-ui-button>
+                        <app-ui-button
+                          *appPermission="'reset_password'"
+                          class="icon-action"
+                          icon="key"
+                          variant="warning"
+                          size="sm"
+                          title="Reset PIN"
+                          aria-label="Reset PIN"
+                          [disabled]="busyIds().has(user.id)"
+                          [loading]="resettingIds().has(user.id)"
+                          (click)="resetPin(user)"
+                        ></app-ui-button>
+                        <app-ui-button
+                          *appPermission="'edit_staff'"
+                          class="icon-action"
+                          [icon]="user.isActive === false ? 'refresh' : 'power'"
+                          [variant]="user.isActive === false ? 'success' : 'danger'"
+                          size="sm"
+                          [title]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
+                          [attr.aria-label]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
+                          [disabled]="busyIds().has(user.id)"
+                          [loading]="togglingIds().has(user.id)"
+                          (click)="toggleStatus(user)"
+                        ></app-ui-button>
+                        <app-ui-button
+                          *appPermission="'delete_staff'"
+                          class="icon-action"
+                          icon="trash"
+                          variant="danger"
+                          size="sm"
+                          title="Delete"
+                          aria-label="Delete"
+                          [disabled]="busyIds().has(user.id)"
+                          [loading]="deletingIds().has(user.id)"
+                          (click)="deleteWaiter(user)"
+                        ></app-ui-button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  @if (!loadError()) {
+                    <tr>
+                      <td colspan="5">No staff members.</td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
-    </section>
+
+      <aside class="stf-side">
+        <section class="card stf-block">
+          <header class="section-head">
+            <h2>Duty State</h2>
+            <app-ui-badge tone="good" [dot]="true">{{ activeCount() }} Active</app-ui-badge>
+          </header>
+          @for (user of dutyStaff(); track user.id) {
+            <div class="stf-duty-row">
+              <span class="av av--sm" aria-hidden="true">{{ initialsOf(user.fullName) }}</span>
+              <span class="stf-duty__text">
+                <strong>{{ user.fullName }}</strong>
+                <small class="muted">{{ user.role || 'Staff' }}</small>
+              </span>
+              <app-ui-badge [tone]="user.isActive === false ? 'bad' : 'good'">{{
+                user.isActive === false ? 'Inactive' : 'Active'
+              }}</app-ui-badge>
+            </div>
+          }
+          <app-ui-button variant="secondary" size="sm" (click)="showAllDuty.set(!showAllDuty())">
+            {{ showAllDuty() ? 'Show Active Only' : 'View All Statuses' }}
+          </app-ui-button>
+        </section>
+
+        <section class="card stf-block">
+          <header class="section-head"><h2>Shift Load</h2></header>
+          @if (roleLabels().length) {
+            <app-ui-chart
+              type="bar"
+              [labels]="roleLabels()"
+              [datasets]="roleDatasets()"
+              [showAxes]="false"
+              height="180px"
+              ariaLabel="Active staff by role"
+            />
+          }
+          <div class="stf-shift-foot">
+            <span>Onsite Staffing</span>
+            <strong>{{ activeCount() }} Active</strong>
+          </div>
+        </section>
+      </aside>
+    </div>
   `,
   styles: `
     .stf-head {
@@ -420,6 +556,82 @@ export class StaffPinDialogComponent {
       gap: 6px;
       color: var(--muted);
     }
+    .stf-overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .stf-main,
+    .stf-side {
+      display: grid;
+      gap: 16px;
+      min-width: 0;
+    }
+    .stf-block {
+      padding: 20px;
+    }
+    .stf-block h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+      font-weight: 700;
+    }
+    .stf-performers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .stf-performer {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .stf-performer__text {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .stf-performer__actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .stf-duty-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .stf-duty__text {
+      display: grid;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+    .stf-shift-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: var(--fs-sm);
+      font-weight: 600;
+    }
+    @media (max-width: 1100px) {
+      .stf-overview {
+        grid-template-columns: 1fr;
+      }
+    }
   `,
 })
 export class StaffComponent implements OnInit {
@@ -432,8 +644,40 @@ export class StaffComponent implements OnInit {
   readonly isLoading = signal(true);
   /** Set when the staff list fails to load, so a failure is not shown as "No staff members" (#42). */
   readonly loadError = signal<string | null>(null);
-  /** Staff ids with a reset PIN, deactivate, reactivate or delete in flight (#42). */
-  readonly busyIds = signal<ReadonlySet<string>>(new Set());
+  /** Staff ids with a PIN reset in flight. */
+  readonly resettingIds = signal<ReadonlySet<string>>(new Set<string>());
+  /** Staff ids with a deactivate or reactivate in flight. */
+  readonly togglingIds = signal<ReadonlySet<string>>(new Set<string>());
+  /** Staff ids with a delete in flight. */
+  readonly deletingIds = signal<ReadonlySet<string>>(new Set<string>());
+  /**
+   * Staff ids with any reset PIN, deactivate, reactivate or delete in flight (#42).
+   * A row with one action in flight blocks every other action on that row.
+   */
+  readonly busyIds = computed<ReadonlySet<string>>(
+    () => new Set([...this.resettingIds(), ...this.togglingIds(), ...this.deletingIds()]),
+  );
+  readonly showAllDuty = signal(false);
+  readonly activeStaff = computed(() => this.staff().filter((user) => user.isActive !== false));
+  readonly topPerformers = computed(() => this.activeStaff().slice(0, 4));
+  readonly activeCount = computed(() => this.activeStaff().length);
+  readonly dutyStaff = computed(() =>
+    this.showAllDuty() ? this.staff() : this.activeStaff().slice(0, 5),
+  );
+  readonly roleLabels = computed(() => [
+    ...new Set(this.staff().map((user) => user.role || 'Staff')),
+  ]);
+  readonly roleDatasets = computed<readonly UiChartDataset[]>(() => [
+    {
+      label: 'Active',
+      data: this.roleLabels().map(
+        (role) =>
+          this.staff().filter((user) => (user.role || 'Staff') === role && user.isActive !== false)
+            .length,
+      ),
+      colorToken: '--c2',
+    },
+  ]);
   readonly filteredWaiters = computed(() => {
     const query = this.search().toLowerCase().trim();
     return query
@@ -444,6 +688,13 @@ export class StaffComponent implements OnInit {
         )
       : this.staff();
   });
+
+  initialsOf(name: string | undefined): string {
+    const parts = (name || 'Staff').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'ST';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
 
   ngOnInit(): void {
     this.loadStaff();
@@ -483,37 +734,42 @@ export class StaffComponent implements OnInit {
   }
 
   /**
-   * Confirms the reset and collects the new PIN in one dialog, then sends the
-   * PIN the manager entered. Cancelling the dialog sends nothing.
+   * Confirms the reset; the backend generates a new 4-digit PIN and returns it.
    */
   resetPin(
     user: User,
-    prompt: Omit<StaffResetPinDialogData, 'message'> = {
+    prompt: { title: string; confirmLabel: string } = {
       title: 'Reset PIN?',
       confirmLabel: 'Reset PIN',
     },
   ): void {
-    const data: StaffResetPinDialogData = {
-      ...prompt,
-      message: `Enter a new 4-digit PIN for ${user.fullName}.`,
-    };
     if (this.isBusy(user.id)) return;
-    this.dialogs.open(StaffResetPinDialogComponent, data).closed.subscribe((value) => {
-      const pin = typeof value === 'string' ? value : '';
-      if (!isValidStaffPin(pin) || this.isBusy(user.id)) return;
-      this.setBusy(user.id, true);
-      this.api
-        .resetStaffPin(user.id, pin)
-        .pipe(finalize(() => this.setBusy(user.id, false)))
-        .subscribe({
-          next: () => {
-            this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
-            this.dialogs.open(StaffPinDialogComponent, { pin });
-          },
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not reset PIN'), { warn: true }),
-        });
-    });
+    void this.dialogs
+      .confirm({
+        ...prompt,
+        message: `A new 4-digit PIN will be generated for ${user.fullName}.`,
+        tone: 'primary',
+      })
+      .then((confirmed) => {
+        if (!confirmed || this.isBusy(user.id)) return;
+        this.setBusy(this.resettingIds, user.id, true);
+        this.api
+          .resetStaffPin(user.id, '')
+          .pipe(finalize(() => this.setBusy(this.resettingIds, user.id, false)))
+          .subscribe({
+            next: (response) => {
+              const pin = response?.pin;
+              if (!pin) {
+                this.toasts.toast('PIN reset, but no PIN was returned', { warn: true });
+                return;
+              }
+              this.staff.update((list) => list.map((u) => (u.id === user.id ? { ...u, pin } : u)));
+              this.dialogs.open(StaffPinDialogComponent, { pin });
+            },
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not reset PIN'), { warn: true }),
+          });
+      });
   }
 
   toggleStatus(user: User): void {
@@ -532,14 +788,14 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed || this.isBusy(user.id)) return;
-        this.setBusy(user.id, true);
+        this.setBusy(this.togglingIds, user.id, true);
         let deactivated = false;
         this.api
           .deactivateUser(user.id)
           .pipe(
             finalize(() => {
-              this.setBusy(user.id, false);
-              // Prompt for the new PIN only once this row's guard is released.
+              this.setBusy(this.togglingIds, user.id, false);
+              // Offer the backend-generated PIN only once this row's guard is released.
               if (deactivated)
                 this.resetPin(user, { title: 'Reset PIN?', confirmLabel: 'Reset PIN' });
             }),
@@ -567,13 +823,14 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed || this.isBusy(user.id)) return;
-        this.setBusy(user.id, true);
+        this.setBusy(this.togglingIds, user.id, true);
         let reactivated = false;
         this.api
           .reactivateUser(user.id)
           .pipe(
             finalize(() => {
-              this.setBusy(user.id, false);
+              this.setBusy(this.togglingIds, user.id, false);
+              // Offer the backend-generated PIN only once this row's guard is released.
               if (reactivated)
                 this.resetPin(user, { title: 'Generate New PIN?', confirmLabel: 'Generate PIN' });
             }),
@@ -602,10 +859,10 @@ export class StaffComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed || this.isBusy(user.id)) return;
-        this.setBusy(user.id, true);
+        this.setBusy(this.deletingIds, user.id, true);
         this.api
           .deleteWaiter(user.id)
-          .pipe(finalize(() => this.setBusy(user.id, false)))
+          .pipe(finalize(() => this.setBusy(this.deletingIds, user.id, false)))
           .subscribe({
             next: () => this.staff.update((list) => list.filter((u) => u.id !== user.id)),
             error: (err) =>
@@ -620,9 +877,9 @@ export class StaffComponent implements OnInit {
     return this.busyIds().has(id);
   }
 
-  private setBusy(id: string, busy: boolean): void {
-    this.busyIds.update((ids) => {
-      const next = new Set(ids);
+  private setBusy(ids: WritableSignal<ReadonlySet<string>>, id: string, busy: boolean): void {
+    ids.update((current) => {
+      const next = new Set(current);
       if (busy) next.add(id);
       else next.delete(id);
       return next;

@@ -77,21 +77,39 @@ export class ReconcileResultDialogComponent {
       </section>
     } @else {
       <section class="card">
-        @for (item of items(); track item.id) {
-          <div class="rec-row">
-            <strong>{{ item.name }}</strong>
-            <span class="num">Book: {{ item.quantityInStock }}</span>
-            <app-ui-input
-              type="number"
-              [attr.aria-label]="'Physical count for ' + item.name"
-              [value]="countValue(item)"
-              (change)="onCount($event, item.id)"
-            />
-            <span class="num">Delta: {{ delta(item) }}</span>
-          </div>
-        } @empty {
-          <app-ui-empty-state title="No items to reconcile" />
-        }
+        <div class="table-wrap">
+          <table class="table rec-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col" class="num">Book count</th>
+                <th scope="col">Physical count</th>
+                <th scope="col" class="num">Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id) {
+                <tr class="rec-row">
+                  <td><strong>{{ item.name }}</strong></td>
+                  <td class="num">{{ item.quantityInStock }}</td>
+                  <td>
+                    <app-ui-input
+                      type="number"
+                      [attr.aria-label]="'Physical count for ' + item.name"
+                      [value]="countValue(item)"
+                      (change)="onCount($event, item.id)"
+                    />
+                  </td>
+                  <td class="num">{{ delta(item) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4"><app-ui-empty-state title="No items to reconcile" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
         @if (items().length) {
           <div class="rec-actions">
             <app-ui-button
@@ -112,23 +130,22 @@ export class ReconcileResultDialogComponent {
       gap: 10px;
       padding: 16px;
     }
-    .rec-row {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) auto 120px auto;
-      gap: 12px;
-      align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--line);
+    .rec-table {
+      min-width: 640px;
+    }
+    .rec-row td {
+      padding: 10px 14px;
+      vertical-align: middle;
+    }
+    .rec-row app-ui-input {
+      max-width: 140px;
     }
     .rec-actions {
       display: flex;
-      justify-content: flex-end;
+      justify-content: center;
       margin-top: 16px;
-    }
-    @media (max-width: 720px) {
-      .rec-row {
-        grid-template-columns: 1fr;
-      }
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

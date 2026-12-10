@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import {
   AdminApiService,
@@ -140,16 +147,18 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                         <app-ui-button
                           variant="ghost"
                           size="sm"
-                          [disabled]="!!impersonatingId()"
                           (click)="openDashboard(biz)"
+                          [loading]="impersonatingId() === biz.name"
+                          [disabled]="!!impersonatingId()"
                         >
                           Impersonate
                         </app-ui-button>
                         <app-ui-button
                           variant="ghost"
                           size="sm"
-                          [disabled]="togglingIds().has(biz.id)"
                           (click)="toggleActive(biz)"
+                          [loading]="togglingIds().has(biz.id)"
+                          [disabled]="togglingIds().has(biz.id)"
                         >
                           {{ isBizActive(biz) ? 'Deactivate' : 'Activate' }}
                         </app-ui-button>
@@ -157,8 +166,9 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                           <app-ui-button
                             variant="secondary"
                             size="sm"
-                            [disabled]="extendingIds().has(biz.id)"
                             (click)="extendSubscription(biz)"
+                            [loading]="extendingIds().has(biz.id)"
+                            [disabled]="extendingIds().has(biz.id)"
                           >
                             Extend
                           </app-ui-button>
@@ -473,11 +483,7 @@ export class BusinessesComponent implements OnInit {
   }
 
   openShiftTemplates(biz: AdminBusiness): void {
-    this.dialogs.open(
-      BusinessShiftTemplatesDialogComponent,
-      { business: biz },
-      'ui-dialog-panel',
-    );
+    this.dialogs.open(BusinessShiftTemplatesDialogComponent, { business: biz }, 'ui-dialog-panel');
   }
 }
 

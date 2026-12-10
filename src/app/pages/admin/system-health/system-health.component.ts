@@ -27,7 +27,9 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
         </p>
       </div>
       <div class="phead__actions">
-        <app-ui-button (click)="load()" [disabled]="isLoading()">Refresh</app-ui-button>
+        <app-ui-button (click)="load()" [disabled]="isLoading()" [loading]="isLoading()">
+          Refresh
+        </app-ui-button>
       </div>
     </div>
 

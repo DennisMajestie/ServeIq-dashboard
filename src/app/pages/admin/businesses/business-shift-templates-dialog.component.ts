@@ -74,7 +74,7 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
                 <app-ui-button
                   variant="danger"
                   size="sm"
-                  [disabled]="deletingIds().has(tpl.id)"
+                  [loading]="deletingIds().has(tpl.id)"
                   (click)="deleteTemplate(tpl)"
                 >
                   Delete
@@ -355,6 +355,8 @@ export class BusinessShiftTemplatesDialogComponent implements OnInit {
   }
 
   async deleteTemplate(template: ShiftTemplate): Promise<void> {
+    // Guard against concurrent deletes for the same template (double-click).
+    if (this.deletingIds().has(template.id)) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Delete Template?',
       message: `This will delete "${template.name}".`,

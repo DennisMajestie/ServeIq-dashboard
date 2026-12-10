@@ -1,10 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { MotionService } from './motion.service';
 
 export type ThemeMode = 'dark' | 'light';
 const THEME_KEY = 'shell:theme';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
+  private readonly motion = inject(MotionService);
   readonly mode = signal<ThemeMode>(this.read());
 
   constructor() {
@@ -12,13 +14,18 @@ export class ThemeService {
   }
 
   toggle(): void {
-    this.mode.update((value) => (value === 'dark' ? 'light' : 'dark'));
-    this.apply();
+    const next: ThemeMode = this.mode() === 'dark' ? 'light' : 'dark';
+    this.motion.themeReveal(document.querySelector('.tools__theme'), () => {
+      this.mode.set(next);
+      this.apply();
+    });
   }
 
   set(mode: ThemeMode): void {
-    this.mode.set(mode);
-    this.apply();
+    this.motion.themeReveal(document.querySelector('.tools__theme'), () => {
+      this.mode.set(mode);
+      this.apply();
+    });
   }
 
   private read(): ThemeMode {

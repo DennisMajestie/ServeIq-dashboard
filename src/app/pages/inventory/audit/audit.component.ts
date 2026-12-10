@@ -27,7 +27,7 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
           >Back to Inventory</app-ui-button
         >
-        <app-ui-button (click)="load()">Refresh</app-ui-button>
+        <app-ui-button [loading]="isLoading()" (click)="load()">Refresh</app-ui-button>
       </div>
     </div>
 

@@ -53,7 +53,13 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
         <h1>Waiter Calls</h1>
         <p>Live calls from tables and the waiting queue.</p>
       </div>
-      <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
+      <app-ui-button
+        variant="secondary"
+        [disabled]="isRefreshing()"
+        [loading]="isRefreshing()"
+        (click)="refresh(true)"
+        >Refresh</app-ui-button
+      >
     </div>
 
     <section class="stat-row awc-summary" aria-label="Waiter call summary">
@@ -75,8 +81,12 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
         }
       </section>
     } @else {
-      <section class="card">
-        <header class="section-head"><strong>Active Calls</strong></header>
+      <div class="awc-sections">
+        <section class="card awc-card">
+          <header class="section-head">
+            <strong>Active Calls</strong>
+          <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
+        </header>
         @for (call of active(); track call.id) {
           <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
             <span
@@ -94,6 +104,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   variant="success"
                   icon="check"
                   [disabled]="busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="resolveCall(call)"
                   >Resolve</app-ui-button
                 >
@@ -110,6 +121,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   variant="danger"
                   icon="close"
                   [disabled]="busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="cancelCall(call)"
                   >Cancel</app-ui-button
                 >
@@ -126,6 +138,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   size="sm"
                   icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
@@ -135,13 +148,13 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               </div>
             }
           </div>
-        } @empty {
-          <app-ui-empty-state title="No active calls" />
-        }
-      </section>
+          } @empty {
+            <app-ui-empty-state title="No active calls" />
+          }
+        </section>
 
-      <section class="card">
-        <header class="section-head"><strong>Queue</strong></header>
+        <section class="card awc-card">
+          <header class="section-head"><strong>Queue</strong></header>
         @for (call of queue(); track call.id) {
           <div class="awc-row">
             <span
@@ -162,6 +175,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                 size="sm"
                 variant="ghost"
                 [disabled]="busyId() === call.id"
+                [loading]="busyId() === call.id"
                 (click)="cancelCall(call)"
                 >Cancel</app-ui-button
               >
@@ -177,6 +191,7 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
                   size="sm"
                   icon="check"
                   [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  [loading]="busyId() === call.id"
                   (click)="confirmReassign(call)"
                   >Confirm</app-ui-button
                 >
@@ -186,13 +201,30 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
               </div>
             }
           </div>
-        } @empty {
-          <app-ui-empty-state title="Queue is empty" />
-        }
-      </section>
+          } @empty {
+            <app-ui-empty-state title="Queue is empty" />
+          }
+        </section>
+      </div>
     }
   `,
   styles: `
+    .awc-sections {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gap);
+      align-items: start;
+    }
+    .awc-card {
+      display: grid;
+      align-content: start;
+      min-height: 220px;
+    }
+    @media (max-width: 900px) {
+      .awc-sections {
+        grid-template-columns: 1fr;
+      }
+    }
     .awc-loading {
       display: grid;
       gap: 10px;
@@ -241,6 +273,7 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
   readonly tables = signal<readonly Table[]>([]);
   readonly waiters = signal<readonly User[]>([]);
   readonly loading = signal(true);
+  readonly isRefreshing = signal(false);
   readonly busyId = signal('');
   readonly reassigningId = signal('');
   readonly selectedWaiterId = signal('');
@@ -292,15 +325,22 @@ export class WaiterCallsComponent implements OnInit, OnDestroy {
     });
   }
 
-  refresh(): void {
+  refresh(withSpinner = false): void {
+    if (withSpinner && this.isRefreshing()) return;
+    if (withSpinner) this.isRefreshing.set(true);
+    const finish = () => {
+      if (withSpinner) this.isRefreshing.set(false);
+    };
     this.api.getActive().subscribe({
       next: (rows) => {
         this.active.set(rows ?? []);
         this.loading.set(false);
         this.loadErrorNotified.delete('active');
+        finish();
       },
       error: (err: unknown) => {
         this.loading.set(false);
+        finish();
         this.notifyLoadError('active', err, 'Could not load active waiter calls');
       },
     });

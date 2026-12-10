@@ -21,7 +21,7 @@ import {
   TabsApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { Observable, catchError, finalize, forkJoin, of, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
@@ -65,7 +65,8 @@ interface OpenTabView extends Tab {
             [orders]="orders()"
             [trackingCode]="tab()?.trackingCode"
             [addDisabled]="addItemsPending()"
-            [pendingIds]="itemPendingIds()"
+            [qtyPendingIds]="qtyPendingIds()"
+            [removingIds]="removingOrderIds()"
             (addItems)="openAddItems()"
             (qtyChange)="onQtyChange($event)"
             (remove)="removeOrderItem($event)"
@@ -79,6 +80,7 @@ interface OpenTabView extends Tab {
             [serviceChargeKobo]="serviceCharge()"
             [totalKobo]="grandTotal()"
             [busy]="actionPending()"
+            [discountPending]="applyingDiscount()"
             [(discountKobo)]="discountKobo"
             [(discountReason)]="discountReason"
             [(showDiscountInput)]="showDiscountInput"
@@ -90,6 +92,10 @@ interface OpenTabView extends Tab {
             [canMerge]="canMerge()"
             [hasOpenTabs]="openTabs().length > 0"
             [busy]="actionPending()"
+            [transferPending]="transferringTab()"
+            [mergePending]="mergingTab()"
+            [voidPending]="voidingTab()"
+            [closePending]="closingTab()"
             (transfer)="transferTab()"
             (merge)="mergeTab()"
             (voidTab)="voidTab()"
@@ -135,10 +141,31 @@ export class TabDetailComponent implements OnInit {
   readonly openTabs = signal<readonly OpenTabView[]>([]);
   readonly isLoading = signal(true);
   readonly addItemsPending = signal(false);
-  /** True while a tab-level mutation (transfer, merge, void, discount, generate+close) is in flight (#32). */
-  readonly actionPending = signal(false);
-  /** Order items with a quantity change or removal in flight (#32). */
-  readonly itemPendingIds = signal<ReadonlySet<string>>(new Set());
+  readonly transferringTab = signal(false);
+  readonly mergingTab = signal(false);
+  readonly voidingTab = signal(false);
+  readonly closingTab = signal(false);
+  readonly applyingDiscount = signal(false);
+  /**
+   * True while any tab-level mutation (transfer, merge, void, discount, generate+close) is in
+   * flight. One action at a time per tab (#32); the per-action signals drive the button spinners.
+   */
+  readonly actionPending = computed(
+    () =>
+      this.transferringTab() ||
+      this.mergingTab() ||
+      this.voidingTab() ||
+      this.closingTab() ||
+      this.applyingDiscount(),
+  );
+  /** Order item ids with a quantity update request in flight. */
+  readonly qtyPendingIds = signal<ReadonlySet<string>>(new Set());
+  /** Order item ids with a remove request in flight. */
+  readonly removingOrderIds = signal<ReadonlySet<string>>(new Set());
+  /** Order items with a quantity change or removal in flight; one request per item at a time (#32). */
+  readonly itemPendingIds = computed<ReadonlySet<string>>(
+    () => new Set([...this.qtyPendingIds(), ...this.removingOrderIds()]),
+  );
   readonly discountKobo = signal(0);
   readonly discountReason = signal('');
   readonly showDiscountInput = signal(false);
@@ -257,16 +284,34 @@ export class TabDetailComponent implements OnInit {
       void this.removeOrderItem(item);
       return;
     }
-    this.setItemPending(item.id, true);
+    this.setQtyPending(item.id, true);
     this.ordersApi
       .updateItem(item.id, { quantity })
-      .pipe(finalize(() => this.setItemPending(item.id, false)))
+      .pipe(finalize(() => this.setQtyPending(item.id, false)))
       .subscribe({
         next: (updated) =>
           this.orders.update((orders) => orders.map((o) => (o.id === item.id ? updated : o))),
         error: (err: unknown) =>
           this.toasts.toast(showApiErrorToast(err, 'Update Failed'), { warn: true }),
       });
+  }
+
+  private setQtyPending(id: string, pending: boolean): void {
+    this.qtyPendingIds.update((ids) => {
+      const next = new Set(ids);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  private setRemovingOrder(id: string, removing: boolean): void {
+    this.removingOrderIds.update((ids) => {
+      const next = new Set(ids);
+      if (removing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   async removeOrderItem(item: OrderItem): Promise<void> {
@@ -279,10 +324,10 @@ export class TabDetailComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed || this.itemPendingIds().has(item.id)) return;
-    this.setItemPending(item.id, true);
+    this.setRemovingOrder(item.id, true);
     this.ordersApi
       .deleteItem(item.id)
-      .pipe(finalize(() => this.setItemPending(item.id, false)))
+      .pipe(finalize(() => this.setRemovingOrder(item.id, false)))
       .subscribe({
         next: () => this.orders.update((orders) => orders.filter((o) => o.id !== item.id)),
         error: (err: unknown) =>
@@ -290,15 +335,6 @@ export class TabDetailComponent implements OnInit {
             warn: true,
           }),
       });
-  }
-
-  private setItemPending(id: string, pending: boolean): void {
-    this.itemPendingIds.update((ids) => {
-      const next = new Set(ids);
-      if (pending) next.add(id);
-      else next.delete(id);
-      return next;
-    });
   }
 
   async copyTrackingCode(): Promise<void> {
@@ -331,10 +367,10 @@ export class TabDetailComponent implements OnInit {
     ref.closed.subscribe((value) => {
       const tableId = typeof value === 'string' ? value : '';
       if (!tableId || this.actionPending()) return;
-      this.actionPending.set(true);
+      this.transferringTab.set(true);
       this.tabsApi
         .transferTab(this.tabId, tableId)
-        .pipe(finalize(() => this.actionPending.set(false)))
+        .pipe(finalize(() => this.transferringTab.set(false)))
         .subscribe({
           next: () => {
             this.toasts.toast('Tab Transferred');
@@ -374,10 +410,10 @@ export class TabDetailComponent implements OnInit {
     ref.closed.subscribe((value) => {
       const targetTabId = typeof value === 'string' ? value : '';
       if (!targetTabId || this.actionPending()) return;
-      this.actionPending.set(true);
+      this.mergingTab.set(true);
       this.tabsApi
         .mergeTab(this.tabId, targetTabId)
-        .pipe(finalize(() => this.actionPending.set(false)))
+        .pipe(finalize(() => this.mergingTab.set(false)))
         .subscribe({
           next: (mergedTab) => {
             const target = mergedTab as OpenTabView;
@@ -407,10 +443,10 @@ export class TabDetailComponent implements OnInit {
       tone: 'danger',
     });
     if (!confirmed || this.actionPending()) return;
-    this.actionPending.set(true);
+    this.voidingTab.set(true);
     this.tabsApi
       .voidTab(this.tabId)
-      .pipe(finalize(() => this.actionPending.set(false)))
+      .pipe(finalize(() => this.voidingTab.set(false)))
       .subscribe({
         next: () => {
           const successText =
@@ -431,10 +467,10 @@ export class TabDetailComponent implements OnInit {
       discountKobo: this.discountKobo(),
       reason: this.discountReason() || undefined,
     };
-    this.actionPending.set(true);
+    this.applyingDiscount.set(true);
     this.billsApi
       .applyDiscount(this.tabId, payload)
-      .pipe(finalize(() => this.actionPending.set(false)))
+      .pipe(finalize(() => this.applyingDiscount.set(false)))
       .subscribe({
         next: () => {
           this.toasts.toast('Discount Applied');
@@ -460,39 +496,35 @@ export class TabDetailComponent implements OnInit {
     });
     ref.closed.subscribe((confirmed) => {
       if (confirmed !== true || this.actionPending()) return;
-      // The guard spans generate + close; it is released when the close settles, or when
-      // generate settles without a bill (the two calls stay separate and non-atomic, as before).
-      this.actionPending.set(true);
-      let closing = false;
+      // The guard spans generate + close and is released when the chain settles, whichever
+      // step fails (the two calls stay separate and non-atomic, as before).
+      this.closingTab.set(true);
       this.billsApi
         .generate(this.tabId, { discountKobo: this.discountKobo() || undefined })
         .pipe(
-          finalize(() => {
-            if (!closing) this.actionPending.set(false);
+          catchError((err: unknown) => {
+            this.toasts.toast(showApiErrorToast(err, 'Failed to Generate Bill'), { warn: true });
+            return EMPTY;
           }),
+          switchMap((bill: Bill) =>
+            this.tabsApi.closeTab(this.tabId).pipe(
+              catchError((err: unknown) => {
+                this.toasts.toast(showApiErrorToast(err, 'Failed to Close Tab'), { warn: true });
+                return EMPTY;
+              }),
+              map(() => bill),
+            ),
+          ),
+          finalize(() => this.closingTab.set(false)),
         )
-        .subscribe({
-          next: (bill: Bill) => {
-            closing = true;
-            this.tabsApi
-              .closeTab(this.tabId)
-              .pipe(finalize(() => this.actionPending.set(false)))
-              .subscribe({
-                next: () => {
-                  const resultRef = this.dialogs.open(TabCloseDialogComponent, {
-                    kind: 'result',
-                    bill,
-                  });
-                  resultRef.closed.subscribe((choice) => {
-                    if (choice === 'view') void this.router.navigate(['/bills']);
-                  });
-                },
-                error: (err: unknown) =>
-                  this.toasts.toast(showApiErrorToast(err, 'Failed to Close Tab'), { warn: true }),
-              });
-          },
-          error: (err: unknown) =>
-            this.toasts.toast(showApiErrorToast(err, 'Failed to Generate Bill'), { warn: true }),
+        .subscribe((bill: Bill) => {
+          const resultRef = this.dialogs.open(TabCloseDialogComponent, {
+            kind: 'result',
+            bill,
+          });
+          resultRef.closed.subscribe((choice) => {
+            if (choice === 'view') void this.router.navigate(['/bills']);
+          });
         });
     });
   }

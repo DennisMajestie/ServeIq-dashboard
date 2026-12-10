@@ -8,7 +8,8 @@ export type ButtonVariant =
   | 'danger'
   | 'success'
   | 'warning'
-  | 'info';
+  | 'info'
+  | 'brand';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 export type ButtonType = 'button' | 'submit' | 'reset';
 
@@ -59,8 +60,10 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       outline-offset: 2px;
     }
     .ui-btn--sm {
-      height: 32px;
+      height: 30px;
       padding: 0 10px;
+      gap: 6px;
+      border-radius: 9px;
       font-size: var(--fs-xs);
     }
     .ui-btn--md {
@@ -72,6 +75,10 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       height: 48px;
       padding: 0 22px;
       font-size: var(--fs-lg);
+    }
+    :host(:hover):not([disabled]) {
+      box-shadow: 0 4px 12px -6px var(--accent-glow);
+      border-color: var(--line-2);
     }
     .ui-btn--primary {
       background: var(--accent);
@@ -105,6 +112,45 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       background: var(--info-soft);
       color: var(--info);
       border-color: var(--info-soft);
+    }
+    .ui-btn--brand {
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
+      box-shadow: 0 6px 14px -8px var(--brand);
+    }
+    .ui-btn--brand:hover:not([disabled]) {
+      background: var(--brand-deep);
+      border-color: var(--brand-deep);
+    }
+    :host(.ui-btn--sm.ui-btn--secondary),
+    :host(.ui-btn--sm.ui-btn--danger),
+    :host(.ui-btn--sm.ui-btn--success),
+    :host(.ui-btn--sm.ui-btn--warning),
+    :host(.ui-btn--sm.ui-btn--info) {
+      background: transparent;
+      color: var(--ink);
+      border-color: transparent;
+    }
+    :host(.ui-btn--sm.ui-btn--danger) app-ui-icon {
+      color: var(--bad);
+    }
+    :host(.ui-btn--sm.ui-btn--success) app-ui-icon {
+      color: var(--good);
+    }
+    :host(.ui-btn--sm.ui-btn--warning) app-ui-icon {
+      color: var(--warn);
+    }
+    :host(.ui-btn--sm.ui-btn--info) app-ui-icon {
+      color: var(--info);
+    }
+    :host(.icon-action) {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-color: transparent;
+      border-radius: var(--r-full);
+      background: transparent;
     }
     .ui-btn__spinner {
       width: 14px;

@@ -17,7 +17,10 @@ import {
   PeakEfficiencyEntry,
   PeakHoursEntry,
   ReportsApiService,
+  Table,
   TableVelocityEntry,
+  TablesApiService,
+  User,
   UserApiService,
   showApiErrorToast,
 } from '@ombria/shared';
@@ -27,7 +30,7 @@ import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
-import { UiIconComponent } from '../../ui/icon.component';
+import { IconName, UiIconComponent } from '../../ui/icon.component';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
@@ -48,6 +51,10 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     <div class="phead">
       <div class="phead__text">
         <h1>Executive Control</h1>
+        <p class="dash-greeting">
+          {{ greeting() }}, {{ greetingName() }}
+          <span class="dash-role">{{ roleLabel() }}</span>
+        </p>
         <p>
           Real-time performance metrics for
           <strong>{{ branchName() || 'Dashboard' }}</strong>
@@ -97,6 +104,17 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           </div>
           <div class="kpi__foot">
             <span>{{ stats().realTimeSales > 0 ? 'Today' : 'Sales' }}</span>
+            @if (peakHours().length > 0) {
+              <app-ui-chart
+                type="line"
+                [labels]="peakHourLabels()"
+                [datasets]="sparklineDatasets()"
+                [showAxes]="false"
+                height="30px"
+                class="kpi-spark"
+                ariaLabel="Revenue trend"
+              />
+            }
           </div>
         </article>
 
@@ -105,9 +123,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             <app-ui-icon name="grid" [size]="16" />
             <span>Active Tables</span>
           </div>
-          <div class="kpi__value num">{{ stats().activeTables }}</div>
+          <div class="kpi__value num">{{ activeTables() }}</div>
           <div class="kpi__foot">
-            <span>of {{ stats().totalTables }} · {{ occupancyPercent() }}% busy</span>
+            <span>of {{ totalTables() }} · {{ occupancyPercent() }}% busy</span>
           </div>
         </article>
 
@@ -267,13 +285,16 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             @if (needsAttention().length > 0) {
               <div class="attention-list">
                 @for (item of needsAttention(); track item.label) {
-                  <a class="attention-row" [routerLink]="item.route">
-                    <div>
+                  <div class="attention-alert">
+                    <span class="attention-alert__mark" aria-hidden="true">
+                      <app-ui-icon [name]="item.icon" [size]="20" />
+                    </span>
+                    <span class="attention-alert__text">
                       <strong>{{ item.label }}</strong>
                       <small>{{ item.sub }}</small>
-                    </div>
-                    <app-ui-icon name="chevronRight" [size]="16" />
-                  </a>
+                    </span>
+                    <a class="attention-alert__action" [routerLink]="item.route">View</a>
+                  </div>
                 }
               </div>
             } @else {
@@ -370,6 +391,57 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: grid;
       gap: 8px;
     }
+    .attention-alert {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .attention-alert__mark {
+      width: 42px;
+      height: 42px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--brand);
+      border-radius: var(--r-full);
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .attention-alert__text {
+      display: grid;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+    .attention-alert__text strong {
+      font-size: var(--fs-md);
+      color: var(--ink);
+    }
+    .attention-alert__text small {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+    .attention-alert__action {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+      border-radius: var(--r-full);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .attention-alert__action:hover {
+      background: var(--brand);
+      color: var(--brand-ink);
+    }
     .order-row,
     .attention-row {
       display: flex;
@@ -400,6 +472,30 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       color: var(--muted);
       font-size: var(--fs-xs);
     }
+    .dash-greeting {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .dash-role {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: var(--r-full);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: var(--fs-2xs);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .kpi-spark {
+      width: 92px;
+      height: 30px;
+      margin-left: auto;
+    }
     @media (max-width: 1024px) {
       .kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -415,6 +511,7 @@ export class DashboardComponent implements OnInit {
   private readonly branchService = inject(BranchesApiService);
   private readonly reportsService = inject(ReportsApiService);
   private readonly userApi = inject(UserApiService);
+  private readonly tablesApi = inject(TablesApiService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchContext = inject(BranchContextService);
@@ -422,6 +519,20 @@ export class DashboardComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly branchName = signal('');
+  readonly currentUser = signal<User | null>(null);
+  readonly greeting = computed(() => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  });
+  readonly greetingName = computed(
+    () => this.currentUser()?.fullName?.trim().split(/\s+/)[0] || 'there',
+  );
+  readonly roleLabel = computed(() => {
+    const role = this.currentUser()?.role || '';
+    return role
+      .replaceAll('_', ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  });
   readonly peakHours = signal<PeakHoursEntry[]>([]);
   readonly tableVelocity = signal<TableVelocityEntry[]>([]);
   readonly peakEfficiency = signal<PeakEfficiencyEntry[]>([]);
@@ -443,8 +554,16 @@ export class DashboardComponent implements OnInit {
 
   readonly waiterPerformance = computed(() => (this.stats().waiterPerformance || []).slice(0, 5));
   readonly recentOrders = computed(() => this.stats().recentOrders || []);
-  readonly activeTables = computed(() => this.stats().activeTables);
-  readonly totalTables = computed(() => this.stats().totalTables);
+  readonly tables = signal<readonly Table[]>([]);
+  readonly tablesLoaded = signal(false);
+  readonly activeTables = computed(() =>
+    this.tablesLoaded()
+      ? this.tables().filter((table) => table.status === 'occupied').length
+      : this.stats().activeTables,
+  );
+  readonly totalTables = computed(() =>
+    this.tablesLoaded() ? this.tables().length : this.stats().totalTables,
+  );
   readonly staffCount = computed(() => (this.stats().waiterPerformance || []).length);
   readonly staffOnDuty = computed(() => this.staffCount());
 
@@ -490,13 +609,14 @@ export class DashboardComponent implements OnInit {
   ]);
 
   readonly needsAttention = computed(() => {
-    const items: { label: string; sub: string; route: string }[] = [];
+    const items: { label: string; sub: string; route: string; icon: IconName }[] = [];
     const s = this.stats();
     if (s.openTabs > 0) {
       items.push({
         label: `${s.openTabs} open tab${s.openTabs === 1 ? '' : 's'}`,
         sub: 'need service',
         route: '/tabs',
+        icon: 'card',
       });
     }
     if (s.activeTables > 0) {
@@ -504,6 +624,7 @@ export class DashboardComponent implements OnInit {
         label: `${s.activeTables} active table${s.activeTables === 1 ? '' : 's'}`,
         sub: 'currently seated',
         route: '/tables',
+        icon: 'grid',
       });
     }
     if (this.staffOnDuty() === 0) {
@@ -511,6 +632,7 @@ export class DashboardComponent implements OnInit {
         label: 'No staff on duty',
         sub: 'shift may be empty',
         route: '/shifts',
+        icon: 'user',
       });
     }
     return items.slice(0, 4);
@@ -531,6 +653,7 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (user) => {
+          this.currentUser.set(user as User);
           let role: string = user.role;
           if (role === 'superadmin') role = 'super_admin';
           if (role === 'super_admin') {
@@ -553,6 +676,7 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.loadStats();
+        this.loadTables();
         this.loadPeakHours();
         this.loadTableVelocity();
         this.loadPeakEfficiency();
@@ -562,6 +686,7 @@ export class DashboardComponent implements OnInit {
   private refreshAll(): void {
     this.loadBranchName();
     this.loadStats();
+    this.loadTables();
     this.loadPeakHours();
     this.loadTableVelocity();
     this.loadPeakEfficiency();
@@ -612,6 +737,19 @@ export class DashboardComponent implements OnInit {
               : 'Failed to load dashboard stats.',
           );
         },
+      });
+  }
+
+  loadTables(): void {
+    this.tablesApi
+      .getAllTables()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          this.tables.set(rows ?? []);
+          this.tablesLoaded.set(true);
+        },
+        error: () => this.tablesLoaded.set(false),
       });
   }
 

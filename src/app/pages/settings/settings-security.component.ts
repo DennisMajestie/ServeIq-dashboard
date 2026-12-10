@@ -29,7 +29,11 @@ import { SettingsFormService } from './settings-form.service';
             (valueChange)="confirm.set($event)"
           />
         </app-ui-form-field>
-        <app-ui-button [disabled]="settings.saving() || !password() || !confirm()" (click)="save()">
+        <app-ui-button
+          [disabled]="settings.saving() || !password() || !confirm()"
+          [loading]="settings.saving()"
+          (click)="save()"
+        >
           Update Password
         </app-ui-button>
       </div>

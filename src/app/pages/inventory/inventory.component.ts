@@ -226,17 +226,12 @@ export class InventoryItemDialogComponent {
     const request = this.data.item
       ? this.api.update(this.data.item.id, payload)
       : this.api.create(payload);
-    request.subscribe({
-      next: (item) => {
-        this.submitting.set(false);
-        this.close(item);
-      },
-      error: (err) => {
-        this.submitting.set(false);
+    request.pipe(finalize(() => this.submitting.set(false))).subscribe({
+      next: (item) => this.close(item),
+      error: (err) =>
         this.error.set(
-          err?.status === 400 ? (err?.error?.message ?? 'Invalid input.') : 'Could not save item.',
-        );
-      },
+          showApiErrorToast(err, err?.status === 400 ? 'Invalid input.' : 'Could not save item.'),
+        ),
     });
   }
 }
@@ -279,7 +274,7 @@ export interface InventoryRestockDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()" [disabled]="submitting()" [loading]="submitting()"
+        <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit()"
           >Restock</app-ui-button
         >
       </div>
@@ -421,7 +416,7 @@ export interface InventoryTrackingDialogData {
       }
       <div dialog-actions class="inv-actions">
         <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-        <app-ui-button (click)="submit()" [disabled]="submitting()" [loading]="submitting()"
+        <app-ui-button [disabled]="submitting()" [loading]="submitting()" (click)="submit()"
           >Start Tracking</app-ui-button
         >
       </div>
@@ -496,14 +491,23 @@ export class InventoryTrackingDialogComponent {
         <p>Track stock levels and movements.</p>
       </div>
       <div class="inv-head-actions">
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/audit')">Audit</app-ui-button>
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/reconcile')"
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/audit')">Audit</app-ui-button>
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/reconcile')"
           >Reconcile</app-ui-button
         >
-        <app-ui-button variant="ghost" (click)="goTo('/inventory/daily-tally')"
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/daily-tally')"
           >Daily Tally</app-ui-button
         >
-        <app-ui-button variant="secondary" (click)="refresh()">Refresh</app-ui-button>
+        <app-ui-button
+          variant="secondary"
+          size="sm"
+          [attr.aria-pressed]="lowStockOnly()"
+          (click)="toggleLowStockOnly()"
+          >{{ lowStockOnly() ? 'All Items' : 'Low stock only' }}</app-ui-button
+        >
+        <app-ui-button variant="secondary" [loading]="isLoading()" (click)="refresh()"
+          >Refresh</app-ui-button
+        >
         <app-ui-button (click)="openCreateModal()">Add Item</app-ui-button>
       </div>
     </div>
@@ -515,45 +519,86 @@ export class InventoryTrackingDialogComponent {
         }
       </section>
     } @else {
-      <section class="card">
-        @for (item of filteredItems(); track item.id) {
-          <div class="inv-row">
-            <span
-              ><strong>{{ item.name }}</strong> <span class="muted">{{ item.category }}</span></span
-            >
-            <span class="num">{{ item.quantityInStock }}</span>
-            <span class="num"><app-money [kobo]="item.costPriceKobo || 0" /></span>
-            <span class="num"><app-money [kobo]="item.priceKobo" /></span>
-            @if (item.trackStock && lowStock(item)) {
-              <app-ui-badge tone="bad">Low stock</app-ui-badge>
-            } @else {
-              <app-ui-badge tone="good">In stock</app-ui-badge>
-            }
-            <div class="inv-row__actions">
-              <app-ui-button variant="ghost" size="sm" (click)="openRestockModal(item)"
-                >Restock</app-ui-button
-              >
-              <app-ui-button variant="ghost" size="sm" (click)="viewMovements(item)"
-                >History</app-ui-button
-              >
-              <app-ui-button variant="ghost" size="sm" (click)="openEditModal(item)"
-                >Edit</app-ui-button
-              >
-              <app-ui-button
-                variant="ghost"
-                size="sm"
-                [disabled]="deletingIds().has(item.id)"
-                (click)="deleteItem(item)"
-                >Delete</app-ui-button
-              >
-            </div>
-          </div>
-        } @empty {
-          <app-ui-empty-state
-            title="No inventory items"
-            message="Add an item to start tracking stock."
-          />
-        }
+      <section class="card inv-card">
+        <div class="table-wrap">
+          <table class="table inv-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Cost price</th>
+                <th scope="col" class="num">Selling price</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of filteredItems(); track item.id) {
+                <tr class="inv-row">
+                  <td>
+                    <span class="inv-row__name">
+                      <strong>{{ item.name }}</strong>
+                      <small class="muted">{{ item.category }}</small>
+                    </span>
+                  </td>
+                  <td class="num">{{ item.quantityInStock }}</td>
+                  <td class="num"><app-money [kobo]="item.costPriceKobo || 0" /></td>
+                  <td class="num"><app-money [kobo]="item.priceKobo" /></td>
+                  <td>
+                    @if (item.trackStock && lowStock(item)) {
+                      <app-ui-badge tone="bad" [dot]="true">Low stock</app-ui-badge>
+                    } @else {
+                      <app-ui-badge tone="good" [dot]="true">In stock</app-ui-badge>
+                    }
+                  </td>
+                  <td>
+                    <div class="row-actions inv-row__actions">
+                      <app-ui-button
+                        variant="warning"
+                        icon="refresh"
+                        size="sm"
+                        (click)="openRestockModal(item)"
+                        >Restock</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="info"
+                        icon="clock"
+                        size="sm"
+                        (click)="viewMovements(item)"
+                        >History</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="secondary"
+                        icon="edit"
+                        size="sm"
+                        (click)="openEditModal(item)"
+                        >Edit</app-ui-button
+                      >
+                      <app-ui-button
+                        variant="danger"
+                        icon="trash"
+                        size="sm"
+                        [disabled]="deletingIds().has(item.id)"
+                        [loading]="deletingIds().has(item.id)"
+                        (click)="deleteItem(item)"
+                        >Delete</app-ui-button
+                      >
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <app-ui-empty-state
+                      title="No inventory items"
+                      message="Add an item to start tracking stock."
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
 
       @if (untracked().length) {
@@ -566,7 +611,7 @@ export class InventoryTrackingDialogComponent {
           </header>
           @if (showUntracked()) {
             @for (item of untracked(); track item.id) {
-              <div class="inv-row">
+              <div class="inv-untracked-row">
                 <span>{{ item.name }}</span>
                 <app-ui-button size="sm" (click)="startTracking(item)"
                   >Start Tracking</app-ui-button
@@ -582,28 +627,41 @@ export class InventoryTrackingDialogComponent {
     .inv-head-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 10px;
     }
     .inv-loading {
       display: grid;
       gap: 10px;
       padding: 16px;
     }
-    .inv-row {
+    .inv-table {
+      min-width: 900px;
+    }
+    .inv-row td {
+      padding: 12px 14px;
+      vertical-align: middle;
+    }
+    .inv-row td.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .inv-row__name {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) repeat(3, auto) auto auto;
-      gap: 10px;
+      gap: 4px;
+      min-width: 0;
+    }
+    .inv-untracked-row {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
       padding: 10px 0;
       border-bottom: 1px solid var(--line);
     }
-    .inv-row:last-child {
-      border-bottom: 0;
-    }
     .inv-row__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+      gap: 8px;
+      justify-content: flex-end;
     }
     .inv-untracked {
       display: grid;
@@ -614,9 +672,9 @@ export class InventoryTrackingDialogComponent {
       justify-content: space-between;
       align-items: center;
     }
-    @media (max-width: 900px) {
-      .inv-row {
-        grid-template-columns: 1fr;
+    @media (max-width: 720px) {
+      .inv-untracked-row {
+        align-items: flex-start;
       }
     }
   `,
@@ -653,23 +711,26 @@ export class InventoryComponent implements OnInit {
   }
 
   loadInventory(): void {
-    this.api.getAlerts().subscribe({
-      next: (alerts) => {
-        this.items.set(alerts ?? []);
+    this.isLoading.set(true);
+    const request = this.lowStockOnly() ? this.api.getAlerts() : this.api.list();
+    request.subscribe({
+      next: (rows) => {
+        this.items.set(rows ?? []);
         this.isLoading.set(false);
       },
       error: (err: unknown) => {
         this.isLoading.set(false);
-        this.toasts.toast(showApiErrorToast(err, 'Could not load stock alerts'), { warn: true });
+        const fallback = this.lowStockOnly()
+          ? 'Could not load stock alerts'
+          : 'Could not load inventory items';
+        this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
       },
     });
-    this.api.list().subscribe({
-      next: (items) => this.items.set(items ?? []),
-      error: (err: unknown) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not load inventory items'), {
-          warn: true,
-        }),
-    });
+  }
+
+  toggleLowStockOnly(): void {
+    this.lowStockOnly.update((value) => !value);
+    this.loadInventory();
   }
 
   refresh(): void {
@@ -714,6 +775,7 @@ export class InventoryComponent implements OnInit {
   }
 
   deleteItem(item: MenuItem): void {
+    if (this.deletingIds().has(item.id)) return;
     void this.dialogs
       .confirm({
         title: 'Delete item?',
@@ -723,15 +785,15 @@ export class InventoryComponent implements OnInit {
       })
       .then((confirmed) => {
         if (!confirmed || this.deletingIds().has(item.id)) return;
-        this.setDeleting(item.id, true);
+        this.deletingIds.update((ids) => withId(ids, item.id));
         this.api
           .removeById(item.id)
-          .pipe(finalize(() => this.setDeleting(item.id, false)))
+          .pipe(finalize(() => this.deletingIds.update((ids) => withoutId(ids, item.id))))
           .subscribe({
-          next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
-          error: (err) =>
-            this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
-        });
+            next: () => this.items.update((list) => list.filter((i) => i.id !== item.id)),
+            error: (err) =>
+              this.toasts.toast(showApiErrorToast(err, 'Could not delete item'), { warn: true }),
+          });
       });
   }
 
@@ -770,13 +832,14 @@ export class InventoryComponent implements OnInit {
         });
       });
   }
+}
 
-  private setDeleting(id: string, deleting: boolean): void {
-    this.deletingIds.update((ids) => {
-      const next = new Set(ids);
-      if (deleting) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
+function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(ids).add(id);
+}
+
+function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }

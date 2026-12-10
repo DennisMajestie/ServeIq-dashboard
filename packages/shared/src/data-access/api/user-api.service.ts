@@ -56,9 +56,12 @@ export class UserApiService extends BaseApiService {
     );
   }
 
-  /** Reset a staff member's PIN (owner only). */
-  resetStaffPin(id: string, pin: string): Observable<void> {
-    return this.patch<void>(buildUrl(API_CONFIG.endpoints.users.resetPin, { id }), { pin });
+  /** Reset a staff member's PIN (owner only); the backend generates and returns the new PIN. */
+  resetStaffPin(id: string, pin: string): Observable<{ pin?: string }> {
+    return this.patch<{ pin?: string }>(
+      buildUrl(API_CONFIG.endpoints.users.resetPin, { id }),
+      { pin },
+    );
   }
 
   /** Delete a waiter (owner only). */

@@ -49,29 +49,34 @@ export interface TableDialogData {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog [title]="isEdit ? 'Edit Table ' + data.table!.tableNumber : 'Add New Table'">
+    <app-ui-dialog
+      [centered]="true"
+      [title]="isEdit ? 'Edit Table ' + data.table!.tableNumber : 'Add New Table'"
+    >
       <form class="tbl-form" (submit)="submit($event)">
         @if (error()) {
           <p class="tbl-error" role="alert">{{ error() }}</p>
         }
 
         @if (!isEdit) {
-          <app-ui-form-field label="Table number" for="tbl-number">
+          <app-ui-form-field label="">
             <app-ui-input
               id="tbl-number"
               type="number"
               placeholder="Table number"
+              aria-label="Table number"
               [value]="tableNumber()"
               (valueChange)="tableNumber.set($event)"
             />
           </app-ui-form-field>
         }
 
-        <app-ui-form-field label="Capacity (seats)" for="tbl-capacity">
+        <app-ui-form-field label="">
           <app-ui-input
             id="tbl-capacity"
             type="number"
             placeholder="Capacity (seats)"
+            aria-label="Capacity (seats)"
             [value]="capacity()"
             (valueChange)="capacity.set($event)"
           />
@@ -81,7 +86,12 @@ export interface TableDialogData {
 
         <div class="tbl-actions">
           <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
-          <app-ui-button [disabled]="submitting()" (click)="submit($event)">
+          <app-ui-button
+            variant="brand"
+            [disabled]="submitting()"
+            [loading]="submitting()"
+            (click)="submit($event)"
+          >
             {{ submitting() ? 'Saving...' : isEdit ? 'Save' : 'Create' }}
           </app-ui-button>
         </div>
@@ -91,8 +101,15 @@ export interface TableDialogData {
   styles: `
     .tbl-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(360px, 84vw);
+      justify-items: center;
+    }
+    .tbl-form app-ui-form-field {
+      width: 100%;
+    }
+    .tbl-form app-ui-input {
+      --input-bg: var(--well);
     }
     .tbl-error {
       margin: 0;
@@ -105,9 +122,11 @@ export interface TableDialogData {
     }
     .tbl-actions {
       display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 4px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+      width: 100%;
     }
   `,
 })
@@ -337,12 +356,13 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                 }
               </div>
 
-              <div class="table-actions">
+              <div class="row-actions table-actions">
                 <app-ui-button
                   variant="ghost"
                   size="sm"
                   aria-label="Set Available"
                   [disabled]="pendingIds().has(table.id)"
+                  [loading]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'available')"
                 >
                   <app-ui-icon name="check" [size]="14" />
@@ -352,6 +372,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   size="sm"
                   aria-label="Set Occupied"
                   [disabled]="pendingIds().has(table.id)"
+                  [loading]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'occupied')"
                 >
                   <app-ui-icon name="user" [size]="14" />
@@ -361,6 +382,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   size="sm"
                   aria-label="Set Reserved"
                   [disabled]="pendingIds().has(table.id)"
+                  [loading]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'reserved')"
                 >
                   <app-ui-icon name="clock" [size]="14" />
@@ -370,6 +392,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   size="sm"
                   aria-label="Delete table"
                   [disabled]="pendingIds().has(table.id)"
+                  [loading]="pendingIds().has(table.id)"
                   (click)="$event.stopPropagation(); deleteTable(table)"
                 >
                   <app-ui-icon name="trash" [size]="14" />

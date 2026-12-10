@@ -53,7 +53,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       </div>
       <div class="oq-head-actions">
         <app-ui-button variant="secondary" (click)="goBack()">Dashboard</app-ui-button>
-        <app-ui-button [disabled]="isRefreshing()" (click)="refreshAll()">Refresh</app-ui-button>
+        <app-ui-button [disabled]="isRefreshing()" [loading]="isRefreshing()" (click)="refreshAll()"
+          >Refresh</app-ui-button
+        >
       </div>
     </div>
 
@@ -116,7 +118,7 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
           <div class="detail-row">
             <span>Waiters on duty</span><span>{{ waitersOnDuty().length }}</span>
           </div>
-          <div class="oq-avatars">
+          <div class="avstack oq-avatars">
             @for (waiter of waitersOnDuty().slice(0, 8); track waiter.id) {
               <img [src]="waiter.avatarUrl || avatarUrl(waiter.fullName)" [alt]="waiter.fullName" />
             }
@@ -132,6 +134,11 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
 
     <section class="card">
       <nav class="oq-tabs" aria-label="Order queue tabs">
+        <span
+          class="oq-tabs__thumb"
+          [style.left.%]="activeIndex() * 25"
+          aria-hidden="true"
+        ></span>
         @for (tab of tabs; track tab.id) {
           <button
             type="button"
@@ -239,19 +246,36 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     .oq-avatars img {
       width: 36px;
       height: 36px;
-      border: 2px solid var(--card-3);
+      border: 2px solid var(--panel);
       border-radius: var(--r-full);
       object-fit: cover;
     }
+    .oq-avatars img + img {
+      margin-left: -8px;
+    }
     .oq-tabs {
+      position: relative;
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 8px;
       margin-bottom: 16px;
     }
+    .oq-tabs__thumb {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 25%;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: left 0.38s var(--ease);
+      pointer-events: none;
+    }
     .oq-tabs button {
+      flex: 1 1 0;
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
       padding: 9px 16px;
       border: 1px solid var(--line);
@@ -263,9 +287,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       font-weight: 600;
     }
     .oq-tab--active {
-      color: var(--accent-text);
+      color: var(--accent);
       border-color: var(--accent);
-      background: var(--accent);
+      background: var(--accent-soft);
     }
     .oq-loading {
       display: grid;
@@ -275,6 +299,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     .oq-list {
       display: grid;
       gap: 16px;
+    }
+    .oq-activity {
+      margin-top: var(--gap);
     }
     .oq-activity-row {
       font-size: var(--fs-md);
@@ -307,6 +334,9 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     { id: 'cash', label: 'Cash @ counter' },
   ];
   readonly activeTab = signal<OrderQueueTab>('pending');
+  readonly activeIndex = computed(() =>
+    Math.max(0, this.tabs.findIndex((tab) => tab.id === this.activeTab())),
+  );
   readonly pending = signal<readonly OrderGroup[]>([]);
   readonly preparing = signal<readonly OrderGroup[]>([]);
   readonly ready = signal<readonly OrderGroup[]>([]);

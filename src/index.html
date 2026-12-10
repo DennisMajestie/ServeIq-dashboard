@@ -14,9 +14,129 @@
       rel="stylesheet"
     />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <style>
+      #sq-preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #262626;
+        transition:
+          opacity 0.4s ease,
+          visibility 0.4s ease;
+      }
+      #sq-preloader.hidden,
+      body.sq-loaded #sq-preloader {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .sq-preloader-logo {
+        width: 140px;
+        height: 140px;
+        position: relative;
+        animation: sq-logo-pulse 2s ease-in-out infinite;
+      }
+      .sq-preloader-logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .sq-preloader-logo .sq-logo-light {
+        display: block;
+      }
+      .sq-preloader-logo .sq-logo-dark {
+        display: none;
+      }
+      .sq-preloader-text {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #a8a8a8;
+        font:
+          600 13px/1.4 Urbanist,
+          system-ui,
+          sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      @keyframes sq-logo-pulse {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.9;
+        }
+        50% {
+          transform: scale(1.03);
+          opacity: 1;
+        }
+      }
+      [data-theme='light'] #sq-preloader {
+        background: #f6f6f6;
+      }
+      [data-theme='light'] .sq-preloader-text {
+        color: #475569;
+      }
+      [data-theme='light'] .sq-preloader-logo .sq-logo-light {
+        display: none;
+      }
+      [data-theme='light'] .sq-preloader-logo .sq-logo-dark {
+        display: block;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sq-preloader-logo {
+          animation: none;
+        }
+        #sq-preloader {
+          transition: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="sq-preloader" aria-hidden="true">
+      <div class="sq-preloader-logo" role="img" aria-label="ServeIQ loading">
+        <img class="sq-logo-light" src="/serveiq-dark-logo.png" alt="ServeIQ" />
+        <img class="sq-logo-dark" src="/serveiq-logo.png" alt="ServeIQ" />
+      </div>
+      <span class="sq-preloader-text">from ServeIQ</span>
+    </div>
     <a class="skip" href="#main">Skip to content</a>
     <app-root></app-root>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var started = Date.now();
+        var done = false;
+        var finish = function () {
+          if (done) return;
+          done = true;
+          var elapsed = Date.now() - started;
+          setTimeout(function () {
+            document.body.classList.add('sq-loaded');
+            sessionStorage.setItem('serveiq:admin:booted', '1');
+          }, Math.max(0, 650 - elapsed));
+        };
+        var observer = new MutationObserver(function () {
+          var app = document.querySelector('app-root');
+          if (app && app.children.length > 0) {
+            finish();
+            observer.disconnect();
+          }
+        });
+        var root = document.querySelector('app-root');
+        if (root && root.children.length > 0) {
+          finish();
+        } else {
+          observer.observe(document.body, { childList: true, subtree: true });
+        }
+        setTimeout(finish, 8000);
+      });
+    </script>
   </body>
 </html>

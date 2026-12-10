@@ -36,6 +36,7 @@ export class SettingsFormService {
   readonly kdsEnabled = signal(false);
   readonly kdsBranch = signal('');
   readonly saving = signal(false);
+  readonly uploading = signal(false);
   readonly kdsLoading = signal(false);
   readonly sendingCode = signal(false);
   readonly verifying = signal(false);
@@ -165,12 +166,18 @@ export class SettingsFormService {
   }
 
   saveBranchSettings(id: string, settings: any, success: string): void {
-    if (!id) return;
-    this.branchesApi.updateSettings(id, settings).subscribe({
-      next: () => this.toasts.toast(success),
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not save branch settings'), { warn: true }),
-    });
+    if (!id || this.saving()) return;
+    this.saving.set(true);
+    this.branchesApi
+      .updateSettings(id, settings)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => this.toasts.toast(success),
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not save branch settings'), {
+            warn: true,
+          }),
+      });
   }
 
   loadBranch(id: string, onLoad: (branch: Branch) => void): void {
@@ -232,32 +239,41 @@ export class SettingsFormService {
   }
 
   uploadLogo(file: File, done: (url: string) => void): void {
-    this.uploads.uploadFile(file).subscribe({
-      next: (result) => done(result.url),
-      error: (err) => this.warn(err, 'Could not upload logo. Branding was not saved.'),
-    });
+    if (this.uploading()) return;
+    this.uploading.set(true);
+    this.uploads
+      .uploadFile(file)
+      .pipe(finalize(() => this.uploading.set(false)))
+      .subscribe({
+        next: (result) => done(result.url),
+        error: (err) => this.warn(err, 'Could not upload logo. Branding was not saved.'),
+      });
   }
 
-  createWaiter(payload: any, done: () => void): void {
+  createWaiter(payload: any, done: (pin?: string) => void): void {
     this.users.createWaiter(payload).subscribe({
-      next: () => {
+      next: (user) => {
         this.toasts.toast('Staff member created');
-        this.reloadStaff(done);
+        this.reloadStaff(() => done((user as typeof user & { pin?: string }).pin));
       },
       error: (err) =>
         this.toasts.toast(showApiErrorToast(err, 'Could not create staff member'), { warn: true }),
     });
   }
 
-  /** Sends the manager-entered PIN; the backend does not generate one (defect #52). */
-  resetPin(id: string, pin: string, done: (pin: string) => void): void {
+  /** The backend generates a new 4-digit PIN and returns it for display. */
+  resetPin(id: string, done: (pin: string) => void): void {
     if (this.pinResetIds().has(id)) return;
     this.track(this.pinResetIds, id, true);
     this.users
-      .resetStaffPin(id, pin)
+      .resetStaffPin(id, '')
       .pipe(finalize(() => this.track(this.pinResetIds, id, false)))
       .subscribe({
-        next: () => done(pin),
+        next: (response) => {
+          const pin = response?.pin;
+          if (pin) done(pin);
+          else this.warn(new Error('No PIN returned'), 'Could not read the new PIN');
+        },
         error: (err) => this.warn(err, 'Could not reset PIN'),
       });
   }
@@ -300,14 +316,19 @@ export class SettingsFormService {
   }
 
   updatePassword(password: string, done: () => void): void {
-    this.users.updateMe({ password } as any).subscribe({
-      next: () => {
-        this.toasts.toast('Password updated');
-        done();
-      },
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not update password'), { warn: true }),
-    });
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.users
+      .updateMe({ password } as any)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          this.toasts.toast('Password updated');
+          done();
+        },
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Could not update password'), { warn: true }),
+      });
   }
 
   sendCode(done: () => void): void {

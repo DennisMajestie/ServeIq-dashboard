@@ -55,6 +55,7 @@ import { MoneyComponent } from '../../ui/money.component';
           <app-ui-button
             size="sm"
             [disabled]="busy() || discountKobo() <= 0"
+            [loading]="discountPending()"
             (click)="applyDiscount.emit()"
           >
             Apply
@@ -140,8 +141,9 @@ export class TabOrderSummaryComponent {
   readonly serviceChargePercent = input(10);
   readonly serviceChargeKobo = input(0);
   readonly totalKobo = input(0);
-  /** True while a tab-level action is in flight; blocks a second discount submit. */
+  /** True while any tab-level action is in flight; blocks a second discount submit. */
   readonly busy = input(false);
+  readonly discountPending = input(false);
 
   readonly discountKobo = model(0);
   readonly discountReason = model('');

@@ -30,7 +30,12 @@ import {
         <h1>Rider Payouts</h1>
         <p>Review pending rider earnings and process payouts.</p>
       </div>
-      <app-ui-button variant="secondary" [disabled]="isLoading()" (click)="load()">
+      <app-ui-button
+        variant="secondary"
+        [disabled]="isLoading()"
+        [loading]="isLoading()"
+        (click)="load()"
+      >
         <app-ui-icon name="clock" [size]="16" />
         Refresh
       </app-ui-button>
@@ -74,10 +79,11 @@ import {
               <span class="muted">Avg per delivery</span>
               <strong class="num"><app-money [kobo]="averagePayoutKobo(item)" /></strong>
             </p>
-            <footer class="rp-card__actions">
+            <footer class="row-actions rp-card__actions">
               <app-ui-button
                 variant="secondary"
                 [disabled]="actions.processing()"
+                [loading]="actions.processing()"
                 (click)="process(item)"
               >
                 {{ actions.processing() ? 'Processing...' : 'Process Payout' }}

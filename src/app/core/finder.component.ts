@@ -23,6 +23,44 @@ interface PaletteEntry {
   readonly icon: string;
 }
 
+const QUICK_ACTIONS: readonly Omit<PaletteEntry, 'kind'>[] = [
+  {
+    id: 'quick-open-shift',
+    label: 'Open Shift',
+    detail: 'Quick action',
+    path: '/shifts',
+    icon: 'M12 3.5v8M7 6.3a7 7 0 1 0 10 0',
+  },
+  {
+    id: 'quick-order-queue',
+    label: 'Order Queue',
+    detail: 'Quick action',
+    path: '/order-queue',
+    icon: 'M6 4h12v16l-2-1.5L14 20l-2-1.5L10 20l-2-1.5L6 20zM9 9h6M9 13h4',
+  },
+  {
+    id: 'quick-kds',
+    label: 'Kitchen Display',
+    detail: 'Quick action',
+    path: '/kds',
+    icon: 'M4 5h16v14H4zM8 9h8M8 13h5',
+  },
+  {
+    id: 'quick-add-item',
+    label: 'Add Menu Item',
+    detail: 'Quick action',
+    path: '/menu',
+    icon: 'M12 5v14M5 12h14',
+  },
+  {
+    id: 'quick-waiter-calls',
+    label: 'Waiter Calls',
+    detail: 'Quick action',
+    path: '/waiter-calls',
+    icon: 'M6 16h12l-1.5-2.5V10a4.5 4.5 0 1 0-9 0v3.5zM10 19a2 2 0 0 0 4 0',
+  },
+];
+
 const RECORD_ICONS: Record<ShellSearchResult['type'], string> = {
   table: 'M4 7h16v4H4zM6 11v8M18 11v8M9 11v4h6v-4',
   staff: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0',
@@ -86,10 +124,36 @@ const RECORD_ICONS: Record<ShellSearchResult['type'], string> = {
             }
           }
 
+          @if (quickEntries().length) {
+            <span class="finder__group">Quick actions</span>
+            @for (item of quickEntries(); track item.id; let i = $index) {
+              @let idx = pageEntries().length + i;
+              <button
+                type="button"
+                class="finder__item"
+                role="option"
+                [id]="'fh-' + item.id"
+                [attr.aria-selected]="idx === ui.activeIndex()"
+                (pointermove)="ui.activeIndex.set(idx)"
+                (click)="run(item)"
+              >
+                <span class="finder__ico">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path [attr.d]="item.icon"></path>
+                  </svg>
+                </span>
+                <span class="cell__text">
+                  <b>{{ item.label }}</b>
+                  <small>{{ item.detail }}</small>
+                </span>
+              </button>
+            }
+          }
+
           @if (recordEntries().length) {
             <span class="finder__group">Tables, Tabs &amp; Staff</span>
             @for (item of recordEntries(); track item.id; let i = $index) {
-              @let idx = pageEntries().length + i;
+              @let idx = pageEntries().length + quickEntries().length + i;
               <button
                 type="button"
                 class="finder__item"
@@ -153,6 +217,16 @@ export class FinderComponent {
     })),
   );
 
+  readonly quickEntries = computed<readonly PaletteEntry[]>(() => {
+    const query = this.ui.paletteQuery().trim().toLowerCase();
+    return QUICK_ACTIONS.filter(
+      (action) =>
+        !query ||
+        action.label.toLowerCase().includes(query) ||
+        action.path.toLowerCase().includes(query),
+    ).map((action) => ({ ...action, kind: 'page' as const }));
+  });
+
   readonly recordEntries = computed<readonly PaletteEntry[]>(() =>
     this.recordResults().map((item) => ({
       id: item.id,
@@ -166,6 +240,7 @@ export class FinderComponent {
 
   readonly allEntries = computed<readonly PaletteEntry[]>(() => [
     ...this.pageEntries(),
+    ...this.quickEntries(),
     ...this.recordEntries(),
   ]);
 

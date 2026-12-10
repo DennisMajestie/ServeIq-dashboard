@@ -12,6 +12,7 @@ import {
   BranchesApiService,
   ENVIRONMENT_CONFIG,
   ReportsApiService,
+  TablesApiService,
   UserApiService,
 } from '@ombria/shared';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
@@ -104,6 +105,36 @@ describe('DashboardComponent', () => {
 
     return { statsSpy, peakHoursSpy, velocitySpy, effSpy };
   }
+
+  it('uses live table statuses for the Active Tables KPI', async () => {
+    stubApis('owner');
+    vi.spyOn(TestBed.inject(BranchesApiService), 'getStats').mockReturnValue(
+      of({ activeTables: 0, totalTables: 8, openedAt: '', status: 'open' }) as any,
+    );
+    vi.spyOn(TestBed.inject(TablesApiService), 'getAllTables').mockReturnValue(
+      of(
+        Array.from({ length: 8 }, (_, index) => ({
+          id: `t-${index}`,
+          tableNumber: String(index + 1).padStart(2, '0'),
+          capacity: 4,
+          status: index === 0 ? 'occupied' : 'available',
+        })),
+      ) as any,
+    );
+
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cmp = fixture.componentInstance;
+    expect(cmp.activeTables()).toBe(1);
+    expect(cmp.totalTables()).toBe(8);
+    expect(cmp.occupancyPercent()).toBe(13);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.kpi--2 .kpi__value')?.textContent?.trim()).toBe('1');
+    expect(host.textContent).toContain('of 8 · 13% busy');
+  });
 
   it('loads branch-scoped KPIs, renders kobo money values accurately, and computes velocity/occupancy', async () => {
     const { peakHoursSpy, velocitySpy } = stubApis('owner');

@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ToastMotionDirective } from './toast-motion.directive';
 import { ToastService } from './toast.service';
 
 @Component({
   selector: 'app-toasts',
+  imports: [ToastMotionDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="toasts" aria-live="polite" aria-atomic="false">
       @for (toast of toasts.items(); track toast.id) {
-        <div class="toast" [class.is-warn]="toast.warn" role="status">
+        <div class="toast" [class.is-warn]="toast.warn" appToastMotion role="status">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
             <path
               [attr.d]="

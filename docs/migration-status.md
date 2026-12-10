@@ -100,6 +100,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11b (follow-ups) | 2026-12-07 | phase-11b-followups | Pass, 459.38 kB, no warnings | Pass | Pass, 299/299 | 2026-12-07 (merged to main) |
 | 11b (operations defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 313/313 | No |
 | 11b (remaining defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 366/366 | No |
+| Merge of origin/main (UI passes, 1419e73, b5fcfbc, 224d240) | 2026-12-10 | merge-remote-main | Pass, 465.05 kB, no warnings | Pass | Pass, 374/374 | No |
 
 ## Phase 1 summary
 
@@ -303,14 +304,14 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 | 22 | Branch Analytics | Branch list and per-branch failures are named and toasted. A notice states that revenue, orders, average ticket, active tables and open tabs are business-wide totals and only table turnover is per branch. Left: identical per-branch figures (needs backend per-branch data; unused `GET /branches/business/kpis` returns `branchComparison` and may be the fix, unverified); previous-period trend stub. |
 | 24 | Daily Tally | A failed load shows an error state with the backend message instead of "No data for this date". Left: no `branchId` sent (relies on backend context). |
 | 25 | Reports | Branch list and all five tab loads toast the backend message. When a branch is selected on Sales, Top Items or Peak Efficiency, a note says the report covers all branches. Left: those three endpoints take no `branchId`. |
-| 38 | Inventory | Suppliers, items, stock alerts and untracked-items failures toast; restock and start-tracking dialogs block a second submit and show the backend message; per-row delete guard. Left: alerts and list both write `items` (whichever returns last wins); low-stock filter client-side; ₦ form labels. |
+| 38 | Inventory | Suppliers, items, stock alerts and untracked-items failures toast; restock and start-tracking dialogs block a second submit and show the backend message; per-row delete guard. The alerts/list race was fixed separately in 224d240 (one source at a time). Left: ₦ form labels. |
 | 39 | Inventory Audit | A failed load shows an error state with the backend message; Refresh shows the skeleton. Page guard and nav now use `view_inventory` (backend `VIEW_INVENTORY`), approved 2026-12-10. |
 | 23 | Revenue Analytics | `loadRevenue()` toasts the backend message. Approved 2026-12-10 (with all rows below). |
 | 26 | Tables | Table list failure shows an error state; open tabs/waiters failures toast; reservations poll toasts once per failure streak; per-row guard on status change and delete; dialog shows backend message. Left: `businessId` fallback on create, unscoped loads. |
 | 32 | Tab Detail | Tab-level guard on transfer, merge, void, discount and generate+close (spans both calls); per-item guard on quantity/remove; backend messages; Add Items menu load error shown (missed by #30). Left: non-atomic close (backend), no reload after the Close choice. |
 | 33 | Bills | Tabs failure shows an error state; other loads and per-tab order lookups toast with counts. Left: `BillsApiService.getByTab` swallows errors inside `packages/shared`, so a failed receipt still becomes a 5% estimate; unscoped calls; unrendered report totals. |
 | 35, 36 | Rider Payouts | List failure shows an error state; detail dialog loads toast; Mark Completed per-batch guard with backend message; process guard releases in `finalize()`. Left: no `branch_id`, fixed 50/20 limits, synthetic rider after completion (dialog title falls back to "Rider"). |
-| 42 | Staff | List failure shows an error row; stats failure toasts; per-row guard on reset PIN, deactivate, reactivate, delete (PIN prompt after deactivate/reactivate opens once the guard releases); backend messages; avatar upload failure warns and saves without photo. |
+| 42 | Staff | List failure shows an error row; stats failure toasts; per-row guard on reset PIN, deactivate, reactivate, delete (after the 2026-12-10 merge the PIN flow is the backend-generated one from b5fcfbc; the follow-up PIN reset after deactivate/reactivate opens once the guard releases); backend messages; avatar upload failure warns and saves without photo. |
 | 43 | Shifts | Staff/templates/current-shift (404 = no shift) failures toast; shift list failure shows an error row; backend messages on open/close/report; template delete guard. #44 untouched. |
 | 45 | Waiter Calls | Load errors toast once per failure streak; failed active load clears the skeleton; backend messages on resolve/cancel/reassign; guard releases in `finalize()`. Left: unscoped, Total double-count, socket teardown. |
 | 47 | KDS | Poll/socket loads toast once per failure streak; flag/chef loads toast; per-item guard on Accept/Bump (held while the prep dialog is open), per-station guard on Accept All/Bump All; batch failures summarised in one toast. Left: unscoped, teardown race, poll de-duplication. |
@@ -329,3 +330,52 @@ Fixes applied only to defects the user explicitly approved; all other rows (#21�
 **Guard-robustness fix:** the toggle guards in **Payment Providers** and **Plans** released the in-flight id only from the `next`/`error` handlers, so a response that completed without emitting leaked the id and blocked later mutations. Both now release on `finalize()`.
 
 **Gate results (2026-12-07, Phase 11b):** `npm run lint` — all files pass. `npm test` — 67 files, 231/231 passed. `npm run build` — pass, initial total 459.38 kB, no budget warnings.
+
+## UI polish pass (2026-12-08)
+
+Visual-only changes, no API, guard, money or workflow behaviour changed. Global `.card` and `.kpi` use the requested 26 px radius, 30 px top padding and a visible border + box shadow across the platform; the 15 px card margin was removed because it distorted dense tables. Row actions gained inline icons and semantic colours through `UiButtonComponent`'s new `icon`/`iconSize` inputs and `success`/`warning`/`info` variants; Staff also shows a role icon and a coloured status dot. Notifications were added back to the sidebar with an unread-count badge fed by the existing 30 s poll. GSAP motion was restored signal-safely in `MotionService` (shell intro, page entrances, split-title reveal, card/row stagger, hover lift, magnetic buttons, toast in/out, theme circular reveal, reduced-motion support); GSAP is dynamically imported so the initial bundle stays under budget.
+
+**Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
+
+**Inventory list fix (2026-12-09):** `loadInventory()` was racing `getAlerts()` and `list()` and letting the alerts response overwrite the full inventory, so only low-stock items appeared. It now uses one source at a time (matching the old screen): `list()` by default, `getAlerts()` when the restored "Low stock only" toggle is active.
+
+**Dashboard attention alerts (2026-12-09):** "Needs Attention" rows are now separate alert cards with an orange-ring icon tile, title/message and a spaced "View" pill, matching the reference alert card; the old bare chevron row is gone.
+
+**Active Tables KPI (2026-12-09):** dashboard now sources Active Tables and total tables from the same `getAllTables()` response the Tables module uses (counting `status === 'occupied'`), falling back to branch stats only when that request fails. No API contract changed; other KPIs still come from `branches.getStats()`. Test covers 1 occupied of 8 tables → 13% busy.
+
+**UI polish pass 3 (2026-12-08):** Waiter Calls now shows Active Calls and Queue as separate side-by-side cards with compact empty states; `--r-full` was defined so category/status pills are consistently fully rounded; Staff row actions are icon-only and borderless with accessible titles/labels.
+
+**Reference design pass (2026-12-08):** confirm and login alerts use the orange-ring mark, centred copy and brand pill buttons; login success shows a "Welcome Back!" progress dialog. Add/Edit Table uses the centred, label-free form from the reference. Reservations use icon-only circular status actions and peach Confirmed / grey No Show pills. Staff now has Top Performers, Duty State, Personnel Roster and a role-based Shift Load bar chart; Settings Branch Setup uses icon headers, notices, help text and brand buttons. A `--brand` orange token and `brand` button variant were added to the template system. Real API data only — no invented performance percentages were added to Top Performers.
+
+**UI polish pass 2 (2026-12-08):** badge tones now use `:host(...)` selectors so In stock/Live render green and Low stock renders red; the sidebar header is sticky; Inventory and Reconcile Stock now use labelled `.table` layouts (no unlabelled centre gap); the Dashboard overview shows a time-based greeting, the user's first name and a role pill; the preloader no longer skips itself based on sessionStorage and stays visible for at least 650 ms on a real page load.
+
+**UI polish pass (2026-12-08):** removed the white chip backgrounds from small row-action buttons platform-wide (transparent surface, coloured icons, hover fill), removed the header account dropdown and its popover (theme, shortcuts and logout remain available via header control, `?` and sidebar), and restyled dialog cards with a header divider, circular close button and centred footer actions. Shift Template rows are now separate bordered cards.
+
+**Auto-generated PIN (2026-12-08):** the old dashboard never generated PINs in the frontend — the backend's `createWaiter` and `resetStaffPin` return a 4-digit PIN generated server-side. Both Staff and Settings now confirm the reset, send the unchanged `{ pin }` request (empty string) and display the returned PIN; staff creation also displays the PIN returned with the new account. `UserApiService.resetStaffPin()` is typed to return `{ pin?: string }` — request and response shapes are unchanged. This replaces the Phase 11b manager-entered PIN flow in Settings. Tests cover reset, cancellation, deactivation follow-up and create callbacks.
+
+**Preloader (2026-12-08):** ported the old dashboard's first-load splash into `src/index.html` — theme-aware ServeIQ logo pulse, "from ServeIQ" caption, `sessionStorage['serveiq:admin:booted']` first-tab-load guard, app-boot `MutationObserver` fade-out with an 8 s failsafe, and reduced-motion support. No app code or API changes.
+
+**Ombria design elements (2026-12-08):** register now mirrors login (theme-aware ServeIQ logo, identical glass card, orange-accent pill buttons, status footer, icon password reveal). Cards gained the template's `--glass-hi`/`--glass-rim` depth; live badges pulse via `ui-badge-pulse` (reduced motion respected) on KDS/Waiter Calls; Shift Snapshot uses an overlapping avatar stack; the ⌘K palette has a filtered Quick actions group; Order Queue tabs and Menu view toggle glide; Dashboard's revenue KPI reuses the existing peak-hours sparkline. No new API data was introduced. CDK bottom sheets were not added because they would change mobile dialog flows.
+
+**Follow-up (2026-12-08):** the sidebar now uses the template's `.side__pill` as a real sliding indicator; `MotionService.spotlight()` tweens it to the active nav item's offset after each route/permission change (reduced-motion still applies instantly). The active item keeps only its accent text colour so the glide is visible. Settings/Branch Setup gained roomier cards, two-column-ready field grids, section spacing and icon action chips; table headers are explicitly left-aligned (Actions column right-aligned) to match their cells across pages. The Login "Forgot password?" trigger was hidden per backend decision 6 while the route and code remain. Gate rerun: lint passes; test/build were temporarily blocked by unrelated in-progress edits in Ads/Tables/Tab Detail (signal Set `.delete()` and missing RxJS imports) owned by another workstream.
+
+## Backend contract constraints (2026-12-08)
+
+Confirmed with the backend owner. Frontend must honour these; no backend changes are part of this migration.
+
+| # | Constraint | Dashboard status |
+|---|---|---|
+| 1 | 402 is a normal error body `{ reason, suggested_action }`; backend never redirects. | `AuthInterceptor` no longer sets `window.location.href`. It maps the body into client-side `/billing?reason=…&suggested_action=…` navigation via Angular Router (no reload), and Billing shows the mapped reason/action. Covered by `auth.interceptor.spec.ts`. |
+| 2 | 401 refresh is single-flight in the shared interceptor; backend does not dedupe concurrent refreshes. | Kept: `isRefreshing` + `BehaviorSubject` gate concurrent 401s, one `/auth/refresh`, all waiters retry with the new token. Impersonation tokens now skip refresh entirely and clear the session. |
+| 3 | No hard-coded 15-minute access-token lifetime; impersonation tokens have no refresh token. | No `15 * 60`/900 s constant exists in the dashboard or shared package. Interceptor skips refresh while `isImpersonating()`. |
+| 4 | Preserve per-query branch scope; `BranchScopeGuard` is dead. | No `BranchScopeGuard` in the new app. Existing unscoped calls stay as logged defects (#6, #21, #37, #43, #47, #49, #54, #59, #61, #63); do not add new ones. |
+| 5 | Money is integer kobo; ÷100 display-only; use server totals; log hardcoded `₦`, do not fix during migration. | All display goes through `<app-money>`/`CurrencyContextService.formatKobo()`. Client-computed totals remain logged (#29, #31, #33, #46, #63). Hardcoded `₦` form labels (Menu, Inventory, Shifts, Settings) remain logged (#37, #38, #43, #52). |
+| 6 | Do not build password-reset UI (no mail channel), split payments, or Paystack guest payments. | **Decision: hide but keep.** The Login "Forgot password?" trigger was removed; `/reset-password`, the dialog component and API wrappers remain in code for parity but are unreachable from the UI. No split-payment or guest-Paystack flow exists — Billing only does authenticated subscription plan initialization. |
+| 7 | Realtime rooms must stay branch-scoped; REDIS_URL is required for multi-instance deployments. | KDS emits `subscribe:orders` with `branchId`; Waiter Calls uses the shared socket with seven branch events. `REDIS_URL` is a backend deployment setting only — log it as a deployment dependency, not a frontend change. |
+
+**Gates for #1/#2/#3:** `npm run lint` pass, `npm test` 69 files / 309 passed. Build is temporarily blocked by unrelated in-progress edits in Tables and Tab Detail (missing RxJS imports owned by another workstream), not by these changes.
+
+## Merge with origin/main (2026-12-10)
+
+origin/main gained 13 commits (2026-12-08/09: UI passes, `1419e73` error surfacing and in-flight guards, `b5fcfbc` backend-generated staff PINs, `224d240` inventory list race, `dedf00a` Active Tables KPI) in parallel with the 11b defect work above. 16 files conflicted. Resolution rules: origin/main wins for UI, markup and features (including the staff PIN flow and the inventory load fix); where both sides fixed the same defect, one guard mechanism is kept per action (the more complete one), errors show the backend message via `showApiErrorToast`, and guarded buttons carry both `[disabled]` and `[loading]`. No request, money, branch-scoping, polling or socket change from either side was altered.
+

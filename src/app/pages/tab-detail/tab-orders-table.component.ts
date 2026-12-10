@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { OrderItem } from '@ombria/shared';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
@@ -57,6 +57,7 @@ export interface TabQuantityChange {
                         size="sm"
                         aria-label="Decrease quantity"
                         [disabled]="pendingIds().has(item.id) || (item.quantity || 1) <= 1"
+                        [loading]="qtyPendingIds().has(item.id)"
                         (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) - 1 })"
                       >
                         −
@@ -74,6 +75,7 @@ export interface TabQuantityChange {
                         size="sm"
                         aria-label="Increase quantity"
                         [disabled]="pendingIds().has(item.id)"
+                        [loading]="qtyPendingIds().has(item.id)"
                         (click)="qtyChange.emit({ item, quantity: (item.quantity || 1) + 1 })"
                       >
                         +
@@ -90,12 +92,13 @@ export interface TabQuantityChange {
                   </td>
                   <td data-label="Notes" class="td-notes">{{ item.notes || '—' }}</td>
                   <td data-label="Actions">
-                    <div class="td-row-actions">
+                    <div class="row-actions td-row-actions">
                       <app-ui-button
                         variant="danger"
                         size="sm"
                         aria-label="Remove item"
                         [disabled]="pendingIds().has(item.id)"
+                        [loading]="removingIds().has(item.id)"
                         (click)="remove.emit(item)"
                       >
                         <app-ui-icon name="trash" [size]="14" />
@@ -191,8 +194,14 @@ export class TabOrdersTableComponent {
   readonly orders = input<readonly OrderItem[]>([]);
   readonly trackingCode = input<string | null | undefined>(null);
   readonly addDisabled = input(false);
-  /** Order items with a quantity change or removal in flight. */
-  readonly pendingIds = input<ReadonlySet<string>>(new Set());
+  /** Order item ids with a quantity update request in flight. */
+  readonly qtyPendingIds = input<ReadonlySet<string>>(new Set());
+  /** Order item ids with a remove request in flight. */
+  readonly removingIds = input<ReadonlySet<string>>(new Set());
+  /** Items with any request in flight; every control on the row is disabled (#32). */
+  readonly pendingIds = computed<ReadonlySet<string>>(
+    () => new Set([...this.qtyPendingIds(), ...this.removingIds()]),
+  );
 
   readonly addItems = output<void>();
   readonly qtyChange = output<TabQuantityChange>();

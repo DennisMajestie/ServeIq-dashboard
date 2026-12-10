@@ -34,7 +34,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       </div>
       <div class="phead__actions">
         @if (unreadCount() > 0) {
-          <app-ui-button variant="secondary" (click)="markAllRead()">
+          <app-ui-button variant="secondary" [loading]="markingAll()" (click)="markAllRead()">
             <app-ui-icon name="check" [size]="16" />
             Mark all as read
           </app-ui-button>
@@ -80,6 +80,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
                 size="sm"
                 title="Mark as read"
                 aria-label="Mark as read"
+                [loading]="markingIds().has(n.id)"
                 (click)="markRead(n.id)"
               >
                 <app-ui-icon name="check" [size]="16" />
@@ -158,10 +159,11 @@ export class NotificationsComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
-  private readonly markingIds = new Set<string>();
+  private readonly markingIds = signal<ReadonlySet<string>>(new Set<string>());
 
   readonly notifications = signal<Notification[]>([]);
   readonly loading = signal(false);
+  readonly markingAll = signal(false);
 
   readonly unreadCount = computed(() => this.notifications().filter((n) => !n.isRead).length);
 
@@ -185,17 +187,25 @@ export class NotificationsComponent implements OnInit {
 
   markRead(id: string): void {
     // Guard against concurrent reads for the same notification (double-click).
-    if (this.markingIds.has(id)) return;
-    this.markingIds.add(id);
+    if (this.markingIds().has(id)) return;
+    this.markingIds.update((set) => new Set(set).add(id));
     this.notificationsApi.markRead(id).subscribe({
       next: () => {
-        this.markingIds.delete(id);
+        this.markingIds.update((set) => {
+          const next = new Set(set);
+          next.delete(id);
+          return next;
+        });
         this.notifications.update((list) =>
           list.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
         );
       },
       error: (err) => {
-        this.markingIds.delete(id);
+        this.markingIds.update((set) => {
+          const next = new Set(set);
+          next.delete(id);
+          return next;
+        });
         this.toasts.toast(showApiErrorToast(err, 'Could not mark notification as read'), {
           warn: true,
         });
@@ -204,6 +214,7 @@ export class NotificationsComponent implements OnInit {
   }
 
   async markAllRead(): Promise<void> {
+    if (this.markingAll()) return;
     const confirmed = await this.dialogs.confirm({
       title: 'Mark all as read?',
       message: 'All unread notifications will be marked as read.',
@@ -211,12 +222,16 @@ export class NotificationsComponent implements OnInit {
       cancelLabel: 'No',
     });
     if (!confirmed) return;
+    if (this.markingAll()) return;
+    this.markingAll.set(true);
 
     this.notificationsApi.markAllRead().subscribe({
       next: () => {
+        this.markingAll.set(false);
         this.notifications.update((list) => list.map((n) => ({ ...n, isRead: true })));
       },
       error: (err) => {
+        this.markingAll.set(false);
         this.toasts.toast(showApiErrorToast(err, 'Could not mark all as read'), { warn: true });
       },
     });

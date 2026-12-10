@@ -618,9 +618,7 @@ export class ShiftTemplateDialogComponent {
           </div>
           <div class="stat">
             <span class="stat__label">Expected</span
-            ><span class="stat__value"
-              ><app-money [kobo]="shift.expectedCashKobo ?? 0"
-            /></span>
+            ><span class="stat__value"><app-money [kobo]="shift.expectedCashKobo ?? 0" /></span>
           </div>
           <div class="stat">
             <span class="stat__label">Staff</span
@@ -636,7 +634,11 @@ export class ShiftTemplateDialogComponent {
         @for (shift of todaysScheduledShifts(); track shift.id) {
           <div class="detail-row shf-scheduled">
             <span>{{ shift.template?.name || 'Scheduled' }} · {{ shift.scheduledStartTime }}</span>
-            <app-ui-button size="sm" [disabled]="isSaving()" (click)="openScheduledShift(shift)"
+            <app-ui-button
+              size="sm"
+              [disabled]="isSaving()"
+              [loading]="isSaving()"
+              (click)="openScheduledShift(shift)"
               >Start Shift</app-ui-button
             >
           </div>
@@ -702,6 +704,7 @@ export class ShiftTemplateDialogComponent {
                       variant="info"
                       icon="info"
                       size="sm"
+                      [loading]="reportIds().has(shift.id)"
                       (click)="viewShiftReport(shift)"
                       >View Report</app-ui-button
                     >
@@ -761,17 +764,18 @@ export class ShiftTemplateDialogComponent {
 export class ShiftsComponent implements OnInit {
   private readonly api = inject(ShiftsApiService);
   private readonly userApi = inject(UserApiService);
-    private readonly dialogs = inject(DialogService);
-    private readonly toasts = inject(ToastService);
-    private readonly currency = inject(CurrencyContextService);
-  
-    readonly staff = signal<readonly User[]>([]);
+  private readonly dialogs = inject(DialogService);
+  private readonly toasts = inject(ToastService);
+  private readonly currency = inject(CurrencyContextService);
+
+  readonly staff = signal<readonly User[]>([]);
   readonly templates = signal<readonly ShiftTemplate[]>([]);
   readonly shifts = signal<readonly Shift[]>([]);
   readonly currentShift = signal<Shift | null>(null);
   readonly isSaving = signal(false);
   /** Set when the shift list fails to load, so a failure is not shown as "No shifts found" (#43). */
   readonly loadError = signal<string | null>(null);
+  readonly reportIds = signal<ReadonlySet<string>>(new Set<string>());
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly status = signal('');
@@ -896,10 +900,10 @@ export class ShiftsComponent implements OnInit {
         templateId: shift.templateId,
         scheduledStartTime: shift.scheduledStartTime,
         scheduledEndTime: shift.scheduledEndTime,
-          starting_cash_kobo: shift.startingCashKobo,
-          assigned_staff_ids: shift.assignedStaffIds,
-          note: shift.note,
-        })
+        starting_cash_kobo: shift.startingCashKobo,
+        assigned_staff_ids: shift.assignedStaffIds,
+        note: shift.note,
+      })
       .subscribe({
         next: () => {
           this.isSaving.set(false);
@@ -963,11 +967,24 @@ export class ShiftsComponent implements OnInit {
       this.toasts.toast('Report only available for closed shifts', { warn: true });
       return;
     }
-    this.api.getShiftReport(shift.id).subscribe({
-      next: (report) => this.dialogs.open(ShiftReportDialogComponent, { report }),
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Failed to load shift report'), { warn: true }),
-    });
+    if (this.reportIds().has(shift.id)) return;
+    this.reportIds.update((set) => new Set(set).add(shift.id));
+    this.api
+      .getShiftReport(shift.id)
+      .pipe(
+        finalize(() =>
+          this.reportIds.update((set) => {
+            const next = new Set(set);
+            next.delete(shift.id);
+            return next;
+          }),
+        ),
+      )
+      .subscribe({
+        next: (report) => this.dialogs.open(ShiftReportDialogComponent, { report }),
+        error: (err) =>
+          this.toasts.toast(showApiErrorToast(err, 'Failed to load shift report'), { warn: true }),
+      });
   }
 
   openTemplates(): void {
@@ -1019,6 +1036,7 @@ export class ShiftsComponent implements OnInit {
               size="sm"
               variant="ghost"
               [disabled]="deletingIds().has(template.id)"
+              [loading]="deletingIds().has(template.id)"
               (click)="remove(template)"
               >Delete</app-ui-button
             >
@@ -1038,9 +1056,19 @@ export class ShiftsComponent implements OnInit {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
+    }
+    .shf-tpl > span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
     }
     p {
       color: var(--muted);

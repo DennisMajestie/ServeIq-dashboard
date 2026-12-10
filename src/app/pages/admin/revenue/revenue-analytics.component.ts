@@ -44,7 +44,12 @@ interface MrrCurrencyEntry {
         <p>Platform-wide financials: lifetime revenue, subscription health, and growth metrics.</p>
       </div>
       <div class="phead__actions">
-        <app-ui-button variant="secondary" (click)="load()" [disabled]="isLoading()">
+        <app-ui-button
+          variant="secondary"
+          (click)="load()"
+          [disabled]="isLoading()"
+          [loading]="isLoading()"
+        >
           Refresh
         </app-ui-button>
       </div>

@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { AdminApiService, AdminFeedback, showApiErrorToast } from '@ombria/shared';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../../ui/badge.component';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -173,7 +174,14 @@ export class AdminFeedbackDetailDialogComponent {
             (valueChange)="onStatusChange($event)"
           />
         </div>
-        <app-ui-button variant="secondary" (click)="reset()">Reset</app-ui-button>
+        <app-ui-button
+          variant="secondary"
+          (click)="reset()"
+          [disabled]="isLoading()"
+          [loading]="isLoading()"
+        >
+          Reset
+        </app-ui-button>
       </div>
     </section>
 
@@ -235,6 +243,8 @@ export class AdminFeedbackDetailDialogComponent {
                           size="sm"
                           aria-label="Mark resolved"
                           (click)="setStatus(item, 'resolved')"
+                          [loading]="busyIds().has(item.id)"
+                          [disabled]="busyIds().has(item.id)"
                         >
                           <app-ui-icon name="check" [size]="16" />
                           Resolve
@@ -337,7 +347,7 @@ export class AdminFeedbackComponent implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
-  private readonly busyIds = new Set<string>();
+  readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
   readonly statusOptions = STATUS_OPTIONS;
   readonly items = signal<AdminFeedback[]>([]);
@@ -420,19 +430,28 @@ export class AdminFeedbackComponent implements OnInit {
 
   setStatus(item: AdminFeedback, status: string): void {
     // Guard against concurrent status updates for the same item (double-click).
-    if (this.busyIds.has(item.id)) return;
-    this.busyIds.add(item.id);
-    this.adminApi.updateFeedbackStatus(item.id, status).subscribe({
-      next: (updated) => {
-        this.busyIds.delete(item.id);
-        this.items.update((list) =>
-          list.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)),
-        );
-      },
-      error: () => {
-        this.busyIds.delete(item.id);
-        this.toasts.toast('Could not update feedback status. Please try again.', { warn: true });
-      },
+    if (this.busyIds().has(item.id)) return;
+    this.busyIds.update((s) => new Set(s).add(item.id));
+    this.adminApi
+      .updateFeedbackStatus(item.id, status)
+      .pipe(finalize(() => this.clearBusy(item.id)))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((list) =>
+            list.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)),
+          );
+        },
+        error: () => {
+          this.toasts.toast('Could not update feedback status. Please try again.', { warn: true });
+        },
+      });
+  }
+
+  private clearBusy(id: string): void {
+    this.busyIds.update((s) => {
+      const next = new Set(s);
+      next.delete(id);
+      return next;
     });
   }
 

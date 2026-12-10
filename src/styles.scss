@@ -112,7 +112,18 @@
 .row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.row-actions > app-ui-button {
+  flex: none;
+}
+
+.row-actions > app-ui-button:hover {
+  background: var(--card-3);
+  border-color: var(--line);
 }
 
 .table-scroll {

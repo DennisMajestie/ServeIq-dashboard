@@ -16,6 +16,7 @@
   --r-md: 14px;
   --r-lg: 20px;
   --r-xl: 26px;
+  --r-full: 999px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --max: 1560px;
   --gap: 16px;
@@ -58,6 +59,10 @@
   --accent-soft-solid: #e2e2e2;
   --accent-text: #1e1e1e;
   --accent-glow: #0000004d;
+  --brand: #c85a0a;
+  --brand-deep: #a34600;
+  --brand-ink: #ffffff;
+  --brand-soft: #c85a0a1a;
   --thumb: #1e1e1e;
   --on-thumb: #fafafa;
   --sig: #1e1e1e;
@@ -559,10 +564,14 @@ html.is-record:not(.is-started) .app {
 .card {
   border-radius: var(--r-xl);
   min-width: 0;
-  margin: 15px;
   padding: 30px 20px 20px;
   border: 1px solid var(--line-2);
-  box-shadow: var(--shadow);
+  background:
+    linear-gradient(160deg, var(--glass-hi), transparent 46%),
+    var(--card);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    var(--shadow);
   position: relative;
 }
 .card--flush {
@@ -944,6 +953,14 @@ html.is-record:not(.is-started) .app {
   border-collapse: collapse;
   width: 100%;
   font-size: var(--fs-md);
+}
+.table thead th,
+.table tbody td {
+  text-align: left;
+}
+.table thead th:last-child,
+.table tbody td:last-child {
+  text-align: right;
 }
 .table th {
   text-align: left;
