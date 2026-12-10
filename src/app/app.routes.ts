@@ -141,6 +141,13 @@ export const routes: Routes = [
           import('./pages/menu/menu-management.component').then((m) => m.MenuManagementComponent),
       },
       {
+        path: 'menu/bulk-add',
+        title: 'Bulk Add Menu Items',
+        canActivate: [permissionGuard('create_menu')],
+        loadComponent: () =>
+          import('./pages/menu/bulk/menu-bulk-add.component').then((m) => m.MenuBulkAddComponent),
+      },
+      {
         path: 'inventory/audit',
         title: 'Inventory Audit',
         canActivate: [permissionGuard('view_inventory')],

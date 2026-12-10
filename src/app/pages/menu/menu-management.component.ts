@@ -438,6 +438,9 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
           >Add to Inventory</app-ui-button
         >
+        <app-ui-button variant="secondary" (click)="goTo('/menu/bulk-add')"
+          >Bulk Add</app-ui-button
+        >
         <app-ui-button (click)="openAddModal()">Add Item</app-ui-button>
       </div>
     </div>
