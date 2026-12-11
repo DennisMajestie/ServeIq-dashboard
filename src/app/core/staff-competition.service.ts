@@ -135,11 +135,12 @@ export class StaffCompetitionService {
       : null;
     const rows = allowed ? performance.filter((entry) => allowed.has(entry.waiter.id)) : performance;
     const total = rows.reduce((sum, entry) => sum + (entry.revenueKobo || 0), 0);
+    if (total <= 0) return [];
     return rows.map((entry) => ({
       id: entry.waiter.id,
       name: entry.waiter.fullName,
       avatarUrl: entry.waiter.avatarUrl,
-      value: total > 0 ? Math.round(((entry.revenueKobo || 0) / total) * 100) : 0,
+      value: Math.round(((entry.revenueKobo || 0) / total) * 100),
       detail: `${entry.tabsCount || 0} tabs today`,
       moneyKobo: entry.revenueKobo,
     }));

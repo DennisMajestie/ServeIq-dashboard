@@ -228,10 +228,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       </div>
 
       <div class="dash-grid">
-        <section class="card">
-          <div class="chead">
-            <div class="chead__text">
-              <h2>Peak Hours</h2>
+        <div class="dash-main">
+          <section class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Peak Hours</h2>
               <p>Hourly order volume from completed tabs</p>
             </div>
             <a class="linkbtn" routerLink="/reports">Full report</a>
@@ -251,7 +252,35 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
               message="Hourly order volume will appear once tabs are completed."
             />
           }
-        </section>
+          </section>
+
+          <section class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Waiter Arena</h2>
+                <p>Today's revenue share leaders</p>
+              </div>
+            </div>
+            <div class="dash-leaders">
+              @for (entry of competition.entries().slice(0, 3); track entry.id) {
+                <div class="dash-leader-row">
+                  <span class="dash-leader-rank">#{{ entry.rank }}</span>
+                  <span class="av av--sm" aria-hidden="true">
+                    @if (entry.avatarUrl) {
+                      <img [src]="entry.avatarUrl" [alt]="entry.name" />
+                    } @else {
+                      {{ getInitials(entry.name) }}
+                    }
+                  </span>
+                  <span class="dash-leader-name">{{ entry.name }}</span>
+                  <strong>{{ entry.value }}%</strong>
+                </div>
+              } @empty {
+                <p class="muted">No waiter activity today.</p>
+              }
+            </div>
+          </section>
+        </div>
 
         <div class="dash-side">
           <section class="card">
@@ -308,33 +337,6 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             }
           </section>
         </div>
-
-        <section class="card">
-          <div class="chead">
-            <div class="chead__text">
-              <h2>Waiter Arena</h2>
-              <p>Today's revenue share leaders</p>
-            </div>
-          </div>
-          <div class="dash-leaders">
-            @for (entry of competition.entries().slice(0, 3); track entry.id) {
-              <div class="dash-leader-row">
-                <span class="dash-leader-rank">#{{ entry.rank }}</span>
-                <span class="av av--sm" aria-hidden="true">
-                  @if (entry.avatarUrl) {
-                    <img [src]="entry.avatarUrl" [alt]="entry.name" />
-                  } @else {
-                    {{ getInitials(entry.name) }}
-                  }
-                </span>
-                <span class="dash-leader-name">{{ entry.name }}</span>
-                <strong>{{ entry.value }}%</strong>
-              </div>
-            } @empty {
-              <p class="muted">No waiter activity today.</p>
-            }
-          </div>
-        </section>
       </div>
     }
   `,
@@ -369,6 +371,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     }
     .dash-grid--skeleton {
       margin-top: var(--gap);
+    }
+    .dash-main {
+      display: grid;
+      gap: var(--gap);
+      align-content: start;
+      min-width: 0;
     }
     .dash-side {
       display: grid;

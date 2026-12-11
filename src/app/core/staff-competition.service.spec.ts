@@ -31,6 +31,24 @@ describe('StaffCompetitionService', () => {
     expect(ranked.map((row) => row.rank)).toEqual([1, 2, 3]);
   });
 
+  it('does not fabricate a leader when there is no revenue', () => {
+    const branches = TestBed.inject(BranchesApiService);
+    vi.spyOn(TestBed.inject(UserApiService), 'listStaff').mockReturnValue(
+      of([{ id: 'w1', fullName: 'Ada', role: 'waiter' }]) as any,
+    );
+    vi.spyOn(branches, 'getStats').mockReturnValue(
+      of({
+        waiterPerformance: [
+          { waiter: { id: 'w1', fullName: 'Ada' }, revenueKobo: 0, tabsCount: 3 },
+        ],
+      }) as any,
+    );
+
+    const service = TestBed.inject(StaffCompetitionService);
+    service.load();
+    expect(service.entries()).toEqual([]);
+  });
+
   it('ranks only real waiters by their revenue share', () => {
     const branches = TestBed.inject(BranchesApiService);
     const users = TestBed.inject(UserApiService);

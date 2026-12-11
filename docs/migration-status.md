@@ -337,6 +337,8 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**Dashboard/Waiter Arena fix (2026-12-11):** Peak Hours and Waiter Arena are now nested in one left-column container so they stack with a normal gap instead of leaving a large blank row beside the taller side column. The arena no longer fabricates ranked `0%` leaders when the backend reports no revenue — it shows its empty state instead.
+
 **Sidebar (2026-12-11):** the logout footer is now sticky to the bottom of the scrolling sidebar with a panel background and top divider, matching the sticky header.
 
 **KDS (2026-12-11):** increased the gap between Preparing and Ready-for-pickup cards and restored the prep countdown at the order-group level (`OrderGroup.timerEndsAt`, which the old KDS used) as a themed pill that turns red under two minutes; station urgency now honours group timers too.
