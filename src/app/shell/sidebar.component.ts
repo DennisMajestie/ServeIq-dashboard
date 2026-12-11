@@ -152,12 +152,12 @@ import { PermissionService } from '../core/permission.service';
       z-index: 4;
       margin-top: auto;
       padding: 8px 0 4px;
-      background: var(--panel);
-      border-top: 1px solid var(--line);
+      background: transparent;
     }
     .side__logout {
       width: 100%;
       color: var(--bad);
+      background: transparent;
       border: 1px solid var(--bad-soft);
       border-radius: var(--r-md);
     }
