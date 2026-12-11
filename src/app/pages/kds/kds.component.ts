@@ -200,6 +200,13 @@ interface DoneItem {
                     <strong>Table {{ group.tableNumber }}</strong>
                     <app-ui-badge [tone]="statusTone(group)">{{ statusLabel(group) }}</app-ui-badge>
                     <span class="muted">{{ formatTime(group.createdAt) }}</span>
+                    @if (groupTimer(group)) {
+                      <span
+                        class="kds-timer"
+                        [class.kds-timer--urgent]="groupTimer(group) <= 120"
+                        >{{ formatCountdown(groupTimer(group)) }}</span
+                      >
+                    }
                   </div>
                   @for (item of group.items; track item.id) {
                     <div class="kds-item">
@@ -291,7 +298,7 @@ interface DoneItem {
     .kds-grid {
       display: grid;
       grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
-      gap: var(--gap);
+      gap: 24px;
       align-items: start;
     }
     .kds-station {
@@ -316,12 +323,20 @@ interface DoneItem {
       padding: 12px 0;
     }
     .kds-timer {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: var(--r-full);
+      background: var(--well);
+      color: var(--ink);
       font-family: var(--font-mono, monospace);
-      color: var(--muted);
+      font-size: var(--fs-xs);
+      font-weight: 700;
     }
     .kds-timer--urgent {
+      background: var(--bad-soft);
       color: var(--bad);
-      font-weight: 700;
     }
     .kds-done-head {
       margin-top: 16px;
@@ -546,11 +561,15 @@ export class KdsComponent implements OnInit, OnDestroy {
   }
 
   hasUrgent(station: Station): boolean {
-    return station.groups.some((group) =>
-      group.items.some(
-        (item) => this.remainingSeconds(item) <= 120 && this.remainingSeconds(item) > 0,
-      ),
-    );
+    return station.groups.some((group) => {
+      const groupSeconds = this.groupTimer(group);
+      return (
+        (groupSeconds > 0 && groupSeconds <= 120) ||
+        group.items.some(
+          (item) => this.remainingSeconds(item) <= 120 && this.remainingSeconds(item) > 0,
+        )
+      );
+    });
   }
 
   statusLabel(group: OrderGroup): string {
@@ -567,6 +586,14 @@ export class KdsComponent implements OnInit, OnDestroy {
     if (status === 'assigned_to_department') return 'warn';
     if (status === 'approved') return 'good';
     return 'neutral';
+  }
+
+  groupTimer(group: OrderGroup): number {
+    if (!group.timerEndsAt) return 0;
+    return Math.max(
+      0,
+      Math.floor((new Date(group.timerEndsAt as string).getTime() - this.now()) / 1000),
+    );
   }
 
   remainingSeconds(item: OrderGroupItem): number {

@@ -337,6 +337,10 @@ Visual-only changes, no API, guard, money or workflow behaviour changed. Global 
 
 **Gate results:** `npm run lint` — pass. `npm test` — 68 files, 234/234 passed (new motion-service and sidebar-badge assertions). `npm run build` — pass, initial total 468.23 kB, no budget warnings.
 
+**KDS (2026-12-11):** increased the gap between Preparing and Ready-for-pickup cards and restored the prep countdown at the order-group level (`OrderGroup.timerEndsAt`, which the old KDS used) as a themed pill that turns red under two minutes; station urgency now honours group timers too.
+
+**Dashboard layout (2026-12-11):** the Waiter Arena summary card now sits directly below the Peak Hours card in the dashboard grid instead of the three-card row.
+
 **Auth refresh (2026-12-11):** swapped login, register and the boot preloader to the single new `/ServeIQ.png` logo (also favicon/apple-touch), removed the old theme-specific logo assets from those flows; login copy is now "Welcome in!" / "Enter credentials to manage your Command Centre.", Sign In has no arrow icon, and both auth screens use the grey gradient background with the `#a58a19` accent.
 
 **Void-order reason (2026-12-10):** the backend `VoidTabDto` requires a non-empty `reason`, but `TabsApiService.voidTab()` was posting `{}` and both Tab Detail and Table Detail only showed a confirm dialog. Added a required reason dialog (`TabVoidDialogComponent`) on both screens and send `{ reason }` to the unchanged endpoint. Tests cover the reason payload and double-click guards.

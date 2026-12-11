@@ -26,6 +26,7 @@ describe('KdsComponent', () => {
     waiterId: 'w-1',
     waiterName: 'Ada',
     totalKobo: 100000,
+    timerEndsAt: new Date(Date.now() + 300000).toISOString(),
     departmentName: 'Kitchen',
     items: [
       {
@@ -72,6 +73,17 @@ describe('KdsComponent', () => {
     const bump = vi.spyOn(api, 'bumpOrder').mockReturnValue(of(group.items[0] as any));
     return { api, auth, branches, sockets, socket, preparing, ready, crew, accept, bump };
   }
+
+  it('shows the group prep timer on the preparing board', () => {
+    stubApis();
+    const fixture = TestBed.createComponent(KdsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.groupTimer(group)).toBeGreaterThan(0);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.kds-timer')?.textContent?.trim(),
+    ).toMatch(/^0[45]:[0-5]\d$/);
+  });
 
   it('loads unscoped boards, crew and the branch-scoped feature flag', () => {
     stubApis();
