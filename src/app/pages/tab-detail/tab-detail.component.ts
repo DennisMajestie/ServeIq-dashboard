@@ -33,6 +33,7 @@ import { TabCloseDialogComponent } from './tab-close-dialog.component';
 import { TabDetailHeaderComponent } from './tab-detail-header.component';
 import { TabOrderSummaryComponent } from './tab-order-summary.component';
 import { TabOrdersTableComponent, TabQuantityChange } from './tab-orders-table.component';
+import { TabVoidDialogComponent } from './tab-void-dialog.component';
 
 interface OpenTabView extends Tab {
   table?: { tableNumber?: string; table_number?: string };
@@ -431,21 +432,15 @@ export class TabDetailComponent implements OnInit {
   async voidTab(): Promise<void> {
     if (this.actionPending()) return;
     const orderCount = this.orders().length;
-    const itemsText =
-      orderCount > 0
-        ? `This will void the tab, release the table, and restore stock for ${orderCount} ordered item${orderCount > 1 ? 's' : ''}. Cannot be undone.`
-        : 'This will void the tab and release the table. Cannot be undone.';
-    const confirmed = await this.dialogs.confirm({
-      title: 'Void Tab?',
-      message: itemsText,
-      confirmLabel: 'Void',
-      cancelLabel: 'Cancel',
-      tone: 'danger',
+    const reason = await new Promise<string | undefined>((resolve) => {
+      this.dialogs
+        .open(TabVoidDialogComponent, { orderCount })
+        .closed.subscribe((value) => resolve(typeof value === 'string' ? value : undefined));
     });
-    if (!confirmed || this.actionPending()) return;
+    if (!reason?.trim() || this.actionPending()) return;
     this.voidingTab.set(true);
     this.tabsApi
-      .voidTab(this.tabId)
+      .voidTab(this.tabId, reason.trim())
       .pipe(finalize(() => this.voidingTab.set(false)))
       .subscribe({
         next: () => {

@@ -63,10 +63,17 @@ export class OrdersApiService extends BaseApiService {
     return this.get<OrderGroup[]>(API_CONFIG.endpoints.orders.preparing);
   }
 
-  getChefHistory(query?: { page?: number; per_page?: number }): Observable<ChefHistoryEntry[]> {
+  getChefHistory(query?: {
+    page?: number;
+    per_page?: number;
+    chef_id?: string;
+    status?: string;
+  }): Observable<ChefHistoryEntry[]> {
     const queryParams: Record<string, string> = {};
     if (query?.page) queryParams['page'] = String(query.page);
     if (query?.per_page) queryParams['per_page'] = String(query.per_page);
+    if (query?.chef_id) queryParams['chef_id'] = query.chef_id;
+    if (query?.status) queryParams['status'] = query.status;
     return this.get<ChefHistoryEntry[]>(API_CONFIG.endpoints.orders.chefHistory, undefined, queryParams);
   }
 

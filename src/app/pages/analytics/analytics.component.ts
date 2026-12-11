@@ -33,6 +33,7 @@ interface StaffPerformanceRow {
   readonly role: string;
   readonly sales: number;
   readonly revenueShare: number;
+  readonly rank: number;
 }
 
 interface CategoryPerformanceRow {
@@ -222,6 +223,7 @@ const HOUR_LABELS = [
             <div class="staff-list">
               @for (staff of staffData(); track staff.name) {
                 <div class="staff-row">
+                  <span class="staff-rank">#{{ staff.rank }}</span>
                   <div>
                     <strong>{{ staff.name }}</strong>
                     <small class="muted">{{ staff.role }} · {{ staff.sales }} Orders</small>
@@ -349,9 +351,18 @@ const HOUR_LABELS = [
       border-radius: var(--r-sm);
       background: var(--well);
     }
+    .staff-rank {
+      width: 28px;
+      flex: none;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      color: var(--brand);
+    }
     .staff-row div:first-child {
       display: grid;
       gap: 2px;
+      flex: 1;
+      min-width: 0;
     }
     .staff-share {
       display: grid;
@@ -543,15 +554,17 @@ export class AnalyticsComponent implements OnInit {
     waiterPerformance: NonNullable<DashboardStats['waiterPerformance']>,
   ): void {
     const totalRevenue = waiterPerformance.reduce((sum, w) => sum + (w.revenueKobo || 0), 0);
-    this.staffData.set(
-      waiterPerformance.map((w) => ({
+    const rows = waiterPerformance
+      .map((w) => ({
         name: w.waiter?.fullName || 'Unknown Waiter',
         role: 'Staff',
         sales: w.tabsCount || 0,
         revenueShare:
           totalRevenue > 0 ? Math.round(((w.revenueKobo || 0) / totalRevenue) * 100) : 0,
-      })),
-    );
+        rank: 0,
+      }))
+      .sort((a, b) => b.revenueShare - a.revenueShare || a.name.localeCompare(b.name));
+    this.staffData.set(rows.map((row, index) => ({ ...row, rank: index + 1 })));
   }
 
   private updateCategoryROI(items: TopItemEntry[]): void {

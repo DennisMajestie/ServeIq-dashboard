@@ -1,10 +1,9 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, NETWORK_ERROR_MESSAGE } from '@ombria/shared';
 import { PermissionService } from '../core/permission.service';
-import { ThemeService } from '../core/theme.service';
 import { ToastService } from '../core/toast.service';
 import { UiButtonComponent } from '../ui/button.component';
 import { UiCheckboxComponent } from '../ui/checkbox.component';
@@ -259,9 +258,9 @@ export class ForgotPasswordDialogComponent {
       } @else {
         <form class="card" (submit)="onSubmit($event)" novalidate>
           <div class="head">
-            <img class="logo" [src]="logoSrc()" alt="ServeIQ" />
-            <h1>Welcome back</h1>
-            <p>Enter your credentials to manage your floor.</p>
+            <img class="logo" src="/ServeIQ.png" alt="ServeIQ" />
+            <h1>Welcome in!</h1>
+            <p>Enter credentials to manage your Command Centre.</p>
           </div>
 
           <app-ui-form-field
@@ -321,7 +320,6 @@ export class ForgotPasswordDialogComponent {
 
           <app-ui-button type="submit" size="lg" [disabled]="isLoading()" [loading]="isLoading()">
             <span>{{ isLoading() ? 'Signing in...' : 'Sign In' }}</span>
-            <app-ui-icon name="arrowUp" class="btn-ico" aria-hidden="true" />
           </app-ui-button>
 
           <p class="signup">Don't have an account? <a routerLink="/register">Sign Up</a></p>
@@ -337,9 +335,9 @@ export class ForgotPasswordDialogComponent {
   `,
   styles: `
     .login {
-      --login-accent: #a85d0a;
+      --login-accent: #a58a19;
       --login-accent-ink: #ffffff;
-      --login-accent-soft: #a85d0a1a;
+      --login-accent-soft: #a58a191f;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -348,8 +346,12 @@ export class ForgotPasswordDialogComponent {
       gap: 22px;
       padding: 24px 20px 16px;
       background:
-        radial-gradient(1200px 600px at 50% -10%, #fff7ed 0%, transparent 60%),
-        var(--bg);
+        radial-gradient(1200px 620px at 50% -10%, rgba(255, 255, 255, 0.28), transparent 60%),
+        linear-gradient(
+          180deg,
+          color-mix(in oklab, var(--bg) 86%, white),
+          color-mix(in oklab, var(--bg) 70%, black)
+        );
     }
     .card {
       width: min(440px, 100%);
@@ -441,10 +443,6 @@ export class ForgotPasswordDialogComponent {
     app-ui-button[disabled] {
       opacity: 0.6;
     }
-    .btn-ico {
-      width: 18px;
-      height: 18px;
-    }
     .signup {
       font-size: var(--fs-md);
       text-align: center;
@@ -510,11 +508,7 @@ export class LoginComponent {
   private readonly permissions = inject(PermissionService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
-  private readonly theme = inject(ThemeService);
 
-  readonly logoSrc = computed(() =>
-    this.theme.mode() === 'dark' ? '/serveiq-dark-logo.png' : '/serveiq-logo.png',
-  );
   readonly email = signal('');
   readonly password = signal('');
   readonly emailError = signal('');

@@ -420,7 +420,9 @@ describe('TableDetailComponent', () => {
 
     it('voids once on a double click and disables Void Order meanwhile', async () => {
       const { api, fixture, component } = createWithTab();
-      vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+      vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
+        closed: of('Customer walked out'),
+      } as ReturnType<DialogService['open']>);
       const void$ = new Subject<typeof sampleTab>();
       const voidSpy = vi.spyOn(api.tabs, 'voidTab').mockReturnValue(void$);
 
@@ -431,6 +433,7 @@ describe('TableDetailComponent', () => {
       fixture.detectChanges();
 
       expect(voidSpy).toHaveBeenCalledTimes(1);
+      expect(voidSpy).toHaveBeenCalledWith(sampleTab.id, 'Customer walked out');
       expect(findButton(fixture.nativeElement, 'Void Order')?.hasAttribute('disabled')).toBe(true);
 
       void$.error({});

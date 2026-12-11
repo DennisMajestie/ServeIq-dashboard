@@ -7,7 +7,6 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../environments/environment';
 import { PermissionService } from '../core/permission.service';
-import { ThemeService } from '../core/theme.service';
 import { DialogService } from '../ui/dialog.service';
 import { LoginComponent } from './login.component';
 
@@ -24,22 +23,12 @@ describe('LoginComponent', () => {
     }).compileComponents();
   });
 
-  it('shows the ServeIQ logo for the active theme', () => {
-    const theme = TestBed.inject(ThemeService);
-    const original = theme.mode();
+  it('shows the new ServeIQ logo', () => {
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
     const logo = (fixture.nativeElement as HTMLElement).querySelector('img.logo') as HTMLImageElement;
-
-    theme.set('light');
-    fixture.detectChanges();
-    expect(logo.getAttribute('src')).toBe('/serveiq-logo.png');
-
-    theme.set('dark');
-    fixture.detectChanges();
-    expect(logo.getAttribute('src')).toBe('/serveiq-dark-logo.png');
-
-    theme.set(original);
+    expect(logo.getAttribute('src')).toBe('/ServeIQ.png');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Welcome in!');
   });
 
   it('blocks empty submissions and guards against double submit', () => {

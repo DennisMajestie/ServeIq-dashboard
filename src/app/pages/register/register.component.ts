@@ -9,7 +9,6 @@ import {
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@ombria/shared';
-import { ThemeService } from '../../core/theme.service';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
@@ -94,7 +93,7 @@ export class RegisterDemoDialogComponent {
     <main class="reg">
       <form class="card reg-card" (submit)="onFormSubmit($event)" novalidate>
         <div class="reg-head">
-          <img class="reg-logo" [src]="logoSrc()" alt="ServeIQ" />
+          <img class="reg-logo" src="/ServeIQ.png" alt="ServeIQ" />
           <h1>Create your account</h1>
           <p class="muted">Step {{ step() }}/2 — {{ stepTitle() }}</p>
         </div>
@@ -199,9 +198,9 @@ export class RegisterDemoDialogComponent {
   `,
   styles: `
     .reg {
-      --login-accent: #a85d0a;
+      --login-accent: #a58a19;
       --login-accent-ink: #ffffff;
-      --login-accent-soft: #a85d0a1a;
+      --login-accent-soft: #a58a191f;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -210,8 +209,12 @@ export class RegisterDemoDialogComponent {
       gap: 22px;
       padding: 24px 20px 16px;
       background:
-        radial-gradient(1200px 600px at 50% -10%, #fff7ed 0%, transparent 60%),
-        var(--bg);
+        radial-gradient(1200px 620px at 50% -10%, rgba(255, 255, 255, 0.28), transparent 60%),
+        linear-gradient(
+          180deg,
+          color-mix(in oklab, var(--bg) 86%, white),
+          color-mix(in oklab, var(--bg) 70%, black)
+        );
     }
     .reg-card {
       width: min(440px, 100%);
@@ -378,11 +381,7 @@ export class RegisterComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
   private readonly dialogs = inject(DialogService);
-  private readonly theme = inject(ThemeService);
 
-  readonly logoSrc = computed(() =>
-    this.theme.mode() === 'dark' ? '/serveiq-dark-logo.png' : '/serveiq-logo.png',
-  );
   readonly step = signal(1);
   readonly businessName = signal('');
   readonly fullName = signal('');

@@ -33,6 +33,7 @@ import { TableBillDialogComponent, TableBillDialogData } from './table-bill-dial
 import { TableChoiceDialogComponent } from './table-choice-dialog.component';
 import { TableDetailHeaderComponent } from './table-detail-header.component';
 import { TableEditDialogComponent, TableEditDialogData } from './table-edit-dialog.component';
+import { TabVoidDialogComponent } from '../tab-detail/tab-void-dialog.component';
 import { TableOrderListComponent } from './table-order-list.component';
 import { TableOrderSummaryComponent } from './table-order-summary.component';
 
@@ -408,24 +409,14 @@ export class TableDetailComponent implements OnInit {
     if (!tab || this.voidingTab()) return;
 
     const orderCount = this.orders().length;
-    const itemsText =
-      orderCount > 0
-        ? `This will void the tab, release the table, and restore stock for ${orderCount} ordered item${orderCount > 1 ? 's' : ''}. Cannot be undone.`
-        : 'This will void the tab and release the table. Cannot be undone.';
-
     void this.dialogs
-      .confirm({
-        title: 'Void Tab?',
-        message: itemsText,
-        confirmLabel: 'Void',
-        cancelLabel: 'Cancel',
-        tone: 'danger',
-      })
-      .then((confirmed) => {
-        if (!confirmed || this.voidingTab()) return;
+      .open(TabVoidDialogComponent, { orderCount })
+      .closed.subscribe((value) => {
+        const reason = typeof value === 'string' ? value.trim() : '';
+        if (!reason || this.voidingTab()) return;
         this.voidingTab.set(true);
         this.tabsApi
-          .voidTab(tab.id)
+          .voidTab(tab.id, reason)
           .pipe(finalize(() => this.voidingTab.set(false)))
           .subscribe({
             next: () => {

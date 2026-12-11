@@ -403,6 +403,23 @@ describe('TabDetailComponent', () => {
     expect(emitted).toEqual([{ item: order, quantity: 3 }]);
   });
 
+  it('sends the reason entered in the void dialog', async () => {
+    const { tabsApi } = stubLoaders();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
+      closed: of('Customer walked out'),
+    } as never);
+    const voidSpy = vi.spyOn(tabsApi, 'voidTab').mockReturnValue(of(sampleTab));
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await fixture.componentInstance.voidTab();
+
+    expect(voidSpy).toHaveBeenCalledWith('tab-1', 'Customer walked out');
+    fixture.destroy();
+  });
+
   it('blocks a second tab-level action while one is in flight and shows the backend message (defect #32)', async () => {
     const { tabsApi } = stubLoaders();
     const billsApi = TestBed.inject(BillsApiService);

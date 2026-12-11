@@ -13,7 +13,8 @@
       href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&display=swap"
       rel="stylesheet"
     />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/png" href="/ServeIQ.png" />
+    <link rel="apple-touch-icon" href="/ServeIQ.png" />
     <style>
       #sq-preloader {
         position: fixed;
@@ -46,12 +47,6 @@
         height: 100%;
         object-fit: contain;
       }
-      .sq-preloader-logo .sq-logo-light {
-        display: block;
-      }
-      .sq-preloader-logo .sq-logo-dark {
-        display: none;
-      }
       .sq-preloader-text {
         position: absolute;
         bottom: 40px;
@@ -83,12 +78,6 @@
       [data-theme='light'] .sq-preloader-text {
         color: #475569;
       }
-      [data-theme='light'] .sq-preloader-logo .sq-logo-light {
-        display: none;
-      }
-      [data-theme='light'] .sq-preloader-logo .sq-logo-dark {
-        display: block;
-      }
       @media (prefers-reduced-motion: reduce) {
         .sq-preloader-logo {
           animation: none;
@@ -102,8 +91,7 @@
   <body>
     <div id="sq-preloader" aria-hidden="true">
       <div class="sq-preloader-logo" role="img" aria-label="ServeIQ loading">
-        <img class="sq-logo-light" src="/serveiq-dark-logo.png" alt="ServeIQ" />
-        <img class="sq-logo-dark" src="/serveiq-logo.png" alt="ServeIQ" />
+        <img src="/ServeIQ.png" alt="ServeIQ" />
       </div>
       <span class="sq-preloader-text">from ServeIQ</span>
     </div>

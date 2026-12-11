@@ -100,8 +100,8 @@ export class TabsApiService extends BaseApiService {
   }
 
   // Void a tab
-  voidTab(id: string): Observable<Tab> {
-    return this.post<Tab>(buildUrl(API_CONFIG.endpoints.tabs.void, { id }), {});
+  voidTab(id: string, reason: string): Observable<Tab> {
+    return this.post<Tab>(buildUrl(API_CONFIG.endpoints.tabs.void, { id }), { reason });
   }
 
   // Transfer a tab to another table

@@ -2,12 +2,14 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
   type WritableSignal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   BranchesApiService,
   CreateWaiterRequest,
@@ -16,20 +18,24 @@ import {
   UserApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { finalize } from 'rxjs';
+import { finalize, interval } from 'rxjs';
 import {
   StaffResetPinDialogComponent,
   type StaffResetPinDialogData,
   isValidStaffPin,
 } from './staff-reset-pin-dialog.component';
 import { PermissionDirective } from '../../core/permission.directive';
+import { StaffCompetitionService, type ArenaRole } from '../../core/staff-competition.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { DialogService } from '../../ui/dialog.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiChartComponent, UiChartDataset } from '../../ui/chart.component';
-import { UiIconComponent } from '../../ui/icon.component';
+import { IconName, UiIconComponent } from '../../ui/icon.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
+import { UiEmptyStateComponent } from '../../ui/empty-state.component';
+import { MoneyComponent } from '../../ui/money.component';
+import { UiSkeletonComponent } from '../../ui/skeleton.component';
 import { UiFileUploadComponent } from '../../ui/file-upload.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
 import { UiInputComponent } from '../../ui/input.component';
@@ -302,8 +308,11 @@ export class StaffPinDialogComponent {
     UiBadgeComponent,
     UiButtonComponent,
     UiChartComponent,
+    UiEmptyStateComponent,
     UiIconComponent,
     UiInputComponent,
+    MoneyComponent,
+    UiSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -328,74 +337,85 @@ export class StaffPinDialogComponent {
     <div class="stf-overview">
       <div class="stf-main">
         <section class="card stf-block">
-          <header class="section-head"><h2>Top Performers</h2></header>
-          <div class="stf-performers">
-            @for (user of topPerformers(); track user.id) {
-              <article class="stf-performer">
-                <span class="av av--sm" aria-hidden="true">
-                  @if (user.avatarUrl) {
-                    <img [src]="user.avatarUrl" [alt]="user.fullName" />
-                  } @else {
-                    {{ initialsOf(user.fullName) }}
-                  }
-                </span>
-                <span class="stf-performer__text">
-                  <strong>{{ user.fullName }}</strong>
-                  <small class="muted">{{ user.role || 'Staff' }}</small>
-                  <span class="stf-performer__actions">
-                    <app-ui-button
-                      *appPermission="'edit_staff'"
-                      class="icon-action"
-                      icon="edit"
-                      variant="secondary"
-                      size="sm"
-                      title="Edit"
-                      aria-label="Edit"
-                      (click)="openEditWaiter(user)"
-                    ></app-ui-button>
-                    <app-ui-button
-                      *appPermission="'reset_password'"
-                      class="icon-action"
-                      icon="key"
-                      variant="warning"
-                      size="sm"
-                      title="Reset PIN"
-                      aria-label="Reset PIN"
-                      [disabled]="busyIds().has(user.id)"
-                      [loading]="resettingIds().has(user.id)"
-                      (click)="resetPin(user)"
-                    ></app-ui-button>
-                    <app-ui-button
-                      *appPermission="'edit_staff'"
-                      class="icon-action"
-                      [icon]="user.isActive === false ? 'refresh' : 'power'"
-                      [variant]="user.isActive === false ? 'success' : 'danger'"
-                      size="sm"
-                      [title]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
-                      [attr.aria-label]="user.isActive === false ? 'Reactivate' : 'Deactivate'"
-                      [disabled]="busyIds().has(user.id)"
-                      [loading]="togglingIds().has(user.id)"
-                      (click)="toggleStatus(user)"
-                    ></app-ui-button>
-                    <app-ui-button
-                      *appPermission="'delete_staff'"
-                      class="icon-action"
-                      icon="trash"
-                      variant="danger"
-                      size="sm"
-                      title="Delete"
-                      aria-label="Delete"
-                      [disabled]="busyIds().has(user.id)"
-                      [loading]="deletingIds().has(user.id)"
-                      (click)="deleteWaiter(user)"
-                    ></app-ui-button>
-                  </span>
-                </span>
-              </article>
-            } @empty {
-              <p class="muted">No active staff yet.</p>
+          <header class="section-head">
+            <h2>Role Arenas</h2>
+            <app-ui-badge tone="info" [dot]="true">Today</app-ui-badge>
+          </header>
+          <div class="seg seg--accent arena-tabs" role="group" aria-label="Staff arena">
+            @for (arena of arenaTabs; track arena.id) {
+              <button
+                type="button"
+                [attr.aria-pressed]="competition.role() === arena.id"
+                (click)="competition.setRole(arena.id)"
+              >
+                <app-ui-icon [name]="arena.icon" [size]="15" /> {{ arena.label }}
+              </button>
             }
           </div>
+          @if (competition.loading()) {
+            <div class="arena-podium" aria-busy="true">
+              @for (slot of [0, 1, 2]; track slot) {
+                <app-ui-skeleton height="118px" />
+              }
+            </div>
+          } @else {
+            <div class="arena-podium">
+              @for (entry of competition.entries().slice(0, 3); track entry.id; let i = $index) {
+                <article class="arena-podium__card" [class.arena-podium__card--first]="i === 0">
+                  <span class="arena-podium__mark" aria-hidden="true">
+                    <app-ui-icon
+                      [name]="i === 0 ? 'trophy' : i === 1 ? 'medal' : 'star'"
+                      [size]="22"
+                    />
+                  </span>
+                  <span class="av av--sm" aria-hidden="true">
+                    @if (entry.avatarUrl) {
+                      <img [src]="entry.avatarUrl" [alt]="entry.name" />
+                    } @else {
+                      {{ initialsOf(entry.name) }}
+                    }
+                  </span>
+                  <strong>{{ entry.name }}</strong>
+                  <small class="muted">{{ entry.detail }}</small>
+                  <span class="arena-podium__score">
+                    {{ entry.value }}{{ competition.role() === 'waiter' ? '%' : '' }}
+                    @if (entry.movement > 0) {
+                      <app-ui-icon name="arrowUp" [size]="14" />
+                    } @else if (entry.movement < 0) {
+                      <app-ui-icon name="arrowDown" [size]="14" />
+                    }
+                  </span>
+                  @if (entry.moneyKobo !== undefined && entry.moneyKobo !== null) {
+                    <span class="arena-podium__money"><app-money [kobo]="entry.moneyKobo" /></span>
+                  }
+                  <span class="meter"
+                    ><i
+                      [style.width.%]="
+                        (entry.value / (competition.entries()[0]?.value || 1)) * 100
+                      "
+                    ></i
+                  ></span>
+                </article>
+              } @empty {
+                <app-ui-empty-state
+                  title="No results yet"
+                  message="No activity has been recorded in this arena today."
+                />
+              }
+            </div>
+            @if (competition.entries().length > 3) {
+              <div class="arena-rest">
+                @for (entry of competition.entries().slice(3); track entry.id) {
+                  <div class="arena-rest__row">
+                    <span class="arena-rest__rank">#{{ entry.rank }}</span>
+                    <span class="arena-rest__name">{{ entry.name }}</span>
+                    <span class="muted">{{ entry.detail }}</span>
+                    <strong>{{ entry.value }}{{ competition.role() === 'waiter' ? '%' : '' }}</strong>
+                  </div>
+                }
+              </div>
+            }
+          }
         </section>
 
         <section class="card stf-block">
@@ -576,31 +596,77 @@ export class StaffPinDialogComponent {
       font-size: var(--fs-lg);
       font-weight: 700;
     }
-    .stf-performers {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
+    .arena-tabs {
+      margin: 14px 0;
     }
-    .stf-performer {
-      display: flex;
-      align-items: flex-start;
+    .arena-podium {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
-      padding: 14px;
+    }
+    .arena-podium__card {
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      padding: 14px 12px;
+      text-align: center;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
       background: var(--card-2);
     }
-    .stf-performer__text {
-      display: grid;
-      gap: 4px;
-      min-width: 0;
+    .arena-podium__card--first {
+      border-color: var(--brand);
+      box-shadow: 0 8px 20px -14px var(--brand);
     }
-    .stf-performer__actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+    .arena-podium__mark {
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+    }
+    .arena-podium__score {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: var(--fs-xl);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .arena-podium__money {
+      color: var(--muted);
+      font-size: var(--fs-xs);
+    }
+    .arena-podium__card .meter {
+      width: 100%;
       margin-top: 6px;
+    }
+    .arena-rest {
+      display: grid;
+      gap: 2px;
+      margin-top: 12px;
+    }
+    .arena-rest__row {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+    .arena-rest__rank {
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      font-weight: 700;
+    }
+    .arena-rest__name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    @media (max-width: 720px) {
+      .arena-podium {
+        grid-template-columns: 1fr;
+      }
     }
     .stf-duty-row {
       display: flex;
@@ -639,6 +705,13 @@ export class StaffComponent implements OnInit {
   private readonly branchesApi = inject(BranchesApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly competition = inject(StaffCompetitionService);
+  readonly arenaTabs: readonly { id: ArenaRole; label: string; icon: IconName }[] = [
+    { id: 'waiter', label: 'Waiters', icon: 'card' },
+    { id: 'rider', label: 'Riders', icon: 'grid' },
+    { id: 'chef', label: 'Chefs', icon: 'check' },
+  ];
   readonly search = signal('');
   readonly staff = signal<readonly User[]>([]);
   readonly isLoading = signal(true);
@@ -659,7 +732,6 @@ export class StaffComponent implements OnInit {
   );
   readonly showAllDuty = signal(false);
   readonly activeStaff = computed(() => this.staff().filter((user) => user.isActive !== false));
-  readonly topPerformers = computed(() => this.activeStaff().slice(0, 4));
   readonly activeCount = computed(() => this.activeStaff().length);
   readonly dutyStaff = computed(() =>
     this.showAllDuty() ? this.staff() : this.activeStaff().slice(0, 5),
@@ -698,6 +770,10 @@ export class StaffComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadStaff();
+    this.competition.load();
+    interval(30000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.competition.load());
   }
 
   loadStaff(): void {

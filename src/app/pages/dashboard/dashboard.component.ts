@@ -26,6 +26,7 @@ import {
 } from '@ombria/shared';
 import { interval } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
+import { StaffCompetitionService } from '../../core/staff-competition.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiAlertComponent } from '../../ui/alert.component';
@@ -223,6 +224,33 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             </div>
           </div>
         </section>
+
+        <section class="card">
+          <div class="chead">
+            <div class="chead__text">
+              <h2>Waiter Arena</h2>
+              <p>Today's revenue share leaders</p>
+            </div>
+          </div>
+          <div class="dash-leaders">
+            @for (entry of competition.entries().slice(0, 3); track entry.id) {
+              <div class="dash-leader-row">
+                <span class="dash-leader-rank">#{{ entry.rank }}</span>
+                <span class="av av--sm" aria-hidden="true">
+                  @if (entry.avatarUrl) {
+                    <img [src]="entry.avatarUrl" [alt]="entry.name" />
+                  } @else {
+                    {{ getInitials(entry.name) }}
+                  }
+                </span>
+                <span class="dash-leader-name">{{ entry.name }}</span>
+                <strong>{{ entry.value }}%</strong>
+              </div>
+            } @empty {
+              <p class="muted">No waiter activity today.</p>
+            }
+          </div>
+        </section>
       </div>
 
       <div class="dash-grid">
@@ -370,6 +398,35 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       justify-content: space-between;
       gap: 12px;
     }
+    .dash-leaders {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .dash-leader-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .dash-leader-row:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+    .dash-leader-rank {
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      color: var(--brand);
+      width: 24px;
+    }
+    .dash-leader-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .avstack {
       display: flex;
       align-items: center;
@@ -461,6 +518,7 @@ export class DashboardComponent implements OnInit {
   private readonly reportsService = inject(ReportsApiService);
   private readonly userApi = inject(UserApiService);
   private readonly tablesApi = inject(TablesApiService);
+  readonly competition = inject(StaffCompetitionService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchContext = inject(BranchContextService);
@@ -672,6 +730,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (s: DashboardStats) => {
           this.stats.set(s);
+          this.competition.primeFromStats(s);
           this.statsLoaded = true;
           this.isLoading.set(false);
         },
