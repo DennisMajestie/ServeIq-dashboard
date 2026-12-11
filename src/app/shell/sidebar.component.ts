@@ -158,6 +158,8 @@ import { PermissionService } from '../core/permission.service';
     .side__logout {
       width: 100%;
       color: var(--bad);
+      border: 1px solid var(--bad-soft);
+      border-radius: var(--r-md);
     }
     .side__logout:hover {
       background: var(--bad-soft);
