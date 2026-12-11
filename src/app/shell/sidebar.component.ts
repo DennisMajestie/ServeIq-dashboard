@@ -147,8 +147,12 @@ import { PermissionService } from '../core/permission.service';
       box-shadow: 0 0 0 2px var(--panel);
     }
     .side__foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 4;
       margin-top: auto;
-      padding-top: 8px;
+      padding: 8px 0 4px;
+      background: var(--panel);
       border-top: 1px solid var(--line);
     }
     .side__logout {
