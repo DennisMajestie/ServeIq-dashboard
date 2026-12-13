@@ -34,8 +34,8 @@ import { UiIconComponent } from '../ui/icon.component';
           </svg>
         </button>
 
-        <a class="mark mark--top" [routerLink]="homePath()" aria-label="Home">
-          <app-ui-icon name="cloche" [size]="22" />
+        <a class="mark mark--top" [routerLink]="homePath()" aria-label="ServeIQ home">
+          <img class="mark__logo" src="/ServeIQ.png" alt="ServeIQ" />
         </a>
 
         <span class="top__title">{{ title() }}</span>
@@ -188,14 +188,6 @@ import { UiIconComponent } from '../ui/icon.component';
     .mobile-search-btn {
       display: none;
     }
-    .top__bar {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--r-lg);
-      box-shadow: var(--shadow);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
     .search-wrap {
       position: relative;
       flex: 1;
@@ -308,6 +300,21 @@ import { UiIconComponent } from '../ui/icon.component';
       background: var(--accent-soft);
       color: var(--accent-text);
       border-color: var(--accent);
+    }
+    .tools__theme {
+      background: var(--serveiq-black);
+      border-color: var(--serveiq-black);
+      color: var(--serveiq-white);
+    }
+    .tools__theme:hover {
+      background: var(--serveiq-charcoal);
+      border-color: var(--serveiq-charcoal);
+      color: var(--serveiq-white);
+    }
+    [data-theme='dark'] .tools__theme {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--serveiq-black);
     }
     .branch-select {
       height: 38px;

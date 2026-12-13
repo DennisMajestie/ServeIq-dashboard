@@ -16,11 +16,10 @@ import { RouterLink } from '@angular/router';
 import { MotionService } from '../core/motion.service';
 import { NAV_GROUPS, NavItem, getNavItemsForContext } from '../core/nav.config';
 import { PermissionService } from '../core/permission.service';
-import { UiIconComponent } from '../ui/icon.component';
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, UiIconComponent],
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (mobileOpen()) {
@@ -28,11 +27,8 @@ import { UiIconComponent } from '../ui/icon.component';
     }
     <aside class="side pane" [class.is-mobile-open]="mobileOpen()" aria-label="Primary navigation">
       <div class="side__head">
-        <a class="brand" [routerLink]="homePath()" aria-label="Home" (click)="onNavClick()">
-          <span class="mark" aria-hidden="true">
-            <app-ui-icon name="cloche" [size]="22" />
-          </span>
-          <span class="brand__text"><b>ServeIQ</b><small>Management Portal</small></span>
+        <a class="brand" [routerLink]="homePath()" aria-label="ServeIQ home" (click)="onNavClick()">
+          <img class="brand__logo" src="/ServeIQ.png" alt="ServeIQ" />
         </a>
         <button
           type="button"
@@ -88,12 +84,12 @@ import { UiIconComponent } from '../ui/icon.component';
       <div class="side__foot">
         <button
           type="button"
-          class="side__item side__logout"
+          class="side__foot-btn side__foot-btn--logout"
           aria-label="Logout"
           (click)="logoutRequested.emit()"
         >
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 17l5-5-5-5M15 12H3M20 4v16"></path>
+            <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7v5l3.5 2"></path>
           </svg>
           <span>Logout</span>
         </button>
@@ -108,6 +104,15 @@ import { UiIconComponent } from '../ui/icon.component';
       padding: 10px 2px 8px 4px;
       background: var(--panel);
       border-radius: var(--r-md);
+    }
+    .brand__logo {
+      display: block;
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+    }
+    :host-context(.is-rail) .brand {
+      justify-content: center;
     }
     .side__pill {
       border-radius: 16px;
@@ -147,19 +152,55 @@ import { UiIconComponent } from '../ui/icon.component';
       bottom: 0;
       z-index: 4;
       margin-top: auto;
+      display: flex;
+      gap: 8px;
       padding: 8px 0 4px;
       background: transparent;
     }
-    .side__logout {
-      width: 100%;
-      color: var(--bad);
-      background: transparent;
-      border: 1px solid var(--bad-soft);
-      border-radius: var(--r-md);
+    .side__foot-btn {
+      flex: 1 1 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 0;
+      height: 44px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--r-full);
+      background: var(--card-2);
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition:
+        background 0.15s var(--ease),
+        color 0.15s var(--ease);
     }
-    .side__logout:hover {
+    .side__foot-btn .ico {
+      flex: none;
+      width: 18px;
+      height: 18px;
+    }
+    .side__foot-btn span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .side__foot-btn--logout {
+      color: var(--bad);
+    }
+    .side__foot-btn--logout:hover {
       background: var(--bad-soft);
       color: var(--bad);
+    }
+    :host-context(.is-rail) .side__foot {
+      flex-direction: column;
+    }
+    :host-context(.is-rail) .side__foot-btn span {
+      display: none;
     }
     .side__close {
       display: none;
@@ -185,7 +226,6 @@ import { UiIconComponent } from '../ui/icon.component';
         left: 10px;
         background: var(--panel);
       }
-      .side.is-mobile-open .brand__text,
       .side.is-mobile-open .side__item span,
       .side.is-mobile-open .side__label {
         display: block;
