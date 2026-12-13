@@ -2,6 +2,21 @@ import { Injectable, signal, inject } from '@angular/core';
 import { AuthService, MeResponse } from '@ombria/shared';
 import { Observable, ReplaySubject } from 'rxjs';
 
+/** Human-readable role label, shared so every screen shows the same wording. */
+export function formatRoleLabel(
+  role: string | null | undefined,
+  hasPermission: (code: string) => boolean,
+): string {
+  const r = (role || '').toLowerCase();
+  if (r === 'owner') return 'Owner';
+  if (r === 'super_admin') return 'Super Admin';
+  if (r === 'rider') return 'Rider';
+  if (hasPermission('create_staff')) return 'Manager';
+  if (r === 'supervisor') return 'Supervisor';
+  if (r === 'chef') return 'Chef';
+  return 'Staff';
+}
+
 @Injectable({ providedIn: 'root' })
 export class PermissionService {
   private authService = inject(AuthService);

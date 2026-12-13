@@ -28,7 +28,7 @@ import {
   navItemForPath,
 } from '../core/nav.config';
 import { OverlaysComponent } from '../core/overlays.component';
-import { PermissionService } from '../core/permission.service';
+import { PermissionService, formatRoleLabel } from '../core/permission.service';
 import { SubscriptionService } from '../core/subscription.service';
 import { ThemeService } from '../core/theme.service';
 import { UiService } from '../core/ui.service';
@@ -118,16 +118,9 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
     return '/dashboard';
   });
 
-  readonly roleLabel = computed(() => {
-    const role = this.currentRole();
-    if (role === 'owner') return 'Owner';
-    if (role === 'super_admin') return 'Super Admin';
-    if (role === 'rider') return 'Rider';
-    if (this.permissionService.hasPermission('create_staff')) return 'Manager';
-    if (role === 'supervisor') return 'Supervisor';
-    if (role === 'chef') return 'Chef';
-    return 'Staff';
-  });
+  readonly roleLabel = computed(() =>
+    formatRoleLabel(this.currentRole(), (code) => this.permissionService.hasPermission(code)),
+  );
 
   readonly canViewNotifications = computed(() => {
     this.permissionService.permissionsLoaded();

@@ -26,6 +26,7 @@ import {
 } from '@ombria/shared';
 import { interval } from 'rxjs';
 import { BranchContextService } from '../../core/branch-context.service';
+import { PermissionService, formatRoleLabel } from '../../core/permission.service';
 import { StaffCompetitionService } from '../../core/staff-competition.service';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -57,7 +58,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       <div class="phead__text">
         <h1>Executive Control</h1>
         <p class="dash-greeting">
-          {{ greeting() }}, {{ greetingName() }}
+          Welcome back, <b class="dash-name">{{ greetingName() }}</b
+          >!
           <span class="dash-role">{{ roleLabel() }}</span>
         </p>
         <p>
@@ -500,7 +502,16 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+      font-size: var(--fs-3xl);
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .dash-name {
+      font-weight: 800;
+      color: var(--ink);
     }
     .dash-role {
       display: inline-flex;
@@ -553,22 +564,21 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly branchContext = inject(BranchContextService);
+  private readonly permissions = inject(PermissionService);
   private readonly toasts = inject(ToastService);
 
   readonly isLoading = signal(true);
   readonly branchName = signal('');
   readonly currentUser = signal<User | null>(null);
-  readonly greeting = computed(() => {
-    const hour = new Date().getHours();
-    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  });
   readonly greetingName = computed(
     () => this.currentUser()?.fullName?.trim().split(/\s+/)[0] || 'there',
   );
-  readonly roleLabel = computed(() => {
-    const role = this.currentUser()?.role || '';
-    return role.replaceAll('_', ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
-  });
+  readonly roleLabel = computed(() =>
+    formatRoleLabel(
+      this.permissions.getRole() || this.currentUser()?.role || '',
+      (code) => this.permissions.hasPermission(code),
+    ),
+  );
   readonly peakHours = signal<PeakHoursEntry[]>([]);
   readonly tableVelocity = signal<TableVelocityEntry[]>([]);
   readonly peakEfficiency = signal<PeakEfficiencyEntry[]>([]);
