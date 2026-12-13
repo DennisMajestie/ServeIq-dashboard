@@ -52,6 +52,11 @@ import { UiIconComponent } from '../../ui/icon.component';
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      padding: var(--gap);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
     }
   `,
 })

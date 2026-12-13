@@ -66,13 +66,16 @@ export interface CreateWaiterDialogData {
   styles: `
     .set-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(420px, 84vw);
     }
     .set-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

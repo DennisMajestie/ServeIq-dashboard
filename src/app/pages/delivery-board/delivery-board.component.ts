@@ -137,24 +137,39 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .dlv-earnings {
       display: grid;
       gap: 4px;
+      padding: var(--gap);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--r-lg);
+      background: var(--well);
       font-size: var(--fs-sm);
     }
     .dlv-earnings strong {
-      font-size: var(--fs-xl);
+      color: var(--accent-text);
+      font-size: var(--fs-3xl);
+      line-height: 1.1;
     }
     .dlv-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--gap);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .dlv-card {
       display: grid;
-      gap: 8px;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--line);
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
     }
-    .dlv-card:last-child {
-      border-bottom: 0;
+    .dlv-card + .dlv-card {
+      margin-top: 10px;
+    }
+    .dlv-card:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow-sm);
     }
     .dlv-card__head {
       display: flex;
@@ -167,13 +182,38 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       align-items: center;
       gap: 6px;
       margin: 0;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--card);
+      color: var(--ink-2);
       font-size: var(--fs-sm);
     }
     .dlv-card__money {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 8px;
       font-size: var(--fs-sm);
+    }
+    .dlv-card__money span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: var(--r-full);
+      background: var(--card);
+      color: var(--ink-2);
+      font-weight: 600;
+    }
+    .dlv-card app-ui-button {
+      min-height: 38px;
+    }
+    app-ui-empty-state {
+      display: block;
+      margin: 12px 0;
+      padding: 16px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
   `,
 })

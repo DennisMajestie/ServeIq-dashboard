@@ -16,10 +16,11 @@ import { RouterLink } from '@angular/router';
 import { MotionService } from '../core/motion.service';
 import { NAV_GROUPS, NavItem, getNavItemsForContext } from '../core/nav.config';
 import { PermissionService } from '../core/permission.service';
+import { UiIconComponent } from '../ui/icon.component';
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink],
+  imports: [RouterLink, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (mobileOpen()) {
@@ -29,12 +30,7 @@ import { PermissionService } from '../core/permission.service';
       <div class="side__head">
         <a class="brand" [routerLink]="homePath()" aria-label="Home" (click)="onNavClick()">
           <span class="mark" aria-hidden="true">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.5 11 12 4.5l8.5 6.5"></path>
-              <circle cx="12" cy="14.5" r="5"></circle>
-              <path d="M12 9.5v10"></path>
-              <path d="M12 11.5h3.6M12 14.5h5M12 17.5h3.6"></path>
-            </svg>
+            <app-ui-icon name="cloche" [size]="22" />
           </span>
           <span class="brand__text"><b>ServeIQ</b><small>Management Portal</small></span>
         </a>
@@ -124,7 +120,7 @@ import { PermissionService } from '../core/permission.service';
     .side__count--notify {
       flex: none;
       background: var(--bad);
-      color: #fff;
+      color: var(--brand-ink);
       box-shadow: none;
       border-radius: 99px;
       font-weight: 700;
@@ -133,7 +129,7 @@ import { PermissionService } from '../core/permission.service';
       padding: 0 5px;
     }
     :host-context([data-theme='dark']) .side__count--notify {
-      color: #2a0a08;
+      color: var(--brand-ink);
     }
     :host-context(.is-rail) .side__item .side__count--notify {
       display: grid;

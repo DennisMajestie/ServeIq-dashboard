@@ -59,13 +59,22 @@ export interface MenuPromptData {
   `,
   styles: `
     .menu-error {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .menu-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -179,23 +188,35 @@ export interface MenuItemDialogData {
   styles: `
     .menu-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(420px, 84vw);
     }
     .menu-error {
       margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .menu-preview {
+      display: block;
+      width: 100%;
       max-height: 120px;
       object-fit: cover;
+      border: 1px solid var(--line);
       border-radius: var(--r-md);
+      background: var(--well);
     }
     .menu-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -571,7 +592,7 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       bottom: 3px;
       left: 3px;
       width: calc(50% - 3px);
-      border-radius: 9px;
+      border-radius: var(--r-sm);
       background: var(--accent);
       transition: transform 0.38s var(--ease);
       pointer-events: none;
@@ -594,11 +615,19 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       cursor: pointer;
       font-size: var(--fs-md);
       font-weight: 600;
+      transition: background-color 0.18s var(--ease), color 0.18s var(--ease),
+        border-color 0.18s var(--ease);
     }
-    .menu-category--active {
-      color: var(--accent-text);
+    .menu-category:hover {
+      color: var(--ink);
+      border-color: var(--line-2);
+    }
+    .menu-category--active,
+    .menu-category--active:hover {
+      color: var(--accent-ink);
       border-color: var(--accent);
       background: var(--accent);
+      box-shadow: var(--shadow-sm);
     }
     .menu-loading {
       display: grid;
@@ -616,6 +645,13 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       gap: 0;
       padding: 0;
       overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+      transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    }
+    .menu-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
     }
     .menu-card__media {
       aspect-ratio: 4 / 3;
@@ -623,6 +659,7 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       place-items: center;
       overflow: hidden;
       background: var(--well);
+      border-bottom: 1px solid var(--line);
     }
     .menu-card__img {
       width: 100%;
@@ -648,6 +685,10 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       display: grid;
       gap: 4px;
     }
+    .menu-card__title strong {
+      font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
+    }
     .menu-card__meta {
       display: flex;
       align-items: center;
@@ -655,24 +696,36 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       flex-wrap: wrap;
       gap: 8px;
     }
+    .menu-card__price,
+    .menu-row__price {
+      font-weight: 700;
+      color: var(--accent-text);
+      white-space: nowrap;
+    }
     .menu-card__price {
-      font-size: var(--fs-lg);
-      font-weight: 600;
+      font-size: var(--fs-xl);
     }
     .menu-card__actions {
       padding: 12px 16px 16px;
       border-top: 1px solid var(--line);
+      flex-wrap: wrap;
     }
     .menu-table {
       display: grid;
+      overflow: hidden;
+      border-radius: var(--r-lg);
     }
     .menu-row {
       display: grid;
       grid-template-columns: minmax(0, 2fr) auto auto auto;
       gap: 16px;
       align-items: center;
-      padding: 14px 0;
+      padding: 14px 16px;
       border-bottom: 1px solid var(--line);
+      transition: background-color 0.18s var(--ease);
+    }
+    .menu-row:hover {
+      background: var(--card-2);
     }
     .menu-row:last-child {
       border-bottom: 0;
@@ -695,6 +748,7 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       object-fit: cover;
       flex: none;
       background: var(--well);
+      border: 1px solid var(--line);
     }
     .menu-row__img--empty {
       display: grid;
@@ -704,17 +758,20 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
     }
     .menu-row__price {
       font-size: var(--fs-lg);
-      font-weight: 600;
     }
     .menu-row__actions {
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
     @media (max-width: 720px) {
       .menu-row {
         grid-template-columns: 1fr;
+        gap: 10px;
       }
+      .menu-card__actions,
       .menu-row__actions {
         justify-content: flex-start;
+        width: 100%;
       }
     }
   `,

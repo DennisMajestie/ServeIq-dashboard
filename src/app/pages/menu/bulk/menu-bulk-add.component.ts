@@ -390,10 +390,15 @@ interface LoosePhoto extends RowPhoto {
     }
     .bulk-steps {
       margin: 0;
-      padding-left: 1.2em;
+      padding-left: 1.3em;
       display: grid;
       gap: 6px;
       font-size: var(--fs-md);
+      line-height: 1.5;
+    }
+    .bulk-steps li::marker {
+      color: var(--accent-text);
+      font-weight: 700;
     }
     .bulk-start__actions {
       display: flex;
@@ -401,21 +406,31 @@ interface LoosePhoto extends RowPhoto {
       align-items: center;
       gap: var(--gap);
     }
+    .bulk-guide {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
+    }
     .bulk-guide summary {
       cursor: pointer;
-      font-weight: 600;
+      color: var(--accent-text);
+      font-weight: 700;
     }
     .bulk-guide dl {
       display: grid;
-      grid-template-columns: max-content 1fr;
+      grid-template-columns: max-content minmax(0, 1fr);
       gap: 6px 16px;
+      margin: 10px 0 0;
       font-size: var(--fs-sm);
     }
     .bulk-guide dt {
-      font-weight: 600;
+      font-weight: 700;
+      color: var(--ink);
     }
     .bulk-guide dd {
       margin: 0;
+      color: var(--muted);
     }
     .bulk-alert {
       margin: 0 0 var(--gap);
@@ -431,19 +446,37 @@ interface LoosePhoto extends RowPhoto {
     }
     .bulk-run {
       margin: 0 0 var(--gap);
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
+      color: var(--ink);
       font-weight: 600;
+    }
+    .bulk-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
     }
     .bulk-table td {
       vertical-align: top;
+    }
+    .bulk-table tbody tr:hover td {
+      background: var(--card-2);
+    }
+    .bulk-row--bad .bulk-input {
+      border-color: var(--bad);
+      background: var(--bad-soft);
     }
     .bulk-input {
       width: 100%;
       min-width: 80px;
       padding: 6px 8px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: transparent;
-      color: inherit;
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-sm);
+      background: var(--sheet);
+      color: var(--ink);
       font: inherit;
       font-size: var(--fs-sm);
     }
@@ -453,9 +486,7 @@ interface LoosePhoto extends RowPhoto {
     .bulk-input:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
-    }
-    .bulk-row--bad .bulk-input {
-      border-color: var(--bad);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .bulk-photos {
       display: grid;
@@ -465,6 +496,7 @@ interface LoosePhoto extends RowPhoto {
     .bulk-photos h2 {
       margin: 0;
       font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
     }
     .bulk-photos p {
       margin: 0;
@@ -481,23 +513,29 @@ interface LoosePhoto extends RowPhoto {
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .bulk-loose img {
       width: 44px;
       height: 44px;
       object-fit: cover;
-      border-radius: var(--r-md);
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line);
     }
     .bulk-loose__name {
       min-width: 140px;
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .bulk-loose select {
       padding: 6px 8px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: transparent;
-      color: inherit;
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-sm);
+      background: var(--sheet);
+      color: var(--ink);
       font: inherit;
       font-size: var(--fs-sm);
     }
@@ -509,7 +547,8 @@ interface LoosePhoto extends RowPhoto {
       width: 56px;
       height: 56px;
       object-fit: cover;
-      border-radius: var(--r-md);
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line);
       margin-bottom: 4px;
     }
     .bulk-photo__pick,
@@ -517,11 +556,14 @@ interface LoosePhoto extends RowPhoto {
       display: inline-block;
       cursor: pointer;
       font-size: var(--fs-sm);
-      color: var(--accent-text, var(--accent));
-      font-weight: 600;
+      color: var(--accent-text);
+      font-weight: 700;
       background: none;
       border: 0;
       padding: 0;
+    }
+    .bulk-photo__pick:hover {
+      text-decoration: underline;
     }
     .bulk-photo__pick:focus-within {
       outline: 2px solid var(--accent);
@@ -538,16 +580,35 @@ interface LoosePhoto extends RowPhoto {
     .bulk-msg {
       display: block;
       margin-top: 4px;
-      font-size: var(--fs-sm);
+      padding: 2px 8px;
+      border-radius: var(--r-full);
+      background: var(--bad-soft);
       color: var(--bad);
+      font-size: var(--fs-sm);
     }
     .bulk-msg.muted {
+      background: var(--card-2);
       color: var(--muted);
     }
     .bulk-foot {
       display: flex;
       justify-content: flex-end;
       margin-top: var(--gap);
+      padding-top: var(--gap);
+      border-top: 1px solid var(--line);
+    }
+    @media (max-width: 640px) {
+      .bulk-guide dl {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+      .bulk-guide dd {
+        margin-bottom: 6px;
+      }
+      .bulk-photo,
+      .bulk-status {
+        min-width: 0;
+      }
     }
   `,
 })

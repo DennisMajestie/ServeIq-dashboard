@@ -38,12 +38,29 @@ import { OrderQueueActionsService } from './order-queue-actions.service';
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       font-size: var(--fs-sm);
     }
+    .oq-log + .oq-log {
+      margin-top: 6px;
+    }
     p {
+      padding: 20px 16px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-md);
+      background: var(--well);
+      text-align: center;
       color: var(--muted);
+      font-size: var(--fs-sm);
+    }
+    [dialog-actions] {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

@@ -31,7 +31,7 @@ import { UiIconComponent } from '../../ui/icon.component';
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .td-header__text {
       display: grid;
@@ -40,11 +40,17 @@ import { UiIconComponent } from '../../ui/icon.component';
     h1 {
       margin: 0;
       font-size: var(--fs-2xl);
+      font-weight: 600;
+      letter-spacing: -0.02em;
       color: var(--ink);
     }
     code {
       font-family: var(--font-mono, monospace);
       font-size: var(--fs-lg);
+      padding: 2px 8px;
+      border-radius: var(--r-sm);
+      background: var(--card-2);
+      color: var(--brand);
     }
     p {
       display: flex;

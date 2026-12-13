@@ -144,9 +144,10 @@ export interface MergeTab extends Tab {
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      padding-top: 16px;
+      padding-top: var(--gap);
       border-top: 1px solid var(--line);
       font-size: var(--fs-sm);
+      color: var(--muted);
     }
     .td-page__footer .muted {
       display: inline-flex;

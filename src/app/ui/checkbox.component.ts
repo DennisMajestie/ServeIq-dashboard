@@ -23,14 +23,16 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     .ui-check {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       color: var(--ink);
+      font-size: var(--fs-md);
       cursor: pointer;
     }
     input {
       width: 18px;
       height: 18px;
       accent-color: var(--accent);
+      cursor: pointer;
     }
     input:focus-visible {
       outline: 2px solid var(--accent);

@@ -100,12 +100,38 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
   styles: `
     .audit-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .audit-loading {
       display: grid;
       gap: 10px;
       padding: 16px;
+    }
+    section.card:not(.audit-loading) {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
+    .table thead th {
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
+    }
+    .table tbody tr:hover td {
+      background: var(--card-2);
+    }
+    .table td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 640px) {
+      .audit-actions {
+        width: 100%;
+      }
     }
   `,
 })

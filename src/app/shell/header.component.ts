@@ -35,12 +35,7 @@ import { UiIconComponent } from '../ui/icon.component';
         </button>
 
         <a class="mark mark--top" [routerLink]="homePath()" aria-label="Home">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3.5 11 12 4.5l8.5 6.5"></path>
-            <circle cx="12" cy="14.5" r="5"></circle>
-            <path d="M12 9.5v10"></path>
-            <path d="M12 11.5h3.6M12 14.5h5M12 17.5h3.6"></path>
-          </svg>
+          <app-ui-icon name="cloche" [size]="22" />
         </a>
 
         <span class="top__title">{{ title() }}</span>
@@ -193,6 +188,14 @@ import { UiIconComponent } from '../ui/icon.component';
     .mobile-search-btn {
       display: none;
     }
+    .top__bar {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
     .search-wrap {
       position: relative;
       flex: 1;
@@ -201,6 +204,17 @@ import { UiIconComponent } from '../ui/icon.component';
     }
     .search-box {
       width: 100%;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-full);
+      box-shadow: var(--shadow-sm);
+      transition:
+        border-color var(--ease) 0.18s,
+        box-shadow var(--ease) 0.18s;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .search-input {
       flex: 1;
@@ -219,14 +233,20 @@ import { UiIconComponent } from '../ui/icon.component';
     .palette-trigger {
       cursor: pointer;
     }
+    .palette-trigger:hover {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
     .search-dropdown {
       position: absolute;
       top: calc(100% + 8px);
       left: 0;
       right: 0;
       z-index: 65;
-      background: var(--panel);
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: var(--r-md);
+      box-shadow: var(--shadow-lg);
       padding: 6px;
       max-height: 320px;
       overflow-y: auto;
@@ -243,7 +263,11 @@ import { UiIconComponent } from '../ui/icon.component';
     }
     .search-item:hover,
     .search-item:focus-visible {
-      background: var(--card-3);
+      background: var(--well);
+    }
+    .search-item:hover app-ui-icon,
+    .search-item:focus-visible app-ui-icon {
+      color: var(--accent-text);
     }
     .search-item__text {
       display: grid;
@@ -269,45 +293,47 @@ import { UiIconComponent } from '../ui/icon.component';
     .tools {
       margin-left: auto;
     }
+    .tools .ibtn {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-full);
+      box-shadow: var(--shadow-sm);
+      color: var(--muted);
+      transition:
+        background var(--ease) 0.18s,
+        color var(--ease) 0.18s,
+        border-color var(--ease) 0.18s;
+    }
+    .tools .ibtn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
     .branch-select {
       height: 38px;
       max-width: 180px;
-      padding: 0 10px;
-      border-radius: 99px;
-      border: 1px solid var(--glass-rim);
-      background: var(--card-2);
+      padding: 0 12px;
+      border-radius: var(--r-full);
+      border: 1px solid var(--line);
+      background: var(--card);
       color: var(--ink);
       font-size: var(--fs-sm);
       font-weight: 600;
+      box-shadow: var(--shadow-sm);
+      transition:
+        border-color var(--ease) 0.18s,
+        box-shadow var(--ease) 0.18s;
+    }
+    .branch-select:hover {
+      border-color: var(--accent);
+    }
+    .branch-select:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .desktop-fold {
       display: none;
-    }
-    .user-trigger {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      border-radius: 99px;
-      padding-left: 6px;
-    }
-    .user-meta {
-      display: grid;
-      text-align: right;
-      line-height: 1.2;
-    }
-    .user-meta b {
-      font-size: var(--fs-sm);
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .user-meta small {
-      font-size: var(--fs-2xs);
-      color: var(--muted);
-    }
-    @media (max-width: 999px) {
-      .user-meta {
-        display: none;
-      }
     }
     @media (max-width: 760px) {
       .mobile-menu-btn,

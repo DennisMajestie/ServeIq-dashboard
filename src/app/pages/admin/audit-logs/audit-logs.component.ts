@@ -36,11 +36,14 @@ export interface AuditPayloadDialogData {
   styles: `
     .payload-pre {
       margin: 0;
-      padding: 12px;
+      padding: 14px;
+      border: 1px solid var(--line);
       border-radius: var(--r-sm);
       background: var(--well);
       color: var(--ink);
+      font-family: var(--font-mono, monospace);
       font-size: var(--fs-xs);
+      line-height: 1.5;
       max-height: 420px;
       max-width: min(640px, 80vw);
       overflow: auto;
@@ -237,7 +240,7 @@ export class AuditPayloadDialogComponent {
       font-weight: 600;
     }
     .cell-mono {
-      font-family: monospace;
+      font-family: var(--font-mono);
       font-size: var(--fs-sm);
     }
     .cell-stack {

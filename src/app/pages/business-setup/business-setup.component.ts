@@ -14,6 +14,7 @@ import { BranchContextService } from '../../core/branch-context.service';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
 import { UiOption, UiSelectComponent } from '../../ui/select.component';
 import { UiStep, UiStepperComponent } from '../../ui/stepper.component';
@@ -37,6 +38,7 @@ function buildCurrencyOptions(): readonly UiOption[] {
   imports: [
     UiButtonComponent,
     UiFormFieldComponent,
+    UiIconComponent,
     UiInputComponent,
     UiSelectComponent,
     UiStepperComponent,
@@ -45,7 +47,9 @@ function buildCurrencyOptions(): readonly UiOption[] {
   template: `
     <main class="setup">
       <header class="setup__head">
-        <span class="setup__mark" aria-hidden="true">S</span>
+        <span class="setup__mark" aria-hidden="true">
+          <app-ui-icon name="cloche" [size]="26" />
+        </span>
         <h1>Welcome to ServeIQ</h1>
         <p class="muted">Get your restaurant running in minutes</p>
       </header>
@@ -226,34 +230,49 @@ function buildCurrencyOptions(): readonly UiOption[] {
       display: grid;
       justify-items: center;
       text-align: center;
-      gap: 6px;
+      gap: 8px;
     }
     .setup__head h1,
     .set-card h2 {
       margin: 0;
     }
+    .setup__head h1 {
+      font-size: var(--fs-4xl);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+    }
     .setup__head p,
     .set-card p {
       margin: 0;
+      color: var(--muted);
     }
     .setup__mark {
       display: grid;
       place-items: center;
-      width: 48px;
-      height: 48px;
+      width: 52px;
+      height: 52px;
       border-radius: var(--r-md);
-      background: var(--accent);
-      color: var(--accent-ink);
+      background: var(--brand);
+      color: var(--brand-ink);
       font-size: var(--fs-2xl);
       font-weight: 700;
+      box-shadow: var(--shadow);
     }
     .set-card {
       display: grid;
-      gap: 14px;
+      gap: 16px;
       padding: 24px;
-      border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .set-card h2 {
+      font-size: var(--fs-2xl);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
     }
     .set-actions {
       display: flex;
@@ -261,6 +280,8 @@ function buildCurrencyOptions(): readonly UiOption[] {
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
     }
     .set-ready {
       justify-items: center;
@@ -272,7 +293,7 @@ function buildCurrencyOptions(): readonly UiOption[] {
       place-items: center;
       width: 56px;
       height: 56px;
-      border-radius: 50%;
+      border-radius: var(--r-full);
       background: var(--good-soft);
       color: var(--good);
       font-size: var(--fs-2xl);
@@ -288,9 +309,9 @@ function buildCurrencyOptions(): readonly UiOption[] {
     .set-ready__spinner {
       width: 14px;
       height: 14px;
-      border-radius: 50%;
+      border-radius: var(--r-full);
       border: 2px solid var(--line-2);
-      border-top-color: var(--accent);
+      border-top-color: var(--brand);
       animation: setup-spin 0.8s linear infinite;
     }
     @keyframes setup-spin {

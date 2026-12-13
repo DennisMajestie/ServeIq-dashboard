@@ -41,9 +41,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="billing">
-      <header class="billing__head">
-        <h1>Billing &amp; Subscription</h1>
-      </header>
+      <div class="phead">
+        <div class="phead__text">
+          <h1>Billing &amp; Subscription</h1>
+        </div>
+      </div>
 
       @if (restrictionReason()) {
         <app-ui-alert tone="bad" icon="card" title="Subscription action required">
@@ -233,9 +235,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   styles: `
     .billing {
       display: grid;
-      gap: 24px;
+      gap: var(--gap);
     }
-    .billing__head h1,
     .current-sub__head h2,
     .plans-section__head h2,
     .plans-section__head p,
@@ -245,7 +246,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .billing__loading,
     .current-sub {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
     }
     .current-sub__head {
       display: flex;
@@ -256,17 +257,27 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .restriction-hint {
       display: block;
       margin-top: 4px;
+      color: var(--accent-text);
+      font-weight: 600;
     }
     .sub-details {
       display: grid;
-      gap: 10px;
+      gap: 0;
       margin: 0;
+      padding: 6px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .detail-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      padding: 10px 0;
+    }
+    .detail-row + .detail-row {
+      border-top: 1px solid var(--line);
     }
     .detail-row dt {
       color: var(--muted);
@@ -274,19 +285,28 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .detail-row dd {
       margin: 0;
       font-weight: 600;
+      color: var(--ink);
     }
     .urgent {
+      padding: 2px 10px;
+      border-radius: var(--r-full);
+      background: var(--bad-soft);
       color: var(--bad);
+      font-size: var(--fs-sm);
     }
     .sub-actions {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 10px;
       padding-top: 12px;
       border-top: 1px solid var(--line);
     }
+    .sub-actions app-ui-button {
+      min-height: 40px;
+    }
     .plans-section {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
     }
     .plans-section__head {
       display: grid;
@@ -295,15 +315,29 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .plans-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 16px;
+      gap: var(--gap);
     }
     .plan-card {
       display: flex;
       flex-direction: column;
       gap: 14px;
+      padding: var(--gap);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .plan-card:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow);
     }
     .plan-card--featured {
       border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-sm);
+    }
+    .plan-card--featured .plan-name {
+      color: var(--accent-text);
     }
     .plan-card--current {
       opacity: 0.72;
@@ -314,6 +348,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       gap: 4px;
     }
     .amount {
+      color: var(--accent-text);
       font-size: var(--fs-2xl);
       font-weight: 700;
     }
@@ -338,8 +373,11 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       content: '✓';
       position: absolute;
       left: 0;
-      color: var(--accent);
+      color: var(--accent-text);
       font-weight: 700;
+    }
+    .plan-card app-ui-button {
+      min-height: 42px;
     }
   `,
 })

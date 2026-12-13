@@ -43,10 +43,15 @@ export interface TableChoiceDialogData {
       display: grid;
       gap: 12px;
       min-width: min(380px, 80vw);
+      padding: 4px 0;
     }
     p {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--card-2);
       color: var(--muted);
+      font-size: var(--fs-sm);
     }
   `,
 })

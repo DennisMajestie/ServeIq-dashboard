@@ -74,6 +74,7 @@ import { UiIconComponent } from '../ui/icon.component';
       font-size: var(--fs-md);
       font-weight: 600;
       border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
     }
     .sub-banner__inner a {
       color: inherit;
@@ -84,18 +85,21 @@ import { UiIconComponent } from '../ui/icon.component';
     .sub-banner--trialing {
       background: var(--info-soft);
       color: var(--info);
+      border-color: color-mix(in oklab, var(--info) 24%, var(--info-soft));
     }
     .sub-banner--overdue,
     .sub-banner--past_due {
       background: var(--warn-soft);
       color: var(--warn);
+      border-color: color-mix(in oklab, var(--warn) 24%, var(--warn-soft));
     }
     .sub-banner--expired {
       background: var(--bad-soft);
       color: var(--bad);
+      border-color: color-mix(in oklab, var(--bad) 24%, var(--bad-soft));
     }
     .sub-banner--canceled {
-      background: var(--card-2);
+      background: var(--well);
       color: var(--muted);
     }
   `,

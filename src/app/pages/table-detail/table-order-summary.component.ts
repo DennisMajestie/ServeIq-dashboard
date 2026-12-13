@@ -63,19 +63,21 @@ import { MoneyComponent } from '../../ui/money.component';
   `,
   styles: `
     .chead {
-      padding: 14px 16px;
+      padding: var(--pad);
       border-bottom: 1px solid var(--line);
     }
     .chead h2 {
       margin: 0;
       font-size: var(--fs-lg);
+      font-weight: 600;
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
     .td-summary__rows {
       display: grid;
       gap: 12px;
       margin: 0;
-      padding: 16px;
+      padding: var(--pad);
     }
     .td-summary__rows > div {
       display: flex;
@@ -105,11 +107,13 @@ import { MoneyComponent } from '../../ui/money.component';
     .td-summary__total dd {
       font-size: var(--fs-xl);
       font-weight: 700;
+      color: var(--ink);
     }
     .td-summary__footer {
       display: grid;
       gap: 8px;
-      padding: 16px;
+      padding: var(--pad);
+      border-top: 1px solid var(--line);
       background: var(--well);
     }
     .td-summary__secondary {

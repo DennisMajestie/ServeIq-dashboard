@@ -91,8 +91,12 @@ export interface DepartmentDialogData {
     .dept-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -191,6 +195,21 @@ export class DepartmentDialogComponent {
         (rowActionItem)="onRowAction($event)"
       />
     </section>
+  `,
+  styles: `
+    .phead {
+      margin-bottom: var(--gap);
+    }
+    section.card {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
+    @media (max-width: 640px) {
+      .phead__actions {
+        width: 100%;
+      }
+    }
   `,
 })
 export class DepartmentsComponent implements OnInit {

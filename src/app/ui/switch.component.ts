@@ -19,28 +19,33 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
   `,
   styles: `
     .ui-switch {
-      width: 44px;
+      width: 46px;
       height: 26px;
       padding: 3px;
-      border: 0;
-      border-radius: 20px;
-      background: var(--line-2);
+      border: 1px solid var(--line-2);
+      border-radius: var(--r-full);
+      background: var(--well);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      transition:
+        background var(--ease) 0.2s,
+        border-color var(--ease) 0.2s;
     }
     .ui-switch[aria-checked='true'] {
       background: var(--accent);
+      border-color: var(--accent);
     }
     .ui-switch__thumb {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: var(--card-3);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
       transition: transform 0.2s var(--ease);
     }
     .ui-switch[aria-checked='true'] .ui-switch__thumb {
-      transform: translateX(18px);
+      transform: translateX(22px);
     }
     .ui-switch:focus-visible {
       outline: 2px solid var(--accent);

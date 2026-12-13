@@ -137,20 +137,23 @@ const RATING_OPTIONS: readonly UiOption[] = [
   `,
   styles: `
     .avg-card {
-      padding: 10px 18px;
+      padding: 12px 20px;
+      border-radius: var(--r-md);
+      background: linear-gradient(140deg, var(--accent-soft), var(--card));
+      box-shadow: var(--shadow-sm);
       text-align: center;
       display: grid;
       gap: 2px;
     }
     .avg-value {
       font-size: var(--fs-2xl);
-      color: var(--ink);
+      color: var(--accent-text);
     }
     .rev-filters {
       display: flex;
       gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .rev-filter {
       min-width: 180px;
@@ -161,7 +164,9 @@ const RATING_OPTIONS: readonly UiOption[] = [
     }
     .rev-card {
       display: grid;
-      gap: 10px;
+      gap: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
     }
     .rev-card__top {
       display: flex;
@@ -172,9 +177,10 @@ const RATING_OPTIONS: readonly UiOption[] = [
     .stars {
       letter-spacing: 2px;
       color: var(--line-2);
+      font-size: var(--fs-lg);
     }
     .star.filled {
-      color: var(--warn);
+      color: var(--accent);
     }
     .rev-card__date {
       margin-left: auto;
@@ -182,6 +188,7 @@ const RATING_OPTIONS: readonly UiOption[] = [
     .rev-card__comment {
       margin: 0;
       color: var(--ink);
+      line-height: 1.5;
     }
     .rev-card__empty {
       margin: 0;
@@ -191,9 +198,11 @@ const RATING_OPTIONS: readonly UiOption[] = [
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
     }
     .rev-pager {
-      margin-top: 20px;
+      margin-top: var(--gap);
       display: flex;
       justify-content: center;
     }

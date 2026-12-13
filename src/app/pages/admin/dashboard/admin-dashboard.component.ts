@@ -19,17 +19,17 @@ export interface ConsoleLog {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="admin-dash">
-      <header class="dash-header">
-        <div>
-          <span class="tech-badge">PLATFORM COMMAND PANEL</span>
+      <div class="phead">
+        <div class="phead__text">
+          <span class="phead__eyebrow">PLATFORM COMMAND PANEL</span>
           <h1>System Overview Console</h1>
-          <p class="muted">Global operations, Autopilot telemetry, and business instances.</p>
+          <p>Global operations, Autopilot telemetry, and business instances.</p>
         </div>
-        <div class="dash-header__actions">
+        <div class="phead__actions">
           <a class="nav-btn nav-btn--primary" routerLink="/admin/businesses">Manage Businesses</a>
           <a class="nav-btn nav-btn--secondary" routerLink="/autopilot">Autopilot AI</a>
         </div>
-      </header>
+      </div>
 
       @if (loading()) {
         <section class="stats-row" aria-busy="true">
@@ -177,33 +177,8 @@ export interface ConsoleLog {
       display: grid;
       gap: 20px;
     }
-    .dash-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .dash-header h1,
-    .dash-header p,
     .panel-head h2 {
       margin: 0;
-    }
-    .tech-badge {
-      display: inline-block;
-      margin-bottom: 6px;
-      padding: 3px 8px;
-      border-radius: var(--r-sm);
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: var(--fs-xs);
-      font-weight: 700;
-      letter-spacing: 0.08em;
-    }
-    .dash-header__actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
     }
     .nav-btn {
       display: inline-flex;
@@ -214,15 +189,24 @@ export interface ConsoleLog {
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--line);
+      transition: box-shadow 0.15s var(--ease);
     }
     .nav-btn--primary {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: transparent;
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-btn--primary:hover {
+      background: var(--brand-deep);
+      border-color: var(--brand-deep);
     }
     .nav-btn--secondary {
       background: var(--card);
       color: var(--ink);
+    }
+    .nav-btn--secondary:hover {
+      background: var(--card-2);
     }
     .stats-row {
       display: grid;
@@ -231,11 +215,17 @@ export interface ConsoleLog {
     }
     .kpi-card {
       display: grid;
-      gap: 4px;
+      gap: 6px;
+      padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .kpi-value {
       font-size: var(--fs-2xl);
       font-weight: 700;
+      color: var(--brand-deep);
     }
     .kpi-label {
       font-size: var(--fs-xs);
@@ -262,6 +252,11 @@ export interface ConsoleLog {
     .panel {
       display: grid;
       gap: 14px;
+      padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .panel-head {
       display: flex;
@@ -271,9 +266,15 @@ export interface ConsoleLog {
       padding-bottom: 10px;
       border-bottom: 1px solid var(--line);
     }
+    .panel-head h2 {
+      font-size: var(--fs-lg);
+      font-weight: 700;
+      color: var(--ink);
+    }
     .view-all {
       font-size: var(--fs-sm);
       font-weight: 600;
+      color: var(--brand-deep);
     }
     .terminal {
       display: grid;
@@ -281,9 +282,10 @@ export interface ConsoleLog {
       max-height: 240px;
       overflow-y: auto;
       padding: 12px;
+      border: 1px solid var(--line);
       border-radius: var(--r-sm);
       background: var(--well);
-      font-family: monospace;
+      font-family: var(--font-mono, monospace);
       font-size: var(--fs-xs);
     }
     .log-line {
@@ -342,13 +344,13 @@ export interface ConsoleLog {
       background: var(--good);
     }
     .bar__fill--accent {
-      background: var(--accent);
+      background: var(--brand);
     }
     .seg-free {
       background: var(--muted);
     }
     .seg-pro {
-      background: var(--accent);
+      background: var(--brand);
     }
     .seg-ent {
       background: var(--info);
@@ -373,8 +375,8 @@ export interface ConsoleLog {
       width: 36px;
       height: 36px;
       border-radius: var(--r-sm);
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: var(--brand-soft);
+      color: var(--brand-deep);
       font-weight: 700;
       flex-shrink: 0;
     }
@@ -388,6 +390,7 @@ export interface ConsoleLog {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      color: var(--ink);
     }
   `,
 })

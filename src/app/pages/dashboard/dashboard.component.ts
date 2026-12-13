@@ -341,6 +341,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     }
   `,
   styles: `
+    .phead h1 {
+      color: var(--ink);
+    }
+    .phead p {
+      color: var(--muted);
+    }
     .kpi--skeleton {
       gap: 12px;
       justify-content: center;
@@ -349,8 +355,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
       padding: 12px 16px;
+      border: 1px solid var(--line);
       border-radius: var(--r-md);
       background: var(--bad-soft);
       color: var(--bad);
@@ -405,6 +412,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 12px;
     }
     .dash-leaders {
@@ -464,6 +472,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       justify-content: space-between;
       gap: 12px;
       padding: 10px 12px;
+      border: 1px solid var(--line);
       border-radius: var(--r-md);
       background: var(--card-2);
     }
@@ -518,6 +527,19 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       .dash-trio,
       .dash-grid {
         grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .kpis {
+        grid-template-columns: 1fr;
+      }
+      .staff-row {
+        justify-content: flex-start;
+      }
+      .order-row,
+      .attention-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
       }
     }
   `,

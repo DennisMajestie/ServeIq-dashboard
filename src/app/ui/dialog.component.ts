@@ -45,19 +45,24 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
       color: var(--ink);
     }
     .ui-dialog__close {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       display: grid;
       place-items: center;
       border: 1px solid var(--line);
       border-radius: var(--r-full);
-      background: var(--card-2);
+      background: var(--card);
       color: var(--muted);
       cursor: pointer;
+      transition:
+        background var(--ease) 0.18s,
+        color var(--ease) 0.18s,
+        border-color var(--ease) 0.18s;
     }
     .ui-dialog__close:hover {
-      background: var(--card-3);
-      color: var(--ink);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent);
     }
     .ui-dialog__body {
       margin-top: 16px;

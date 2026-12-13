@@ -32,6 +32,11 @@ import { UiDialogComponent } from '../../ui/dialog.component';
       width: 240px;
       height: 240px;
       margin: 0 auto;
+      padding: 12px;
+      background: var(--serveiq-surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-sm);
     }
     p {
       overflow-wrap: anywhere;

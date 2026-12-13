@@ -46,11 +46,14 @@ export interface StaffResetPinDialogData {
   styles: `
     .stf-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(360px, 84vw);
     }
     .stf-hint {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       color: var(--muted);
       font-size: var(--fs-sm);
     }
@@ -58,6 +61,8 @@ export interface StaffResetPinDialogData {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

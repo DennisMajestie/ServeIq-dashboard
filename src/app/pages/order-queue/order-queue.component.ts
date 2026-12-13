@@ -208,18 +208,35 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
   styles: `
     .oq-head-actions {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .oq-stats {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .oq-stats .stat {
+      background: var(--card-2);
+      border-radius: var(--r-md);
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .oq-stats .stat:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+    .oq-stats .stat__value {
+      color: var(--ink);
     }
     .oq-widgets {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
       gap: var(--gap);
       margin-bottom: var(--gap);
+      align-items: stretch;
     }
     .oq-widget {
       display: grid;
       align-content: start;
-      gap: 14px;
+      gap: var(--gap);
     }
     .oq-table-grid {
       display: grid;
@@ -230,43 +247,59 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       display: grid;
       justify-items: center;
       gap: 6px;
+      min-height: 56px;
       padding: 12px 8px;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-      background: var(--card-2);
+      background: var(--well);
       font-size: var(--fs-base);
       font-weight: 600;
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+    .oq-table-cell:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
     .oq-avatars {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 4px;
     }
     .oq-avatars img {
       width: 36px;
       height: 36px;
-      border: 2px solid var(--panel);
+      border: 2px solid var(--card);
       border-radius: var(--r-full);
       object-fit: cover;
     }
     .oq-avatars img + img {
       margin-left: -8px;
     }
+    .oq-widget > p.muted,
+    .oq-list > p.muted,
+    .oq-activity > p.muted {
+      padding: 24px 16px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-md);
+      background: var(--well);
+      text-align: center;
+    }
     .oq-tabs {
       position: relative;
       display: flex;
       flex-wrap: nowrap;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
+      padding-bottom: 2px;
     }
     .oq-tabs__thumb {
       position: absolute;
-      bottom: -1px;
+      bottom: 0;
       left: 0;
       width: 25%;
-      height: 2px;
-      border-radius: 2px;
+      height: 3px;
+      border-radius: var(--r-full);
       background: var(--accent);
       transition: left 0.38s var(--ease);
       pointer-events: none;
@@ -277,38 +310,53 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 9px 16px;
+      min-height: 42px;
+      padding: 9px 14px;
       border: 1px solid var(--line);
       border-radius: var(--r-full);
-      background: var(--card-2);
+      background: var(--well);
       color: var(--muted);
       cursor: pointer;
       font-size: var(--fs-md);
       font-weight: 600;
+      transition: color 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
     }
-    .oq-tab--active {
-      color: var(--accent);
+    .oq-tabs button:hover {
+      color: var(--ink);
+      border-color: var(--line-2);
+    }
+    .oq-tab--active,
+    .oq-tab--active:hover {
+      color: var(--accent-ink);
       border-color: var(--accent);
-      background: var(--accent-soft);
+      background: var(--accent);
     }
     .oq-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--gap);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .oq-list {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
     }
     .oq-activity {
       margin-top: var(--gap);
     }
     .oq-activity-row {
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       font-size: var(--fs-md);
     }
     @media (max-width: 900px) {
       .oq-widgets {
         grid-template-columns: 1fr;
+      }
+      .oq-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
   `,

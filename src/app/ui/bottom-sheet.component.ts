@@ -25,10 +25,10 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
     }
     .ui-sheet__handle {
       display: block;
-      width: 40px;
+      width: 44px;
       height: 4px;
-      margin: 0 auto 12px;
-      border-radius: 4px;
+      margin: 0 auto 14px;
+      border-radius: var(--r-full);
       background: var(--line-2);
     }
     h2 {

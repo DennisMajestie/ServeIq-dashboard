@@ -209,6 +209,9 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
     }
   `,
   styles: `
+    .awc-summary {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .awc-sections {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -219,30 +222,42 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       display: grid;
       align-content: start;
       min-height: 220px;
-    }
-    @media (max-width: 900px) {
-      .awc-sections {
-        grid-template-columns: 1fr;
-      }
+      gap: 6px;
     }
     .awc-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--gap);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .awc-row {
       display: grid;
       grid-template-columns: minmax(0, 2fr) 1fr auto auto;
-      gap: 16px;
+      gap: 14px;
       align-items: center;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--well);
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
     }
-    .awc-row:last-child {
-      border-bottom: 0;
+    .awc-row + .awc-row {
+      margin-top: 8px;
+    }
+    .awc-row:hover {
+      border-color: var(--line-2);
     }
     .awc-row--resolved {
       opacity: 0.6;
+    }
+    .awc-actions {
+      justify-content: flex-start;
+      gap: 8px;
+    }
+    .awc-actions app-ui-button,
+    .awc-picker app-ui-button {
+      min-height: 34px;
     }
     .awc-picker {
       display: flex;
@@ -250,6 +265,23 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       flex-wrap: wrap;
       align-items: center;
       margin-top: 4px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--card);
+    }
+    .awc-card app-ui-empty-state {
+      display: block;
+      margin: 12px 0;
+      padding: 16px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-md);
+      background: var(--well);
+    }
+    @media (max-width: 900px) {
+      .awc-sections {
+        grid-template-columns: 1fr;
+      }
     }
     @media (max-width: 760px) {
       .awc-row {

@@ -39,8 +39,16 @@ import { ToastService } from '../../../core/toast.service';
     .rec-adjustment {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
       font-size: var(--fs-sm);
-      padding: 4px 0;
+    }
+    .rec-adjustment .num {
+      font-weight: 700;
+      color: var(--accent-text);
     }
   `,
 })
@@ -130,12 +138,31 @@ export class ReconcileResultDialogComponent {
       gap: 10px;
       padding: 16px;
     }
+    section.card:not(.rec-loading) {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
     .rec-table {
       min-width: 640px;
+    }
+    .rec-table thead th {
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
     }
     .rec-row td {
       padding: 10px 14px;
       vertical-align: middle;
+    }
+    .rec-row:hover td {
+      background: var(--card-2);
+    }
+    .rec-row td.num {
+      text-align: right;
+      white-space: nowrap;
     }
     .rec-row app-ui-input {
       max-width: 140px;
@@ -143,9 +170,15 @@ export class ReconcileResultDialogComponent {
     .rec-actions {
       display: flex;
       justify-content: center;
+      flex-wrap: wrap;
       margin-top: 16px;
       padding-top: 16px;
       border-top: 1px solid var(--line);
+    }
+    @media (max-width: 640px) {
+      .rec-row app-ui-input {
+        max-width: 100%;
+      }
     }
   `,
 })

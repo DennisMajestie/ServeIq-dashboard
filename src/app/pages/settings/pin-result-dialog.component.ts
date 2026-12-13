@@ -20,8 +20,16 @@ import { UiDialogComponent } from '../../ui/dialog.component';
       color: var(--muted);
     }
     strong {
-      color: var(--ink);
+      display: inline-block;
+      margin-left: 4px;
+      padding: 4px 12px;
+      border-radius: var(--r-sm);
+      background: var(--brand-soft);
+      color: var(--brand-deep);
       font-family: var(--font-mono, monospace);
+      font-size: var(--fs-lg);
+      font-weight: 700;
+      letter-spacing: 0.08em;
     }
   `,
 })

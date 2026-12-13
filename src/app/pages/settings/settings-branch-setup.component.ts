@@ -269,6 +269,23 @@ import { SettingsFormService } from './settings-form.service';
     </div>
   `,
   styles: `
+    .set-section {
+      display: grid;
+      gap: 20px;
+    }
+    .set-card {
+      display: grid;
+      gap: 16px;
+      padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .set-card--code {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+    }
     .set-card__head {
       display: flex;
       align-items: center;
@@ -280,38 +297,28 @@ import { SettingsFormService } from './settings-form.service';
       flex: 1;
       font-size: var(--fs-lg);
       font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
     }
     .set-card__icon {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       display: grid;
       place-items: center;
       border-radius: var(--r-sm);
       background: var(--brand-soft);
-      color: var(--brand);
+      color: var(--brand-deep);
+    }
+    .set-code-label {
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: var(--brand-deep);
     }
     .set-help {
       margin: -6px 0 4px;
       color: var(--muted);
       font-size: var(--fs-xs);
-    }
-    .set-code-label {
-      font-size: var(--fs-sm);
-      font-weight: 600;
-      color: var(--muted);
-    }
-    .set-section {
-      display: grid;
-      gap: 20px;
-    }
-    .set-card {
-      display: grid;
-      gap: 16px;
-      padding: 20px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: var(--card);
-      box-shadow: var(--shadow-sm);
+      line-height: 1.5;
     }
     .set-grid {
       display: grid;
@@ -328,15 +335,18 @@ import { SettingsFormService } from './settings-form.service';
       gap: 8px;
     }
     .set-row {
-      padding: 10px 0;
+      padding: 12px 0;
       border-bottom: 1px solid var(--line);
+    }
+    .set-row strong {
+      color: var(--ink);
     }
     .set-actions {
       margin-left: auto;
     }
     .set-footer {
       justify-content: flex-end;
-      padding-top: 8px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
     }
     h2,
@@ -345,12 +355,23 @@ import { SettingsFormService } from './settings-form.service';
     }
     h2 {
       font-size: var(--fs-2xl);
-      font-weight: 600;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
     }
     h3 {
       font-size: var(--fs-lg);
       font-weight: 600;
       color: var(--muted);
+    }
+    @media (max-width: 640px) {
+      .set-row {
+        align-items: flex-start;
+      }
+      .set-actions {
+        margin-left: 0;
+        width: 100%;
+      }
     }
   `,
 })

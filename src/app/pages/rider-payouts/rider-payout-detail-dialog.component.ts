@@ -130,22 +130,31 @@ export interface RiderPayoutDetailDialogData {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       font-size: var(--fs-sm);
     }
     .rp-credit {
       color: var(--good);
+      font-weight: 700;
     }
     .rp-failure {
       flex-basis: 100%;
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
+      font-weight: 600;
     }
     .rp-detail-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
       flex-wrap: wrap;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

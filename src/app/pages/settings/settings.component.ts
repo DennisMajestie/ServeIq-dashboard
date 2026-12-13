@@ -57,11 +57,28 @@ import { SettingsVerificationComponent } from './settings-verification.component
     </section>
   `,
   styles: `
+    app-ui-tabs {
+      display: block;
+      margin-bottom: var(--gap);
+    }
+    .phead h1 {
+      color: var(--ink);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .phead p {
+      color: var(--muted);
+    }
     .set-shell {
       display: grid;
       align-content: start;
+      gap: var(--gap);
       min-height: 320px;
-      padding: 24px;
+      padding: var(--pad);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
   `,
 })

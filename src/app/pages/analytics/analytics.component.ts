@@ -253,10 +253,13 @@ const HOUR_LABELS = [
       align-items: center;
       gap: 12px;
       margin-bottom: 16px;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .chip[aria-pressed='true'] {
       background: var(--accent);
       color: var(--accent-ink);
+      box-shadow: var(--shadow-sm);
     }
     .an-dates {
       display: flex;
@@ -268,20 +271,27 @@ const HOUR_LABELS = [
       display: grid;
       gap: 14px;
     }
+    .kpi--1 .kpi__value {
+      color: var(--accent-text);
+    }
     .an-chart-card {
       margin-top: 16px;
       margin-bottom: 16px;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
     }
     .an-card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
       margin-bottom: 12px;
     }
     .an-card-head h2 {
       margin: 0;
       font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
     }
     .an-card-head p {
       margin: 2px 0 0;
@@ -299,15 +309,22 @@ const HOUR_LABELS = [
     }
     .cat-card {
       padding: 12px;
+      border: 1px solid var(--line);
       border-radius: var(--r-md);
       background: var(--well);
       display: grid;
       gap: 8px;
+      transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    }
+    .cat-card:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow-sm);
     }
     .cat-card__top {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .cat-card p {
@@ -316,7 +333,7 @@ const HOUR_LABELS = [
     }
     .bar-track {
       height: 6px;
-      border-radius: 999px;
+      border-radius: var(--r-full);
       background: var(--line);
       overflow: hidden;
     }
@@ -326,13 +343,13 @@ const HOUR_LABELS = [
     }
     .bar-fill {
       height: 100%;
-      border-radius: 999px;
+      border-radius: var(--r-full);
       background: var(--accent);
     }
     .view-all {
-      color: var(--accent);
+      color: var(--accent-text);
       font-size: var(--fs-sm);
-      font-weight: 600;
+      font-weight: 700;
       text-decoration: none;
     }
     .view-all:hover {
@@ -346,8 +363,10 @@ const HOUR_LABELS = [
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
       padding: 8px 10px;
+      border: 1px solid var(--line);
       border-radius: var(--r-sm);
       background: var(--well);
     }
@@ -375,6 +394,12 @@ const HOUR_LABELS = [
       }
       .cat-grid {
         grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .an-toolbar,
+      .an-dates {
+        width: 100%;
       }
     }
   `,

@@ -62,8 +62,9 @@ export interface TableEditDialogData {
   styles: `
     .td-edit {
       display: grid;
-      gap: 12px;
+      gap: var(--gap);
       min-width: min(360px, 80vw);
+      padding: 4px 0;
     }
   `,
 })

@@ -45,35 +45,43 @@ export interface LoginAlertData {
       display: grid;
       justify-items: center;
       position: relative;
-      padding: 8px 4px 18px;
+      padding: 12px 8px 20px;
       text-align: center;
     }
     .login-alert__mark {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       display: grid;
       place-items: center;
-      border: 3px solid var(--brand);
+      border: 2px solid var(--brand);
       border-radius: var(--r-full);
-      color: var(--brand);
-      font-size: 40px;
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      font-size: 36px;
       font-weight: 300;
       line-height: 1;
       margin-bottom: 16px;
     }
     h2 {
       margin: 0;
-      font-size: var(--fs-xl);
+      font-size: var(--fs-2xl);
       font-weight: 700;
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
     p {
       margin: 8px 0 0;
       color: var(--muted);
       font-size: var(--fs-md);
+      line-height: 1.5;
     }
     .login-alert__actions {
-      margin-top: 20px;
+      margin-top: 22px;
+      width: 100%;
+    }
+    .login-alert__actions app-ui-button {
+      width: 100%;
+      border-radius: var(--r-full) !important;
     }
     .login-alert__progress {
       position: absolute;
@@ -81,7 +89,7 @@ export interface LoginAlertData {
       left: 0;
       width: 26%;
       height: 3px;
-      border-radius: 0 3px 3px 0;
+      border-radius: var(--r-full);
       background: var(--brand);
       animation: login-alert-progress 1.6s var(--ease) infinite;
     }
@@ -123,30 +131,33 @@ export class LoginAlertComponent {
       display: grid;
       justify-items: center;
       position: relative;
-      padding: 8px 4px 18px;
+      padding: 12px 8px 20px;
       text-align: center;
     }
     .login-success__mark {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       display: grid;
       place-items: center;
-      border: 3px solid var(--brand);
+      border: 2px solid var(--brand);
       border-radius: var(--r-full);
-      color: var(--brand);
-      font-size: 42px;
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      font-size: 40px;
       font-weight: 300;
       margin-bottom: 16px;
     }
     h2 {
       margin: 0;
-      font-size: var(--fs-xl);
+      font-size: var(--fs-2xl);
       font-weight: 700;
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
     p {
       margin: 8px 0 0;
       color: var(--muted);
+      line-height: 1.5;
     }
     .login-success__progress {
       position: absolute;
@@ -154,11 +165,11 @@ export class LoginAlertComponent {
       left: 0;
       width: 26%;
       height: 3px;
-      border-radius: 0 3px 3px 0;
+      border-radius: var(--r-full);
       background: var(--brand);
-      animation: login-alert-progress 1.6s var(--ease) infinite;
+      animation: login-success-progress 1.6s var(--ease) infinite;
     }
-    @keyframes login-alert-progress {
+    @keyframes login-success-progress {
       0% {
         transform: translateX(0);
       }
@@ -211,17 +222,28 @@ export class LoginSuccessDialogComponent {}
     .dialog {
       min-width: 300px;
       display: grid;
-      gap: 14px;
+      gap: 16px;
     }
     h2 {
       margin: 0;
-      font-size: var(--fs-xl);
+      font-size: var(--fs-2xl);
+      font-weight: 700;
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
     .actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+    }
+    .actions app-ui-button {
+      border-radius: var(--r-full) !important;
+    }
+    .actions app-ui-button[variant='secondary'] {
+      background: var(--card) !important;
+      color: var(--ink) !important;
+      border-color: var(--line-2) !important;
+      box-shadow: none !important;
     }
   `,
 })
@@ -335,71 +357,75 @@ export class ForgotPasswordDialogComponent {
   `,
   styles: `
     .login {
-      --login-accent: #a58a19;
-      --login-accent-ink: #ffffff;
-      --login-accent-soft: #a58a191f;
+      --login-accent: var(--brand);
+      --login-accent-ink: var(--brand-ink);
+      --login-accent-soft: var(--brand-soft);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 22px;
-      padding: 24px 20px 16px;
+      gap: 24px;
+      padding: 32px 20px 20px;
       background:
-        radial-gradient(1200px 620px at 50% -10%, rgba(255, 255, 255, 0.28), transparent 60%),
-        linear-gradient(
-          180deg,
-          color-mix(in oklab, var(--bg) 86%, white),
-          color-mix(in oklab, var(--bg) 70%, black)
-        );
+        radial-gradient(
+          120% 80% at 50% -10%,
+          color-mix(in oklab, var(--brand) 9%, transparent),
+          transparent 62%
+        ),
+        var(--bg);
     }
     .card {
       width: min(440px, 100%);
       display: grid;
       gap: 18px;
-      padding: 32px 28px;
+      padding: 36px 32px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      box-shadow:
+        inset 0 3px 0 var(--brand),
+        var(--shadow-lg);
     }
     .head {
       display: grid;
       justify-items: center;
-      gap: 4px;
-      margin-bottom: 6px;
+      gap: 6px;
+      margin-bottom: 8px;
       text-align: center;
     }
     .logo {
-      height: 128px;
+      height: 112px;
       width: auto;
       max-width: 100%;
       object-fit: contain;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     h1 {
       margin: 6px 0 0;
-      font-size: var(--fs-3xl);
+      font-size: clamp(var(--fs-3xl), 5vw, var(--fs-4xl));
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
       color: var(--ink);
     }
     p {
       margin: 0;
       color: var(--muted);
       font-size: var(--fs-md);
+      line-height: 1.5;
     }
     .field-wrap {
       position: relative;
     }
     .field-ico {
       position: absolute;
-      right: 10px;
+      right: 12px;
       top: 50%;
       transform: translateY(-50%);
-      color: var(--muted);
+      color: var(--brand-deep);
       pointer-events: none;
-      opacity: 0.7;
+      opacity: 0.75;
     }
     .field-ico--btn {
       pointer-events: auto;
@@ -409,10 +435,11 @@ export class ForgotPasswordDialogComponent {
       padding: 4px;
       display: grid;
       place-items: center;
-      opacity: 0.6;
+      opacity: 0.7;
     }
     .field-ico--btn:hover {
       opacity: 1;
+      color: var(--brand-deep);
     }
     .row {
       display: flex;
@@ -430,15 +457,25 @@ export class ForgotPasswordDialogComponent {
       text-decoration: none;
     }
     .link:hover {
+      color: var(--brand-deep);
       text-decoration: underline;
     }
     app-ui-button {
       width: 100%;
       background: var(--login-accent) !important;
       color: var(--login-accent-ink) !important;
+      border-color: var(--login-accent) !important;
       height: 48px;
-      border-radius: 999px !important;
+      border-radius: var(--r-full) !important;
       font-size: var(--fs-lg);
+      box-shadow: 0 8px 18px -10px var(--brand) !important;
+      transition:
+        background var(--ease) 0.18s,
+        transform var(--ease) 0.18s;
+    }
+    app-ui-button:hover:not([disabled]) {
+      background: var(--brand-deep) !important;
+      transform: translateY(-1px);
     }
     app-ui-button[disabled] {
       opacity: 0.6;
@@ -448,25 +485,21 @@ export class ForgotPasswordDialogComponent {
       text-align: center;
       margin-top: 4px;
     }
-    .signup a {
-      color: var(--login-accent);
+    .signup a,
+    .support a {
+      color: var(--brand-deep);
       font-weight: 600;
       text-decoration: none;
+      border-bottom: 1px solid var(--brand-soft);
     }
-    .signup a:hover {
-      text-decoration: underline;
+    .signup a:hover,
+    .support a:hover {
+      color: var(--brand);
+      border-bottom-color: var(--brand);
     }
     .support {
       font-size: var(--fs-sm);
       text-align: center;
-    }
-    .support a {
-      color: var(--login-accent);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .support a:hover {
-      text-decoration: underline;
     }
     .foot {
       display: flex;
@@ -498,6 +531,30 @@ export class ForgotPasswordDialogComponent {
     .boot {
       color: var(--muted);
       font-size: var(--fs-lg);
+    }
+    @media (max-width: 480px) {
+      .login {
+        padding: 20px 14px 16px;
+        gap: 18px;
+      }
+      .card {
+        padding: 28px 20px;
+        gap: 16px;
+      }
+      .logo {
+        height: 88px;
+      }
+      .foot {
+        font-size: var(--fs-2xs);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot {
+        animation: none;
+      }
+      app-ui-button {
+        transition: none;
+      }
     }
   `,
 })

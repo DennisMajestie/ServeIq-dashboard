@@ -32,9 +32,9 @@ export class ThemeService {
     const forced = new URLSearchParams(location.search).get('theme');
     if (forced === 'light' || forced === 'dark') return forced;
     try {
-      return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
     } catch {
-      return 'dark';
+      return 'light';
     }
   }
 

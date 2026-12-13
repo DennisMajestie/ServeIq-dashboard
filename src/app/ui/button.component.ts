@@ -41,29 +41,36 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       align-items: center;
       justify-content: center;
       gap: 8px;
-      border-radius: var(--r-sm);
       border: 1px solid transparent;
+      border-radius: var(--r-sm);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
       transition:
         background var(--ease) 0.18s,
-        color var(--ease) 0.18s;
+        color var(--ease) 0.18s,
+        border-color var(--ease) 0.18s,
+        box-shadow var(--ease) 0.18s,
+        transform var(--ease) 0.18s;
     }
     :host([disabled]) {
-      opacity: 0.55;
+      opacity: 0.5;
       cursor: not-allowed;
+      box-shadow: none;
     }
     :host(:focus-visible) {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
+    :host(:active):not([disabled]) {
+      transform: translateY(1px);
+    }
     .ui-btn--sm {
       height: 30px;
       padding: 0 10px;
       gap: 6px;
-      border-radius: 9px;
+      border-radius: var(--r-sm);
       font-size: var(--fs-xs);
     }
     .ui-btn--md {
@@ -76,52 +83,66 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       padding: 0 22px;
       font-size: var(--fs-lg);
     }
-    :host(:hover):not([disabled]) {
-      box-shadow: 0 4px 12px -6px var(--accent-glow);
-      border-color: var(--line-2);
-    }
     .ui-btn--primary {
       background: var(--accent);
       color: var(--accent-ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .ui-btn--primary:hover:not([disabled]) {
+      background: var(--accent-hi);
+      box-shadow: var(--shadow);
     }
     .ui-btn--secondary {
       background: var(--card);
       color: var(--ink);
       border-color: var(--line);
+      box-shadow: var(--shadow-sm);
+    }
+    .ui-btn--secondary:hover:not([disabled]) {
+      background: var(--card-2);
+      border-color: var(--line-2);
     }
     .ui-btn--ghost {
       background: transparent;
       color: var(--ink);
     }
+    .ui-btn--ghost:hover:not([disabled]) {
+      background: var(--well);
+    }
     .ui-btn--danger {
       background: var(--bad-soft);
       color: var(--bad);
-      border-color: var(--bad-soft);
+      border-color: color-mix(in oklab, var(--bad) 22%, var(--bad-soft));
+    }
+    .ui-btn--danger:hover:not([disabled]) {
+      background: color-mix(in oklab, var(--bad) 14%, var(--bad-soft));
+      border-color: color-mix(in oklab, var(--bad) 40%, var(--bad-soft));
     }
     .ui-btn--success {
       background: var(--good-soft);
       color: var(--good);
-      border-color: var(--good-soft);
+      border-color: color-mix(in oklab, var(--good) 22%, var(--good-soft));
     }
     .ui-btn--warning {
       background: var(--warn-soft);
       color: var(--warn);
-      border-color: var(--warn-soft);
+      border-color: color-mix(in oklab, var(--warn) 22%, var(--warn-soft));
     }
     .ui-btn--info {
       background: var(--info-soft);
       color: var(--info);
-      border-color: var(--info-soft);
+      border-color: color-mix(in oklab, var(--info) 22%, var(--info-soft));
     }
     .ui-btn--brand {
       background: var(--brand);
       color: var(--brand-ink);
       border-color: var(--brand);
-      box-shadow: 0 6px 14px -8px var(--brand);
+      box-shadow: var(--shadow-sm);
     }
     .ui-btn--brand:hover:not([disabled]) {
       background: var(--brand-deep);
       border-color: var(--brand-deep);
+      box-shadow: var(--shadow);
     }
     :host(.ui-btn--sm.ui-btn--secondary),
     :host(.ui-btn--sm.ui-btn--danger),
@@ -131,6 +152,7 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       background: transparent;
       color: var(--ink);
       border-color: transparent;
+      box-shadow: none;
     }
     :host(.ui-btn--sm.ui-btn--danger) app-ui-icon {
       color: var(--bad);
@@ -145,12 +167,19 @@ export type ButtonType = 'button' | 'submit' | 'reset';
       color: var(--info);
     }
     :host(.icon-action) {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       padding: 0;
       border-color: transparent;
       border-radius: var(--r-full);
       background: transparent;
+      color: var(--muted);
+      box-shadow: none;
+    }
+    :host(.icon-action):hover:not([disabled]) {
+      background: var(--well);
+      color: var(--accent-text);
+      box-shadow: none;
     }
     .ui-btn__spinner {
       width: 14px;

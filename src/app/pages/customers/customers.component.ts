@@ -110,12 +110,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   styles: `
     .cust-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(380px, 84vw);
     }
     .cust-error {
       margin: 0;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
@@ -126,6 +126,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -311,7 +313,7 @@ const STATUS_OPTIONS: readonly UiOption[] = [
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .cust-filter {
       min-width: 170px;
@@ -333,28 +335,39 @@ const STATUS_OPTIONS: readonly UiOption[] = [
       border-collapse: collapse;
       font-size: var(--fs-md);
     }
+    thead th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: var(--fs-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
     th,
     td {
-      padding: 10px 12px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--line);
       text-align: left;
     }
-    th {
-      color: var(--muted);
-      font-weight: 600;
+    tbody tr:last-child td {
+      border-bottom: 0;
     }
     tr.clickable {
       cursor: pointer;
     }
-    tr.clickable:hover {
+    tr.clickable:hover td {
       background: var(--card-2);
     }
     .cust-name {
       display: grid;
       gap: 2px;
     }
+    .cust-name strong {
+      color: var(--ink);
+    }
     .cust-pager {
-      margin-top: 16px;
+      margin-top: var(--gap);
+      padding-top: var(--gap);
+      border-top: 1px solid var(--line);
       display: flex;
       justify-content: flex-end;
     }

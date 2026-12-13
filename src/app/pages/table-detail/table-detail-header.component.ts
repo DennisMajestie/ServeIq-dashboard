@@ -32,6 +32,9 @@ import { UiIconComponent } from '../../ui/icon.component';
     </div>
   `,
   styles: `
+    .phead {
+      margin-bottom: var(--gap);
+    }
     .td-heading {
       display: flex;
       align-items: center;
@@ -41,6 +44,8 @@ import { UiIconComponent } from '../../ui/icon.component';
     h1 {
       margin: 0;
       font-size: var(--fs-2xl);
+      font-weight: 600;
+      letter-spacing: -0.02em;
       color: var(--ink);
     }
   `,

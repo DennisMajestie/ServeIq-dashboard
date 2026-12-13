@@ -16,7 +16,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .ui-skeleton {
       display: block;
       border-radius: var(--r-sm);
-      background: linear-gradient(90deg, var(--well) 25%, var(--card-2) 50%, var(--well) 75%);
+      background: linear-gradient(90deg, var(--card-2) 25%, var(--line) 50%, var(--card-2) 75%);
       background-size: 200% 100%;
       animation: ui-shimmer 1.3s linear infinite;
     }

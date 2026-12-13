@@ -306,6 +306,8 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 16px;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .ba-range {
       min-width: 170px;
@@ -320,13 +322,25 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       display: grid;
       gap: 14px;
     }
+    .ba-alert {
+      margin-bottom: 14px;
+    }
+    .kpi--1 .kpi__value {
+      color: var(--accent-text);
+    }
     .ba-section {
       margin-top: 16px;
+    }
+    .ba-section.card {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
     }
     .ba-section h2,
     .ba-heading {
       margin: 0 0 12px;
       font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
     }
     .table-scroll {
       overflow-x: auto;
@@ -335,6 +349,15 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       width: 100%;
       border-collapse: collapse;
       font-size: var(--fs-md);
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
     }
     th,
     td {
@@ -346,14 +369,27 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       color: var(--muted);
       font-weight: 600;
     }
+    tbody tr:hover td {
+      background: var(--card-2);
+    }
+    td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--gap);
     }
+    .metric-card {
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
+    }
     .metric-card h3 {
       margin: 0 0 12px;
       font-size: var(--fs-md);
+      color: var(--accent-text);
     }
     .metric-bars {
       display: grid;
@@ -362,19 +398,20 @@ const RANGE_OPTIONS: readonly UiOption[] = [
     .bar-header {
       display: flex;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       font-size: var(--fs-sm);
       margin-bottom: 4px;
     }
     .bar-track {
       height: 6px;
-      border-radius: 999px;
+      border-radius: var(--r-full);
       background: var(--line);
       overflow: hidden;
     }
     .bar-fill {
       height: 100%;
-      border-radius: 999px;
+      border-radius: var(--r-full);
       background: var(--accent);
     }
     .insights-grid {
@@ -385,6 +422,13 @@ const RANGE_OPTIONS: readonly UiOption[] = [
     .insight-card {
       display: grid;
       gap: 4px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .insight-card strong {
+      font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
     }
     .insight-card p {
       margin: 0;
@@ -398,13 +442,13 @@ const RANGE_OPTIONS: readonly UiOption[] = [
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-    .ba-alert {
-      margin-bottom: 14px;
-    }
     @media (max-width: 640px) {
       .metrics-grid,
-      .insights-grid {
+      .insights-grid,
+      .ba-toolbar,
+      .ba-dates {
         grid-template-columns: 1fr;
+        width: 100%;
       }
     }
   `,

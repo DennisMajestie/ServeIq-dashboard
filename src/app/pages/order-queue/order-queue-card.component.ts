@@ -167,11 +167,17 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
   styles: `
     .oq-card {
       display: grid;
-      gap: 14px;
+      gap: var(--gap);
       padding: 18px;
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
       background: var(--card);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .oq-card:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow);
     }
     .oq-card__head,
     .oq-card__body,
@@ -179,7 +185,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
     .oq-card__head > span:first-child {
       display: flex;
@@ -189,12 +195,25 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
     .oq-card__head > span.muted {
       margin-left: auto;
     }
+    .oq-card__head .num {
+      color: var(--accent-text);
+      font-weight: 700;
+    }
     .oq-countdown {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: var(--r-full);
+      background: var(--well);
       font-family: var(--font-mono, monospace);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      transition: background 0.2s var(--ease), color 0.2s var(--ease);
     }
     .oq-countdown--urgent {
       color: var(--bad);
-      font-weight: 700;
+      background: var(--bad-soft);
     }
     .oq-tags {
       display: flex;
@@ -203,24 +222,45 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
       flex-basis: 100%;
       padding-top: 2px;
     }
+    .oq-tags > span.muted {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 0 10px;
+      border-radius: var(--r-full);
+      background: var(--well);
+      font-size: var(--fs-xs);
+    }
     .oq-progress {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
       font-size: var(--fs-sm);
-      color: var(--muted);
+      color: var(--ink-2);
     }
     .oq-progress--error {
+      border-left-color: var(--bad);
+      background: var(--bad-soft);
       color: var(--bad);
     }
     .oq-failure {
       display: block;
+      margin-top: 4px;
+      font-size: var(--fs-xs);
     }
     .oq-card__actions {
       justify-content: flex-end;
-      padding-top: 4px;
+      gap: 8px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
+    }
+    .oq-card__actions app-ui-button {
+      min-height: 34px;
     }
   `,
 })

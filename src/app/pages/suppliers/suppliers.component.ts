@@ -109,7 +109,7 @@ export interface SupplierDialogData {
   styles: `
     .sup-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(440px, 84vw);
     }
     .sup-row {
@@ -129,7 +129,11 @@ export interface SupplierDialogData {
     .sup-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
     @media (max-width: 520px) {
       .sup-row {
@@ -315,11 +319,24 @@ export class SupplierDialogComponent {
       display: grid;
       gap: 14px;
       align-content: start;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+      transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    }
+    .sup-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
     }
     .sup-card__head {
       display: flex;
       align-items: center;
       gap: 12px;
+    }
+    .sup-card .av {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--line);
+      border-radius: var(--r-md);
     }
     .sup-card__title {
       min-width: 0;
@@ -327,6 +344,7 @@ export class SupplierDialogComponent {
     .sup-card__title h2 {
       margin: 0;
       font-size: var(--fs-lg);
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
     .sup-card__details {
@@ -337,6 +355,12 @@ export class SupplierDialogComponent {
     .sup-card__details div {
       display: grid;
       gap: 2px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    .sup-card__details div:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
     }
     .sup-card__details dt {
       font-size: var(--fs-2xs);
@@ -349,13 +373,23 @@ export class SupplierDialogComponent {
       margin: 0;
       font-size: var(--fs-md);
       color: var(--ink);
+      overflow-wrap: anywhere;
     }
     .sup-card__foot {
       display: flex;
       justify-content: flex-end;
+      flex-wrap: wrap;
       gap: 8px;
-      padding-top: 8px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
+    }
+    @media (max-width: 640px) {
+      .sup-grid {
+        grid-template-columns: 1fr;
+      }
+      .sup-card__foot {
+        justify-content: flex-start;
+      }
     }
   `,
 })

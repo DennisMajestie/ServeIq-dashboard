@@ -52,10 +52,12 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     }
 
     <div class="biz-page">
-      <header class="biz-header">
-        <h1>Business Management</h1>
-        <p class="muted">Oversee all registered businesses across the platform.</p>
-      </header>
+      <div class="phead">
+        <div class="phead__text">
+          <h1>Business Management</h1>
+          <p>Oversee all registered businesses across the platform.</p>
+        </div>
+      </div>
 
       <section class="stats-grid">
         <article class="card stat-card">
@@ -203,8 +205,6 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
       display: grid;
       gap: 20px;
     }
-    .biz-header h1,
-    .biz-header p,
     .table-head h2 {
       margin: 0;
     }
@@ -219,6 +219,11 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     .stat-card {
       display: grid;
       gap: 6px;
+      padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .stat-label {
       font-size: var(--fs-xs);
@@ -230,15 +235,21 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     .stat-value {
       font-size: var(--fs-2xl);
       font-weight: 700;
+      color: var(--brand-deep);
     }
     .stat-value--long {
       font-size: var(--fs-md);
       font-weight: 600;
-      color: var(--muted);
+      color: var(--ink-2);
     }
     .table-section {
       display: grid;
       gap: 16px;
+      padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
     }
     .table-head {
       display: flex;
@@ -246,6 +257,11 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+    }
+    .table-head h2 {
+      font-size: var(--fs-lg);
+      font-weight: 700;
+      color: var(--ink);
     }
     .table-head__right {
       display: flex;
@@ -260,19 +276,22 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     }
     .filter-tab {
       padding: 5px 12px;
-      border-radius: var(--r-sm);
+      border-radius: var(--r-full);
       border: 1px solid var(--line);
-      background: transparent;
+      background: var(--card-2);
       color: var(--muted);
       font: inherit;
       font-size: var(--fs-xs);
       font-weight: 600;
       cursor: pointer;
     }
+    .filter-tab:hover {
+      color: var(--ink);
+    }
     .filter-tab.is-active {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
     }
     .loading-rows {
       display: grid;
@@ -292,6 +311,7 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
+      background: var(--well);
       border-bottom: 1px solid var(--line);
     }
     td {
@@ -308,6 +328,9 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     .biz-cell {
       display: grid;
       gap: 2px;
+    }
+    .biz-cell strong {
+      color: var(--ink);
     }
     .row-actions {
       display: flex;

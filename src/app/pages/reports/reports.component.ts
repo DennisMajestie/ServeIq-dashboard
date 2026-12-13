@@ -272,6 +272,12 @@ const TAB_ITEMS: readonly UiTabItem[] = [
     }
     .rep-scope-note {
       margin: 0 0 var(--gap);
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--info-soft);
+      color: var(--info);
+      font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .rep-tabs {
       margin-bottom: 16px;
@@ -283,6 +289,15 @@ const TAB_ITEMS: readonly UiTabItem[] = [
     .rep-kpis {
       margin-bottom: 16px;
     }
+    .rep-kpis .kpi--1 .kpi__value,
+    .eff-grid .kpi__value {
+      color: var(--accent-text);
+    }
+    section.card:not(.rep-loading) {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
     .table-scroll {
       overflow-x: auto;
     }
@@ -290,6 +305,15 @@ const TAB_ITEMS: readonly UiTabItem[] = [
       width: 100%;
       border-collapse: collapse;
       font-size: var(--fs-md);
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
     }
     th,
     td {
@@ -301,10 +325,31 @@ const TAB_ITEMS: readonly UiTabItem[] = [
       color: var(--muted);
       font-weight: 600;
     }
+    tbody tr:hover td {
+      background: var(--card-2);
+    }
+    td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
     .eff-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
       gap: var(--gap);
+    }
+    .eff-grid .kpi {
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
+    @media (max-width: 640px) {
+      .rep-branch {
+        min-width: 0;
+        width: 100%;
+      }
+      .rep-filters {
+        width: 100%;
+      }
     }
   `,
 })

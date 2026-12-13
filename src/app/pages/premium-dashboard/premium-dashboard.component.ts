@@ -61,19 +61,19 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="premium-dash">
-      <header class="dash-header">
-        <div>
+      <div class="phead">
+        <div class="phead__text">
           <h1>{{ businessName() }} Admin</h1>
-          <p class="muted">Visionary Hospitality Management &amp; Analytics</p>
+          <p>Visionary Hospitality Management &amp; Analytics</p>
         </div>
-        <div class="header-actions">
+        <div class="phead__actions">
           <div class="status-badge">
             <span class="status-dot" [class.is-active]="systemTag() === 'SYSTEM_ACTIVE'"></span>
             <span>{{ systemStatus() }}</span>
           </div>
           <app-ui-button variant="primary" type="button">New Order</app-ui-button>
         </div>
-      </header>
+      </div>
 
       @if (dataUnavailable()) {
         <app-ui-alert tone="bad" title="Live metrics are unavailable">
@@ -251,26 +251,11 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       display: grid;
       gap: 20px;
     }
-    .dash-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .dash-header h1,
-    .dash-header p,
     .health-header h2,
     .health-header p,
     .card-events h2,
     .card-subtext {
       margin: 0;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
     }
     .status-badge {
       display: inline-flex;
@@ -435,7 +420,7 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       gap: 8px;
     }
     .event-tx {
-      font-family: monospace;
+      font-family: var(--font-mono);
       font-size: var(--fs-xs);
       font-weight: 700;
     }

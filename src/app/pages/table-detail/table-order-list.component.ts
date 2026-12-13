@@ -39,13 +39,16 @@ type OrderRow = Record<string, unknown> & { readonly id: string };
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 12px;
-      padding: 14px 16px;
+      padding: var(--pad);
       border-bottom: 1px solid var(--line);
     }
     .chead h2 {
       margin: 0;
       font-size: var(--fs-lg);
+      font-weight: 600;
+      letter-spacing: -0.01em;
       color: var(--ink);
     }
   `,

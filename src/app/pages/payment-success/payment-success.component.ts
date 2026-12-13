@@ -42,6 +42,13 @@ import { UiButtonComponent } from '../../ui/button.component';
       display: grid;
       place-items: center;
       padding: 20px;
+      background:
+        radial-gradient(
+          120% 80% at 50% -10%,
+          color-mix(in oklab, var(--brand) 9%, transparent),
+          transparent 62%
+        ),
+        var(--bg);
     }
     .pay-card {
       width: min(460px, 100%);
@@ -49,26 +56,43 @@ import { UiButtonComponent } from '../../ui/button.component';
       justify-items: center;
       text-align: center;
       gap: 14px;
-      padding: 32px 28px;
+      padding: 40px 32px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      box-shadow:
+        inset 0 3px 0 var(--brand),
+        var(--shadow-lg);
     }
     .pay-card h1,
     .pay-card p {
       margin: 0;
     }
+    .pay-card h1 {
+      font-size: clamp(var(--fs-3xl), 5vw, var(--fs-4xl));
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .pay-card p {
+      line-height: 1.5;
+    }
+    .pay-card strong {
+      color: var(--brand-deep);
+    }
     .pay-icon {
       display: grid;
       place-items: center;
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      background: var(--good-soft);
-      color: var(--good);
+      width: 68px;
+      height: 68px;
+      border-radius: var(--r-full);
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      box-shadow: inset 0 0 0 1px var(--line);
       font-size: var(--fs-2xl);
       font-weight: 700;
+      margin-bottom: 4px;
     }
     .pay-error {
       width: 100%;
@@ -76,6 +100,35 @@ import { UiButtonComponent } from '../../ui/button.component';
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
+      text-align: center;
+    }
+    app-ui-button {
+      width: 100%;
+      height: 48px;
+      margin-top: 4px;
+      background: var(--brand) !important;
+      color: var(--brand-ink) !important;
+      border-color: var(--brand) !important;
+      border-radius: var(--r-full) !important;
+      font-size: var(--fs-lg);
+      box-shadow: 0 8px 18px -10px var(--brand) !important;
+      transition:
+        background var(--ease) 0.18s,
+        transform var(--ease) 0.18s;
+    }
+    app-ui-button:hover:not([disabled]) {
+      background: var(--brand-deep) !important;
+      transform: translateY(-1px);
+    }
+    @media (max-width: 480px) {
+      .pay-card {
+        padding: 32px 20px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      app-ui-button {
+        transition: none;
+      }
     }
   `,
 })

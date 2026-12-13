@@ -36,6 +36,8 @@ export interface RiderPayoutCompleteDialogData {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

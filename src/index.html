@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="dark" class="js">
+<html lang="en" data-theme="light" class="js">
   <head>
     <meta charset="utf-8" />
     <title>ServeIQ Dashboard</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#2a2a2a" />
+    <meta name="theme-color" content="#f7f6f2" />
     <meta name="description" content="ServeIQ admin dashboard." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,7 +24,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: #262626;
+        background: #f7f6f2;
         transition:
           opacity 0.4s ease,
           visibility 0.4s ease;
@@ -52,7 +52,7 @@
         bottom: 40px;
         left: 50%;
         transform: translateX(-50%);
-        color: #a8a8a8;
+        color: #777777;
         font:
           600 13px/1.4 Urbanist,
           system-ui,
@@ -72,11 +72,11 @@
           opacity: 1;
         }
       }
-      [data-theme='light'] #sq-preloader {
-        background: #f6f6f6;
+      [data-theme='dark'] #sq-preloader {
+        background: #111111;
       }
-      [data-theme='light'] .sq-preloader-text {
-        color: #475569;
+      [data-theme='dark'] .sq-preloader-text {
+        color: #b9b5ad;
       }
       @media (prefers-reduced-motion: reduce) {
         .sq-preloader-logo {

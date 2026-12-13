@@ -110,7 +110,8 @@ interface OpenTabView extends Tab {
   styles: `
     .td-page {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
+      min-width: 0;
     }
     .td-loading {
       display: grid;
@@ -118,7 +119,8 @@ interface OpenTabView extends Tab {
     }
     .td-content {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
+      min-width: 0;
     }
   `,
 })

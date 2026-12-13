@@ -94,21 +94,24 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   styles: `
     .notif-list {
       display: grid;
-      gap: 10px;
+      gap: 12px;
       max-width: 840px;
     }
     .notif-card {
       display: flex;
       align-items: flex-start;
       gap: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
     }
     .notif-card--unread {
       border-left: 3px solid var(--accent);
+      background: linear-gradient(90deg, var(--accent-soft), var(--card) 40%);
     }
     .notif-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: var(--r-sm);
+      width: 40px;
+      height: 40px;
+      border-radius: var(--r-md);
       display: grid;
       place-items: center;
       flex: none;
@@ -136,7 +139,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .notif-head h2 {
       margin: 0;
@@ -151,6 +154,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       margin: 0;
       color: var(--muted);
       font-size: var(--fs-md);
+      line-height: 1.5;
     }
   `,
 })

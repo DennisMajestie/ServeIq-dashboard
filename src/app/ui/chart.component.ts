@@ -68,18 +68,18 @@ export function readChartThemeTokens(): ChartThemeTokens {
   const styles = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   return {
-    ink: read('--ink', '#191919'),
-    muted: read('--muted', '#383838'),
-    line: read('--line', 'rgba(0, 0, 0, 0.1)'),
-    panel: read('--panel', '#f7f7f7'),
-    font: read('--font', 'system-ui, sans-serif'),
+    ink: read('--ink', '#171717'),
+    muted: read('--muted', '#777777'),
+    line: read('--line', '#e8e5dc'),
+    panel: read('--panel', '#ffffff'),
+    font: read('--font', 'Urbanist, system-ui, sans-serif'),
     palette: [
-      read('--c1', '#2b2b2b'),
-      read('--c2', '#4f7fa8'),
-      read('--c3', '#b07a2c'),
-      read('--c4', '#3f8a5e'),
-      read('--c5', '#b45a45'),
-      read('--c6', '#8a8a8a'),
+      read('--c1', '#b39413'),
+      read('--c2', '#222222'),
+      read('--c3', '#7a8c5a'),
+      read('--c4', '#2c5a8c'),
+      read('--c5', '#c62828'),
+      read('--c6', '#9a9488'),
     ],
   };
 }

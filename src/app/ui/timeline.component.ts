@@ -84,9 +84,10 @@ export interface UiTimelineItem {
       width: 10px;
       height: 10px;
       margin: 5px 3px 0;
+      border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--card));
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 0 3px var(--card);
+      box-shadow: 0 0 0 4px var(--card-2);
     }
     .ui-timeline__dot--good {
       background: var(--good);

@@ -194,12 +194,16 @@ export interface UiSort {
     }
     th,
     td {
-      padding: 10px 12px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--line);
     }
     th {
+      background: var(--card-2);
       color: var(--muted);
       font-weight: 600;
+    }
+    tbody tr:hover td {
+      background: var(--card-2);
     }
     th button {
       display: inline-flex;
@@ -231,11 +235,23 @@ export interface UiSort {
       cursor: pointer;
       font-size: var(--fs-sm);
       font-weight: 600;
+      box-shadow: var(--shadow-sm);
+      transition:
+        background var(--ease) 0.18s,
+        border-color var(--ease) 0.18s;
+    }
+    .ui-table__action:hover:not(:disabled) {
+      background: var(--card-2);
+      border-color: var(--line-2);
     }
     .ui-table__action--danger {
       color: var(--bad);
-      border-color: var(--bad-soft);
+      border-color: color-mix(in oklab, var(--bad) 24%, var(--bad-soft));
       background: var(--bad-soft);
+    }
+    .ui-table__action--danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--bad) 12%, var(--bad-soft));
+      border-color: color-mix(in oklab, var(--bad) 40%, var(--bad-soft));
     }
     .ui-table__action:disabled {
       opacity: 0.6;
@@ -276,9 +292,11 @@ export interface UiSort {
       .ui-table__card {
         display: grid;
         gap: 6px;
-        padding: 12px;
+        padding: 14px;
+        border: 1px solid var(--line);
         border-radius: var(--r-md);
         background: var(--card);
+        box-shadow: var(--shadow-sm);
       }
       .ui-table__card > div:not(.ui-table__card-actions) {
         display: flex;

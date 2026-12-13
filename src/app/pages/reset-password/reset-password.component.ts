@@ -62,35 +62,92 @@ import { UiInputComponent } from '../../ui/input.component';
       display: grid;
       place-items: center;
       padding: 20px;
+      background:
+        radial-gradient(
+          120% 80% at 50% -10%,
+          color-mix(in oklab, var(--brand) 9%, transparent),
+          transparent 62%
+        ),
+        var(--bg);
     }
     .reset-card {
       width: min(440px, 100%);
       display: grid;
-      gap: 14px;
-      padding: 28px;
+      gap: 16px;
+      padding: 36px 32px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      box-shadow:
+        inset 0 3px 0 var(--brand),
+        var(--shadow-lg);
     }
     .reset-head {
       display: grid;
-      gap: 4px;
+      gap: 6px;
     }
     .reset-head h1,
     .reset-head p {
       margin: 0;
     }
+    .reset-head h1 {
+      font-size: clamp(var(--fs-3xl), 5vw, var(--fs-4xl));
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
+    }
     .reset-eyebrow {
       font-size: var(--fs-xs);
       font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--accent);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brand-deep);
+    }
+    app-ui-button {
+      width: 100%;
+      height: 48px;
+      background: var(--brand) !important;
+      color: var(--brand-ink) !important;
+      border-color: var(--brand) !important;
+      border-radius: var(--r-full) !important;
+      font-size: var(--fs-lg);
+      box-shadow: 0 8px 18px -10px var(--brand) !important;
+      transition:
+        background var(--ease) 0.18s,
+        transform var(--ease) 0.18s;
+    }
+    app-ui-button:hover:not([disabled]) {
+      background: var(--brand-deep) !important;
+      transform: translateY(-1px);
+    }
+    app-ui-button[disabled] {
+      opacity: 0.6;
     }
     .reset-back {
       margin: 0;
       text-align: center;
       font-size: var(--fs-md);
+    }
+    .reset-back a {
+      color: var(--brand-deep);
+      font-weight: 600;
+      border-bottom: 1px solid var(--brand-soft);
+    }
+    .reset-back a:hover {
+      color: var(--brand);
+      border-bottom-color: var(--brand);
+    }
+    @media (max-width: 480px) {
+      .reset-card {
+        padding: 28px 20px;
+        gap: 14px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      app-ui-button {
+        transition: none;
+      }
     }
   `,
 })

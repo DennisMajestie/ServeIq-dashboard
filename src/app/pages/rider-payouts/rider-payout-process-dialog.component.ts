@@ -63,13 +63,20 @@ const PROVIDERS: readonly UiOption[] = [
   `,
   styles: `
     p {
-      color: var(--muted);
+      margin: 0 0 4px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
+      color: var(--accent-text);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .rp-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

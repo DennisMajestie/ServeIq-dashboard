@@ -277,23 +277,29 @@ const SORT_OPTIONS: readonly UiOption[] = [
   `,
   styles: `
     .bills-summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 32px;
-      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: var(--gap);
     }
     .bills-summary__item {
       display: grid;
       gap: 4px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
       font-size: var(--fs-sm);
     }
     .bills-summary__item strong {
-      font-size: var(--fs-xl);
+      font-size: var(--fs-2xl);
+      line-height: 1.15;
     }
     .bills-summary__item .accent {
-      color: var(--accent);
+      color: var(--accent-text);
     }
     .bills-summary__item .muted-text {
+      color: var(--muted);
       font-size: var(--fs-lg);
     }
     .bills-toolbar {
@@ -301,7 +307,11 @@ const SORT_OPTIONS: readonly UiOption[] = [
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .bills-search {
       position: relative;
@@ -322,9 +332,16 @@ const SORT_OPTIONS: readonly UiOption[] = [
     .bills-filters app-ui-select {
       min-width: 140px;
     }
+    .bills-filters app-ui-select,
+    .bills-search app-ui-input {
+      min-height: 40px;
+    }
     .bills-loading {
       display: grid;
       gap: 10px;
+      padding: var(--gap);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .table-scroll {
       overflow-x: auto;
@@ -350,10 +367,20 @@ const SORT_OPTIONS: readonly UiOption[] = [
     }
     th.sortable {
       cursor: pointer;
+      transition: color 0.2s var(--ease);
+    }
+    th.sortable:hover {
+      color: var(--accent-text);
+    }
+    tbody tr {
+      transition: background 0.2s var(--ease);
+    }
+    tbody tr:hover {
+      background: var(--card-2);
     }
     .bills-arrow {
       font-size: 0.7em;
-      color: var(--accent);
+      color: var(--accent-text);
     }
     .bills-total {
       font-weight: 700;
@@ -364,9 +391,19 @@ const SORT_OPTIONS: readonly UiOption[] = [
       margin-left: 8px;
       font-size: var(--fs-sm);
       font-weight: 600;
-      color: var(--accent);
+      color: var(--accent-text);
+    }
+    td[colspan] {
+      padding: 24px 12px;
+      text-align: center;
+    }
+    td[colspan] app-ui-empty-state {
+      display: block;
     }
     @media (max-width: 960px) {
+      .bills-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
       .bills-search,
       .bills-filters app-ui-select {
         min-width: 100%;

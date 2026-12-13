@@ -295,13 +295,22 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
       flex-wrap: wrap;
       gap: 10px;
     }
+    .title-row h1 {
+      color: var(--ink);
+    }
+    .kpis .kpi:nth-child(2) .kpi__value {
+      color: var(--accent-text);
+    }
     .profile-tabs {
-      margin: 20px 0 16px;
+      margin: var(--gap) 0;
     }
     .details-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--gap);
+    }
+    .details-grid .card {
+      box-shadow: var(--shadow-sm);
     }
     .edit-form {
       display: grid;
@@ -310,20 +319,24 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
     .edit-actions {
       display: flex;
       justify-content: flex-end;
+      padding-top: 8px;
     }
     .details-list {
       margin: 0;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+      gap: 16px;
     }
     .details-list div {
       display: grid;
-      gap: 2px;
+      gap: 4px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
     }
     .details-list dt {
       font-size: var(--fs-xs);
       color: var(--muted);
+      font-weight: 600;
     }
     .details-list dd {
       margin: 0;
@@ -336,15 +349,23 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 14px;
+      padding: 14px;
       border-radius: var(--r-md);
-      background: var(--card-2);
+      background: var(--well);
       margin-bottom: 12px;
     }
     .referral-box > div,
     .consent-box > div {
       display: grid;
-      gap: 2px;
+      gap: 4px;
+    }
+    .referral-box strong {
+      color: var(--accent-text);
+      font-size: var(--fs-lg);
+      letter-spacing: 0.04em;
+    }
+    .consent-box strong {
+      color: var(--ink);
     }
     .consent-date {
       margin: 0;
@@ -356,6 +377,9 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .details-grid {
+        grid-template-columns: 1fr;
+      }
+      .details-list {
         grid-template-columns: 1fr;
       }
     }

@@ -109,58 +109,80 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .rol-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--pad);
     }
     .rol-grid {
       display: grid;
       grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr);
-      gap: 16px;
+      gap: var(--gap);
       align-items: start;
     }
     .rol-roles {
       display: grid;
-      gap: 6px;
+      gap: 8px;
     }
     .rol-role {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 10px;
+      padding: 12px 14px;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-      background: var(--surface);
+      background: var(--card);
       color: var(--ink);
       cursor: pointer;
       text-align: left;
+      transition: box-shadow 0.18s var(--ease), border-color 0.18s var(--ease);
+    }
+    .rol-role:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow-sm);
     }
     .rol-role--active {
       border-color: var(--accent);
-      color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: var(--shadow-sm);
     }
     .rol-matrix {
       display: grid;
       gap: 12px;
+      padding: var(--pad);
+      box-shadow: var(--shadow-sm);
     }
     .rol-matrix > header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rol-matrix > header strong {
+      font-size: var(--fs-lg);
+      color: var(--ink);
     }
     .rol-category {
       display: grid;
-      gap: 6px;
-      padding: 10px 0;
+      gap: 8px;
+      padding: 14px 0;
       border-top: 1px solid var(--line);
     }
     .rol-category h3 {
       margin: 0;
+      color: var(--accent-text);
+      font-size: var(--fs-md);
     }
     .rol-permission {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
       gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       font-size: var(--fs-sm);
     }
     @media (max-width: 800px) {

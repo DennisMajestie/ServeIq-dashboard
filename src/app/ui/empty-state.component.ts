@@ -22,11 +22,22 @@ import { UiIconComponent, type IconName } from './icon.component';
       display: grid;
       justify-items: center;
       align-content: center;
-      gap: 8px;
+      gap: 10px;
       min-height: 200px;
-      padding: 24px;
+      padding: 28px 24px;
       text-align: center;
       color: var(--muted);
+    }
+    app-ui-icon {
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      margin-bottom: 4px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-full);
+      background: var(--well);
+      color: var(--accent-text);
     }
     h3 {
       margin: 0;

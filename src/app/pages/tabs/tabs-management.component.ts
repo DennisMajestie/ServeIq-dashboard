@@ -95,8 +95,14 @@ type TabRow = Tab & {
     }
   `,
   styles: `
+    .phead h1 {
+      color: var(--ink);
+    }
+    .phead p {
+      color: var(--muted);
+    }
     .tabs-search {
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
       max-width: 420px;
     }
     .tabs-loading {
@@ -110,26 +116,37 @@ type TabRow = Tab & {
     .tab-card {
       width: 100%;
       display: grid;
-      gap: 10px;
+      gap: 12px;
+      padding: var(--pad);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
       text-align: left;
       cursor: pointer;
       color: var(--ink);
     }
     .tab-card:hover {
       border-color: var(--line-2);
+      box-shadow: var(--shadow);
     }
     .tab-card__top {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
     }
     .tab-customer {
       display: grid;
       gap: 2px;
     }
-    .tab-amount {
+    .tab-customer strong {
+      color: var(--ink);
       font-size: var(--fs-lg);
+    }
+    .tab-amount {
+      font-size: var(--fs-xl);
+      font-weight: 700;
+      color: var(--brand);
     }
     .tab-card__foot {
       display: flex;

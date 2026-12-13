@@ -67,17 +67,30 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     .kds-presets {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
+    }
+    .kds-presets app-ui-button {
+      min-height: 34px;
     }
     .kds-error {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .kds-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -281,33 +294,40 @@ interface DoneItem {
   styles: `
     .kds-head {
       display: flex;
+      align-items: center;
       gap: 12px;
       flex-wrap: wrap;
     }
     .kds-crew {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      padding: 16px;
+      gap: 10px;
+      padding: var(--gap);
+      background: var(--well);
     }
     .kds-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--gap);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .kds-grid {
       display: grid;
       grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
-      gap: 24px;
+      gap: var(--gap);
       align-items: start;
     }
     .kds-station {
-      padding: 6px 0 14px;
-      border-bottom: 1px solid var(--line);
+      margin-bottom: var(--gap);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
     }
     .kds-station--urgent {
       border-left: 3px solid var(--bad);
-      padding-left: 8px;
+      background: var(--bad-soft);
     }
     .kds-station__head,
     .kds-order__head,
@@ -315,31 +335,74 @@ interface DoneItem {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
     .kds-order {
       display: grid;
       gap: 8px;
-      padding: 12px 0;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--card);
+    }
+    .kds-order + .kds-order {
+      margin-top: 8px;
+    }
+    .kds-item {
+      padding: 6px 8px;
+      border-radius: var(--r-sm);
+      background: var(--well);
+      font-size: var(--fs-sm);
+    }
+    .kds-item app-ui-button {
+      min-height: 32px;
     }
     .kds-timer {
       display: inline-flex;
       align-items: center;
-      height: 24px;
-      padding: 0 9px;
+      min-height: 26px;
+      padding: 0 10px;
       border-radius: var(--r-full);
       background: var(--well);
       color: var(--ink);
       font-family: var(--font-mono, monospace);
+      font-variant-numeric: tabular-nums;
       font-size: var(--fs-xs);
       font-weight: 700;
+      transition: background 0.2s var(--ease), color 0.2s var(--ease);
     }
-    .kds-timer--urgent {
+    .kds-item .kds-timer {
+      background: var(--card);
+    }
+    .kds-timer--urgent,
+    .kds-item .kds-timer--urgent {
       background: var(--bad-soft);
       color: var(--bad);
     }
+    .kds-ready {
+      display: grid;
+      gap: 8px;
+      align-content: start;
+    }
+    .kds-ready .kds-order {
+      background: var(--well);
+    }
+    .kds-ready > p.muted {
+      padding: 18px 12px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-sm);
+      text-align: center;
+    }
+    .kds-stations app-ui-empty-state {
+      display: block;
+      margin: 12px 0;
+      padding: 16px;
+      border: 1px dashed var(--line-2);
+      border-radius: var(--r-md);
+      background: var(--well);
+    }
     .kds-done-head {
-      margin-top: 16px;
+      margin-top: var(--gap);
     }
     @media (max-width: 900px) {
       .kds-grid {

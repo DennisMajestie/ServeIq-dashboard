@@ -159,7 +159,7 @@ export function varianceExplanation(
   styles: `
     .shf-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(460px, 84vw);
     }
     .shf-grid {
@@ -171,18 +171,33 @@ export function varianceExplanation(
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
+      padding: 10px;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
+      background: var(--well);
     }
     .shf-error {
       margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .shf-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    @media (max-width: 520px) {
+      .shf-grid {
+        grid-template-columns: 1fr;
+      }
     }
   `,
 })
@@ -307,20 +322,45 @@ export class ShiftOpenDialogComponent {
     .shf-summary > div {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .shf-summary .highlight {
+      margin-top: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .shf-summary strong {
+      font-variant-numeric: tabular-nums;
     }
     .shf-hint {
       margin: 0 0 8px;
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .shf-error {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .shf-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -337,7 +377,9 @@ export class ShiftCloseDialogComponent {
     return varianceExplanation(this.currency, this.data.shift, this.actualCashKobo());
   });
   readonly varianceColorHint = computed(() =>
-    this.actualCashKobo() - (this.data.shift.expectedCashKobo || 0) >= 0 ? '#22c55e' : '#dc2626',
+    this.actualCashKobo() - (this.data.shift.expectedCashKobo || 0) >= 0
+      ? 'var(--good)'
+      : 'var(--bad)',
   );
 
   close(value: CloseShiftRequest | undefined): void {
@@ -1004,7 +1046,7 @@ export class ShiftsComponent implements OnInit {
   }
 
   varianceColor(shift: Shift): string {
-    return this.varianceKobo(shift) >= 0 ? '#22c55e' : '#dc2626';
+    return this.varianceKobo(shift) >= 0 ? 'var(--good)' : 'var(--bad)';
   }
 
   varianceExplanationFor(shift: Shift, actualKoboOverride?: number): string {

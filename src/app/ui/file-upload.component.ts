@@ -44,9 +44,17 @@ import { UiButtonComponent } from './button.component';
       background: var(--well);
       color: var(--muted);
       font-size: var(--fs-md);
+      transition:
+        background var(--ease) 0.18s,
+        border-color var(--ease) 0.18s;
+    }
+    .ui-upload:hover {
+      border-color: var(--line);
     }
     .ui-upload.is-over {
       border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
     }
     input {
       position: absolute;

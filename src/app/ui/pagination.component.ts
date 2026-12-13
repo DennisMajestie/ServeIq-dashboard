@@ -54,10 +54,24 @@ export interface PaginationMeta {
       background: var(--card);
       color: var(--ink);
       cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition:
+        background var(--ease) 0.18s,
+        border-color var(--ease) 0.18s,
+        color var(--ease) 0.18s;
+    }
+    .ui-pagination__page:hover {
+      background: var(--card-2);
+      border-color: var(--line-2);
     }
     .ui-pagination__page[aria-current='page'] {
       background: var(--accent);
       color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .ui-pagination__page[aria-current='page']:hover {
+      background: var(--accent-hi);
+      border-color: var(--accent-hi);
     }
     .ui-pagination__page:focus-visible {
       outline: 2px solid var(--accent);

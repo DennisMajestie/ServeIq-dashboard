@@ -180,21 +180,27 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 12px;
+      padding: 12px;
+      background: var(--card);
       border: 1px solid var(--line);
-      border-radius: var(--r-sm);
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-sm);
     }
     .tpl-dot {
       width: 12px;
       height: 12px;
-      border-radius: 50%;
+      border-radius: var(--r-full);
       flex-shrink: 0;
+      box-shadow: 0 0 0 2px var(--card-2);
     }
     .tpl-info {
       display: grid;
       gap: 2px;
       flex: 1;
       min-width: 0;
+    }
+    .tpl-info strong {
+      color: var(--ink);
     }
     .tpl-actions {
       display: flex;
@@ -220,6 +226,7 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
     .days-label {
       font-size: var(--fs-sm);
       font-weight: 600;
+      color: var(--ink);
     }
     .days-grid {
       display: flex;
@@ -231,6 +238,8 @@ const SHIFT_TYPE_OPTIONS: readonly UiOption[] = [
       justify-content: flex-end;
       gap: 8px;
       margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

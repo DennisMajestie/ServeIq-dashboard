@@ -85,14 +85,18 @@ const CATEGORY_OPTIONS: readonly UiOption[] = [
     }
     .fb-msg {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
       font-size: var(--fs-sm);
       font-weight: 600;
     }
     .fb-msg--ok {
       color: var(--good);
+      background: var(--good-soft);
     }
     .fb-msg--err {
       color: var(--bad);
+      background: var(--bad-soft);
     }
   `,
 })
@@ -178,16 +182,21 @@ export class FeedbackDialogComponent {
       z-index: 45;
       width: 48px;
       height: 48px;
-      border-radius: 50%;
+      border: 1px solid color-mix(in oklab, var(--accent) 40%, var(--accent-ink));
+      border-radius: var(--r-full);
       background: var(--accent);
       color: var(--accent-ink);
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: transform var(--ease) 0.18s;
+      box-shadow: var(--shadow-lg);
+      transition:
+        transform var(--ease) 0.18s,
+        background var(--ease) 0.18s;
     }
     .fb-fab:hover {
       transform: translateY(-2px);
+      background: var(--accent-hi);
     }
     @media (max-width: 760px) {
       .fb-fab {

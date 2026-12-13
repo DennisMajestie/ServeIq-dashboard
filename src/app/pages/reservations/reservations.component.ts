@@ -62,12 +62,12 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   styles: `
     .res-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(360px, 84vw);
     }
     .res-error {
       margin: 0;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
@@ -78,6 +78,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -163,12 +165,12 @@ export class CancelReservationDialogComponent {
   styles: `
     .res-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(380px, 84vw);
     }
     .res-error {
       margin: 0;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
@@ -179,6 +181,8 @@ export class CancelReservationDialogComponent {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

@@ -55,8 +55,9 @@ const DEFAULT_ICON: Record<AlertTone, IconName> = {
       padding: 14px 16px;
       border: 1px solid color-mix(in oklab, var(--tone) 26%, var(--line));
       border-radius: var(--r-md);
-      background: linear-gradient(var(--tone-soft), var(--tone-soft)), var(--card);
+      background: var(--tone-soft);
       color: var(--ink);
+      box-shadow: var(--shadow-sm);
     }
     :host([data-tone='info']) {
       --tone: var(--info);

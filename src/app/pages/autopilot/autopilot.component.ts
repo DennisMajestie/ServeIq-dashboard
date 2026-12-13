@@ -17,12 +17,12 @@ export interface AutopilotChatMessage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="autopilot">
-      <header class="ap-head">
-        <div>
+      <div class="phead">
+        <div class="phead__text">
           <h1>Autopilot AI</h1>
-          <p class="muted">AI reasoning console, runtime core status, and API analysis.</p>
+          <p>AI reasoning console, runtime core status, and API analysis.</p>
         </div>
-      </header>
+      </div>
 
       <section class="hero-stats">
         <article class="card stat-card">
@@ -155,8 +155,6 @@ export interface AutopilotChatMessage {
       display: grid;
       gap: 20px;
     }
-    .ap-head h1,
-    .ap-head p,
     .bento-header h2,
     .core-info h3,
     .core-info p {

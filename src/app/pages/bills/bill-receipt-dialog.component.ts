@@ -94,8 +94,12 @@ interface ReceiptItem {
   styles: `
     .brc {
       display: grid;
-      gap: 8px;
+      gap: 10px;
       min-width: min(440px, 84vw);
+      padding: var(--gap);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      background: var(--well);
       font-size: var(--fs-sm);
       text-align: left;
     }
@@ -109,29 +113,35 @@ interface ReceiptItem {
       gap: 8px;
     }
     .brc__id code {
+      padding: 2px 8px;
+      border-radius: var(--r-sm);
+      background: var(--card);
       font-size: var(--fs-xs);
       color: var(--muted);
     }
     .brc__items {
       display: grid;
       gap: 4px;
-      margin: 12px 0;
+      margin: var(--gap) 0;
     }
     .brc__item {
       display: flex;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--card);
+      color: var(--ink-2);
     }
     .brc__more {
       text-align: center;
       color: var(--muted);
+      font-size: var(--fs-xs);
     }
     .brc__totals {
       display: grid;
       gap: 6px;
-      margin: 12px 0;
+      margin: var(--gap) 0;
       padding-top: 12px;
       border-top: 1px solid var(--line);
     }
@@ -139,24 +149,35 @@ interface ReceiptItem {
       display: flex;
       justify-content: space-between;
       gap: 12px;
+      padding: 4px 0;
     }
     .brc__discount .num {
       color: var(--warn);
     }
     .brc__total {
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
       font-size: var(--fs-lg);
       font-weight: 700;
-      color: var(--ink);
+      color: var(--accent-text);
     }
     .brc__powered {
+      text-align: center;
       color: var(--muted);
       font-size: var(--fs-xs);
     }
     .brc__actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .brc__actions app-ui-button {
+      min-height: 38px;
     }
   `,
 })

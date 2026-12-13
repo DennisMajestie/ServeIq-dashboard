@@ -90,8 +90,9 @@ export type TabCloseDialogData = TabClosePreviewData | TabCloseResultData;
   styles: `
     .td-close__rows {
       display: grid;
-      gap: 8px;
+      gap: 10px;
       min-width: min(320px, 80vw);
+      padding: 4px 0;
       font-size: var(--fs-sm);
     }
     .td-close__rows--mono {
@@ -102,12 +103,21 @@ export type TabCloseDialogData = TabClosePreviewData | TabCloseResultData;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+      color: var(--muted);
+    }
+    .td-close__row .num {
       color: var(--ink);
+      font-weight: 600;
     }
     .td-close__row--total {
-      padding-top: 8px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
-      font-size: var(--fs-md);
+      color: var(--accent);
+      font-size: var(--fs-lg);
+      font-weight: 700;
+    }
+    .td-close__row--total .num {
+      color: var(--ink);
     }
     .td-close__actions {
       display: flex;

@@ -32,13 +32,19 @@ import { UiTextareaComponent } from '../../ui/textarea.component';
   styles: `
     .oq-error {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .oq-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

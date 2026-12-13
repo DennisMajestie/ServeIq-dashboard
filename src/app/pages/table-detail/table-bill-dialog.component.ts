@@ -31,13 +31,27 @@ export interface TableBillDialogData {
   styles: `
     .td-bill {
       display: grid;
-      gap: 6px;
+      gap: 8px;
       min-width: min(320px, 80vw);
+      padding: 4px 0;
       font-size: var(--fs-sm);
     }
     p {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       margin: 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
       color: var(--ink);
+    }
+    p:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+      color: var(--accent);
+      font-size: var(--fs-lg);
+      font-weight: 700;
     }
   `,
 })

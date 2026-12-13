@@ -102,20 +102,30 @@ import { SettingsFormService } from './settings-form.service';
   styles: `
     .set-section {
       display: grid;
-      gap: 12px;
+      gap: var(--gap);
     }
     .set-card {
       display: grid;
-      gap: 12px;
-      padding: 16px;
+      gap: 16px;
+      padding: 20px;
+      background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
-      background: var(--card);
+      box-shadow: var(--shadow-sm);
+    }
+    h2 {
+      margin: 0;
+      font-size: var(--fs-2xl);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
     }
     .set-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
+      gap: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

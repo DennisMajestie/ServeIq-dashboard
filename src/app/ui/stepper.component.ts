@@ -48,20 +48,24 @@ export interface UiStep {
     .ui-stepper__dot {
       display: inline-grid;
       place-items: center;
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--line);
       border-radius: 50%;
-      background: var(--well);
-      color: var(--ink);
+      background: var(--card);
+      color: var(--muted);
       font-weight: 700;
+      box-shadow: var(--shadow-sm);
     }
     .ui-stepper__step.is-done .ui-stepper__dot {
       background: var(--good-soft);
       color: var(--good);
+      border-color: color-mix(in oklab, var(--good) 24%, var(--good-soft));
     }
     .ui-stepper__step.is-current .ui-stepper__dot {
       background: var(--accent);
       color: var(--accent-ink);
+      border-color: var(--accent);
     }
     .ui-stepper__step.is-current .ui-stepper__label {
       color: var(--ink);

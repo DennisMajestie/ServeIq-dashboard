@@ -21,7 +21,7 @@ import { SettingsFormService } from './settings-form.service';
               <app-ui-badge tone="info">{{ user.role }}</app-ui-badge></span
             >
             <span class="muted">{{ user.email }}</span>
-            <span>{{ user.isActive === false ? 'Inactive' : 'Active' }}</span>
+            <span class="set-status">{{ user.isActive === false ? 'Inactive' : 'Active' }}</span>
             <div class="set-actions">
               <app-ui-button
                 size="sm"
@@ -50,15 +50,23 @@ import { SettingsFormService } from './settings-form.service';
   styles: `
     .set-section {
       display: grid;
-      gap: 12px;
+      gap: var(--gap);
     }
     .set-card {
       display: grid;
-      gap: 10px;
-      padding: 16px;
+      gap: 8px;
+      padding: 20px;
+      background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
-      background: var(--card);
+      box-shadow: var(--shadow-sm);
+    }
+    h2 {
+      margin: 0;
+      font-size: var(--fs-2xl);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
     }
     .set-row {
       display: grid;
@@ -66,13 +74,34 @@ import { SettingsFormService } from './settings-form.service';
       gap: 10px;
       align-items: center;
       flex-wrap: wrap;
-      padding: 8px 0;
+      padding: 12px 0;
       border-bottom: 1px solid var(--line);
+    }
+    .set-row strong {
+      color: var(--ink);
+    }
+    .set-status {
+      justify-self: start;
+      padding: 3px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-full);
+      background: var(--well);
+      color: var(--ink-2);
+      font-size: var(--fs-xs);
+      font-weight: 600;
     }
     .set-actions {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
+    }
+    @media (max-width: 720px) {
+      .set-row {
+        grid-template-columns: 1fr;
+      }
+      .set-actions {
+        margin-top: 4px;
+      }
     }
   `,
 })

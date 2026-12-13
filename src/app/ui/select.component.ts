@@ -35,16 +35,24 @@ export interface UiOption {
       padding: 0 10px;
       border: 1px solid var(--line-2);
       border-radius: var(--r-sm);
-      background: var(--sheet);
+      background: var(--card);
       color: var(--ink);
       font: inherit;
+      box-shadow: var(--shadow-sm);
+      transition:
+        border-color var(--ease) 0.18s,
+        box-shadow var(--ease) 0.18s;
+    }
+    .ui-control:hover:not(:disabled) {
+      border-color: var(--line);
     }
     .ui-control[aria-invalid='true'] {
       border-color: var(--bad);
     }
     .ui-control:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .ui-control__error {
       color: var(--bad);

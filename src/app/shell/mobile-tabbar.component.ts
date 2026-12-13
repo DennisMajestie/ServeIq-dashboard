@@ -39,9 +39,23 @@ import { PermissionService } from '../core/permission.service';
     }
   `,
   styles: `
+    .tabbar {
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .tabbar a:hover,
+    .tabbar button:hover {
+      color: var(--ink);
+      background: var(--well);
+    }
     .tabbar [aria-current='page'] {
       background: var(--accent);
       color: var(--accent-ink);
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-sm);
     }
   `,
 })

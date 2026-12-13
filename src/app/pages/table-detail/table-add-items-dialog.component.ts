@@ -153,6 +153,7 @@ interface Selection {
       background: var(--accent);
       color: var(--accent-ink);
       border-color: var(--accent);
+      box-shadow: var(--shadow-sm);
     }
     .td-add__grid {
       display: grid;
@@ -169,11 +170,13 @@ interface Selection {
       border: 1px solid var(--line);
       border-radius: var(--r-md);
       background: var(--card-2);
+      box-shadow: var(--shadow-sm);
       font-size: var(--fs-sm);
     }
     .td-add__card h4 {
       margin: 0;
       color: var(--ink);
+      font-weight: 600;
     }
     .td-add__empty {
       grid-column: 1 / -1;
@@ -197,8 +200,10 @@ interface Selection {
       gap: 6px;
       padding: 4px 10px;
       border-radius: var(--r-full);
-      background: var(--well);
+      background: var(--accent-soft);
+      color: var(--accent-text);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .td-add__chip-remove {
       background: none;

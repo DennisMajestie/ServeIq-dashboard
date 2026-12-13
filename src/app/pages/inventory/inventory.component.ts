@@ -140,23 +140,35 @@ export interface InventoryItemDialogData {
   styles: `
     .inv-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(440px, 84vw);
     }
     .inv-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
     }
     .inv-error {
       margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .inv-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
     @media (max-width: 600px) {
       .inv-grid {
@@ -282,13 +294,22 @@ export interface InventoryRestockDialogData {
   `,
   styles: `
     .inv-error {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .inv-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -357,10 +378,19 @@ export class InventoryRestockDialogComponent {
     .inv-move {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
-      padding: 6px 0;
+      padding: 8px 0;
       border-bottom: 1px solid var(--line);
       font-size: var(--fs-sm);
+    }
+    .inv-move:last-child {
+      border-bottom: 0;
+    }
+    .inv-move .num {
+      font-weight: 700;
+      color: var(--accent-text);
     }
     p {
       color: var(--muted);
@@ -424,13 +454,22 @@ export interface InventoryTrackingDialogData {
   `,
   styles: `
     .inv-error {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .inv-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -627,6 +666,7 @@ export class InventoryTrackingDialogComponent {
     .inv-head-actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
     }
     .inv-loading {
@@ -634,21 +674,44 @@ export class InventoryTrackingDialogComponent {
       gap: 10px;
       padding: 16px;
     }
+    .inv-card {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
     .inv-table {
       min-width: 900px;
+    }
+    .inv-table thead th {
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
     }
     .inv-row td {
       padding: 12px 14px;
       vertical-align: middle;
     }
+    .inv-row:hover td {
+      background: var(--card-2);
+    }
     .inv-row td.num {
       text-align: right;
       white-space: nowrap;
+    }
+    .inv-row td:nth-child(4) {
+      color: var(--accent-text);
+      font-weight: 700;
     }
     .inv-row__name {
       display: grid;
       gap: 4px;
       min-width: 0;
+    }
+    .inv-row__name strong {
+      font-size: var(--fs-md);
+      letter-spacing: -0.01em;
     }
     .inv-untracked-row {
       display: flex;
@@ -659,22 +722,35 @@ export class InventoryTrackingDialogComponent {
       padding: 10px 0;
       border-bottom: 1px solid var(--line);
     }
+    .inv-untracked-row:last-child {
+      border-bottom: 0;
+    }
     .inv-row__actions {
       gap: 8px;
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
     .inv-untracked {
       display: grid;
       gap: 8px;
+      padding: 16px;
+      border-radius: var(--r-lg);
+      background: var(--card-2);
+      box-shadow: var(--shadow-sm);
     }
     .inv-untracked header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     @media (max-width: 720px) {
       .inv-untracked-row {
         align-items: flex-start;
+      }
+      .inv-row__actions {
+        justify-content: flex-start;
       }
     }
   `,

@@ -25,8 +25,15 @@ export interface RiderPayoutResultDialogData {
   `,
   styles: `
     p {
-      color: var(--muted);
-      font-size: var(--fs-sm);
+      margin: 0 0 8px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
+      color: var(--ink);
+      font-size: var(--fs-md);
+    }
+    [dialog-actions] {
+      padding-top: 8px;
     }
   `,
 })

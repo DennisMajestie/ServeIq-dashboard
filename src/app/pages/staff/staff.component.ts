@@ -131,29 +131,39 @@ const ROLE_OPTIONS: readonly UiOption[] = [
   styles: `
     .stf-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(420px, 84vw);
     }
     .stf-error {
       margin: 0;
+      padding: 9px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .stf-hint {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       color: var(--muted);
       font-size: var(--fs-sm);
     }
     .stf-avatar {
-      max-height: 96px;
       width: 96px;
+      max-height: 96px;
       object-fit: cover;
       border-radius: var(--r-full);
+      box-shadow: 0 0 0 3px var(--card), var(--shadow);
     }
     .stf-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -283,12 +293,19 @@ export class StaffDialogComponent {
   `,
   styles: `
     p {
+      margin: 0;
+      padding: 14px 18px;
+      border-radius: var(--r-md);
+      background: var(--accent-soft);
       color: var(--muted);
       font-size: var(--fs-md);
+      text-align: center;
     }
     strong {
-      color: var(--ink);
+      color: var(--accent-text);
       font-family: var(--font-mono, monospace);
+      font-size: var(--fs-2xl);
+      letter-spacing: 0.12em;
     }
   `,
 })
@@ -563,7 +580,7 @@ export class StaffPinDialogComponent {
   styles: `
     .stf-head {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       flex-wrap: wrap;
     }
@@ -574,22 +591,28 @@ export class StaffPinDialogComponent {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: var(--r-full);
+      background: var(--well);
+      color: var(--ink-2);
+      font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .stf-overview {
       display: grid;
       grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
-      gap: 16px;
+      gap: var(--gap);
       align-items: start;
     }
     .stf-main,
     .stf-side {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
       min-width: 0;
     }
     .stf-block {
-      padding: 20px;
+      padding: var(--pad);
+      box-shadow: var(--shadow-sm);
     }
     .stf-block h2 {
       margin: 0;
@@ -597,31 +620,46 @@ export class StaffPinDialogComponent {
       font-weight: 700;
     }
     .arena-tabs {
-      margin: 14px 0;
+      margin: 16px 0;
     }
     .arena-podium {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: var(--gap);
     }
     .arena-podium__card {
       display: grid;
       justify-items: center;
-      gap: 6px;
-      padding: 14px 12px;
+      gap: 8px;
+      padding: 18px 12px;
       text-align: center;
       border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: var(--card-2);
+      border-radius: var(--r-lg);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+    }
+    .arena-podium__card:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-2px);
     }
     .arena-podium__card--first {
-      border-color: var(--brand);
-      box-shadow: 0 8px 20px -14px var(--brand);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px -14px var(--accent), var(--shadow-sm);
     }
     .arena-podium__mark {
-      color: var(--brand);
       display: grid;
       place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--r-full);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .arena-podium__card .av {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--line);
     }
     .arena-podium__score {
       display: inline-flex;
@@ -642,18 +680,19 @@ export class StaffPinDialogComponent {
     .arena-rest {
       display: grid;
       gap: 2px;
-      margin-top: 12px;
+      margin-top: 14px;
     }
     .arena-rest__row {
       display: grid;
       grid-template-columns: 36px minmax(0, 1fr) auto auto;
       align-items: center;
       gap: 10px;
-      padding: 8px 4px;
+      padding: 10px 8px;
       border-bottom: 1px solid var(--line);
+      border-radius: var(--r-sm);
     }
     .arena-rest__rank {
-      color: var(--muted);
+      color: var(--accent-text);
       font-size: var(--fs-xs);
       font-weight: 700;
     }
@@ -663,17 +702,17 @@ export class StaffPinDialogComponent {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    @media (max-width: 720px) {
-      .arena-podium {
-        grid-template-columns: 1fr;
-      }
-    }
     .stf-duty-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 0;
+      padding: 12px 0;
       border-bottom: 1px solid var(--line);
+    }
+    .stf-duty-row .av {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--line);
     }
     .stf-duty__text {
       display: grid;
@@ -689,9 +728,14 @@ export class StaffPinDialogComponent {
       padding: 12px 14px;
       border-radius: var(--r-md);
       background: var(--brand-soft);
-      color: var(--brand);
+      color: var(--accent-text);
       font-size: var(--fs-sm);
       font-weight: 600;
+    }
+    @media (max-width: 720px) {
+      .arena-podium {
+        grid-template-columns: 1fr;
+      }
     }
     @media (max-width: 1100px) {
       .stf-overview {

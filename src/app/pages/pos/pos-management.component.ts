@@ -101,18 +101,24 @@ export interface PosTerminalDialogData {
   styles: `
     .pos-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(420px, 84vw);
     }
     .pos-error {
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--bad-soft);
       color: var(--bad);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .pos-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -327,11 +333,14 @@ export class PosTerminalDialogComponent {
   `,
   styles: `
     .pos-branch {
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
+      padding: var(--gap);
+      border-radius: var(--r-lg);
+      background: var(--well);
     }
     .pos-section {
       display: grid;
-      gap: 16px;
+      gap: var(--gap);
     }
     .pos-section > header {
       display: flex;
@@ -347,20 +356,35 @@ export class PosTerminalDialogComponent {
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--well);
+    }
+    .pos-provider + .pos-provider {
+      margin-top: 10px;
     }
     .pos-readonly {
       margin: 0;
-      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--warn-soft);
+      color: var(--warn);
       font-size: var(--fs-sm);
+      font-weight: 600;
     }
     .pos-readiness {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: var(--card-2);
       font-size: var(--fs-md);
+    }
+    .pos-section app-ui-button {
+      min-height: 38px;
     }
   `,
 })

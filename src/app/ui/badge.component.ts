@@ -19,6 +19,7 @@ export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
       gap: 6px;
       height: 24px;
       padding: 0 9px;
+      border: 1px solid var(--line);
       border-radius: var(--r-full);
       font-size: var(--fs-xs);
       font-weight: 600;

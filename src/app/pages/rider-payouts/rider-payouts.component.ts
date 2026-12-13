@@ -108,36 +108,52 @@ import {
     .rp-loading {
       display: grid;
       gap: 10px;
-      padding: 16px;
+      padding: var(--pad);
     }
     .rp-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
+      gap: var(--gap);
     }
     .rp-card {
       display: grid;
-      gap: 12px;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
     }
     .rp-card__head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rp-card__head strong {
+      font-size: var(--fs-lg);
+      color: var(--ink);
     }
     .rp-card__money {
       display: grid;
       gap: 4px;
       margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--well);
       font-size: var(--fs-sm);
     }
     .rp-card__money strong {
       font-size: var(--fs-xl);
+      color: var(--ink);
+    }
+    .rp-card__money:first-of-type strong {
+      color: var(--accent-text);
     }
     .rp-card__actions {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
   `,
 })

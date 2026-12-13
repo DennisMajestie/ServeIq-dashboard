@@ -172,6 +172,8 @@ interface SelectedMenuItem {
       background: var(--accent);
       color: var(--accent-ink);
       border-color: var(--accent);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
     }
     .td-add__grid {
       display: grid;
@@ -185,8 +187,13 @@ interface SelectedMenuItem {
       grid-template-rows: 90px auto;
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-      background: var(--card-2);
+      background: var(--card);
+      box-shadow: var(--shadow-sm);
       overflow: hidden;
+    }
+    .td-add__card:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow);
     }
     .td-add__image {
       width: 100%;
@@ -210,11 +217,13 @@ interface SelectedMenuItem {
       font-size: var(--fs-sm);
     }
     .td-add__price {
-      color: var(--ink);
-      font-weight: 600;
+      color: var(--brand);
+      font-size: var(--fs-lg);
+      font-weight: 700;
     }
     .td-add__empty {
       grid-column: 1 / -1;
+      padding: var(--pad) 0;
       text-align: center;
     }
     .td-add__footer {

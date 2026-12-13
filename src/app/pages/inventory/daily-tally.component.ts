@@ -165,9 +165,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       margin-bottom: 8px;
     }
     .tally-back a {
-      color: var(--accent);
+      color: var(--accent-text);
       font-size: var(--fs-md);
-      font-weight: 600;
+      font-weight: 700;
       text-decoration: none;
     }
     .tally-back a:hover {
@@ -180,11 +180,24 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       display: grid;
       gap: 10px;
     }
+    section.card:not(.tally-loading) {
+      overflow: hidden;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
     .tally-summary {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: var(--gap);
       margin-bottom: 16px;
+    }
+    .tally-summary .kpi {
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+    }
+    .tally-summary .kpi--2 .kpi__value,
+    .tally-summary .kpi--3 .kpi__value {
+      color: var(--accent-text);
     }
     .table-scroll {
       overflow-x: auto;
@@ -193,6 +206,15 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       width: 100%;
       border-collapse: collapse;
       font-size: var(--fs-md);
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      box-shadow: inset 0 -1px 0 var(--line);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: var(--fs-2xs);
     }
     th,
     td {
@@ -203,6 +225,19 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     th {
       color: var(--muted);
       font-weight: 600;
+    }
+    tbody tr:hover td {
+      background: var(--card-2);
+    }
+    td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 640px) {
+      .tally-date {
+        width: 100%;
+      }
     }
   `,
 })

@@ -53,11 +53,12 @@ export interface TabChoiceDialogData {
     }
     .td-choice__select {
       width: 100%;
-      height: 40px;
+      height: 42px;
+      margin-bottom: var(--gap);
       padding: 0 12px;
       border: 1px solid var(--line-2);
-      border-radius: var(--r-sm);
-      background: var(--sheet);
+      border-radius: var(--r-md);
+      background: var(--well);
       color: var(--ink);
       font: inherit;
     }

@@ -51,8 +51,9 @@ const MIN_PASSWORD_LENGTH = 8;
       height: 0;
       overflow: hidden;
       border-radius: var(--r-md);
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       background: var(--well);
+      border: 1px solid var(--line);
     }
     .demo-frame iframe {
       position: absolute;
@@ -60,10 +61,12 @@ const MIN_PASSWORD_LENGTH = 8;
       width: 100%;
       height: 100%;
       border: 0;
+      border-radius: var(--r-md);
     }
     .demo-copy {
       margin: 0;
       font-size: var(--fs-md);
+      line-height: 1.5;
       color: var(--muted);
     }
   `,
@@ -198,33 +201,35 @@ export class RegisterDemoDialogComponent {
   `,
   styles: `
     .reg {
-      --login-accent: #a58a19;
-      --login-accent-ink: #ffffff;
-      --login-accent-soft: #a58a191f;
+      --login-accent: var(--brand);
+      --login-accent-ink: var(--brand-ink);
+      --login-accent-soft: var(--brand-soft);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 22px;
-      padding: 24px 20px 16px;
+      gap: 24px;
+      padding: 32px 20px 20px;
       background:
-        radial-gradient(1200px 620px at 50% -10%, rgba(255, 255, 255, 0.28), transparent 60%),
-        linear-gradient(
-          180deg,
-          color-mix(in oklab, var(--bg) 86%, white),
-          color-mix(in oklab, var(--bg) 70%, black)
-        );
+        radial-gradient(
+          120% 80% at 50% -10%,
+          color-mix(in oklab, var(--brand) 9%, transparent),
+          transparent 62%
+        ),
+        var(--bg);
     }
     .reg-card {
       width: min(440px, 100%);
       display: grid;
       gap: 18px;
-      padding: 32px 28px;
+      padding: 36px 32px;
       border-radius: var(--r-lg);
       background: var(--card);
       border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      box-shadow:
+        inset 0 3px 0 var(--brand),
+        var(--shadow-lg);
     }
     .reg-head {
       display: grid;
@@ -234,16 +239,18 @@ export class RegisterDemoDialogComponent {
       margin-bottom: 6px;
     }
     .reg-logo {
-      height: 128px;
+      height: 112px;
       width: auto;
       max-width: 100%;
       object-fit: contain;
+      margin-bottom: 8px;
     }
     .reg-head h1 {
       margin: 6px 0 0;
-      font-size: var(--fs-3xl);
+      font-size: clamp(var(--fs-3xl), 5vw, var(--fs-4xl));
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
       color: var(--ink);
     }
     .reg-head p,
@@ -254,6 +261,7 @@ export class RegisterDemoDialogComponent {
     .reg-step h2 {
       font-size: var(--fs-xl);
       font-weight: 700;
+      color: var(--ink);
     }
     .reg-progress {
       height: 6px;
@@ -264,6 +272,7 @@ export class RegisterDemoDialogComponent {
     .reg-progress span {
       display: block;
       height: 100%;
+      border-radius: inherit;
       background: var(--login-accent);
       transition: width 0.35s var(--ease);
     }
@@ -276,36 +285,42 @@ export class RegisterDemoDialogComponent {
     }
     .reveal {
       position: absolute;
-      right: 10px;
+      right: 12px;
       top: 50%;
       transform: translateY(-50%);
       border: 0;
       background: none;
-      color: var(--muted);
+      color: var(--brand-deep);
       cursor: pointer;
       padding: 4px;
       display: grid;
       place-items: center;
+      opacity: 0.75;
+    }
+    .reveal:hover {
+      opacity: 1;
     }
     .demo-btn {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 12px 14px;
-      border: 1px solid var(--line-2);
+      border: 1px solid var(--line);
       border-radius: var(--r-sm);
-      background: var(--sheet);
+      background: var(--card-2);
       color: var(--ink);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+      transition: background var(--ease) 0.18s;
     }
     .demo-btn:hover {
       background: var(--login-accent-soft);
+      border-color: var(--brand);
     }
     .demo-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
     }
     .reg-actions {
       display: flex;
@@ -316,9 +331,18 @@ export class RegisterDemoDialogComponent {
       width: 100%;
       background: var(--login-accent) !important;
       color: var(--login-accent-ink) !important;
+      border-color: var(--login-accent) !important;
       height: 48px;
-      border-radius: 999px !important;
+      border-radius: var(--r-full) !important;
       font-size: var(--fs-lg);
+      box-shadow: 0 8px 18px -10px var(--brand) !important;
+      transition:
+        background var(--ease) 0.18s,
+        transform var(--ease) 0.18s;
+    }
+    app-ui-button:hover:not([disabled]) {
+      background: var(--brand-deep) !important;
+      transform: translateY(-1px);
     }
     .reg-actions app-ui-button {
       width: auto;
@@ -327,8 +351,14 @@ export class RegisterDemoDialogComponent {
       width: 100%;
     }
     .reg-actions app-ui-button[variant='secondary'] {
-      background: var(--card-2) !important;
+      background: var(--card) !important;
       color: var(--ink) !important;
+      border-color: var(--line-2) !important;
+      box-shadow: none !important;
+    }
+    .reg-actions app-ui-button[variant='secondary']:hover {
+      background: var(--card-2) !important;
+      transform: none;
     }
     app-ui-button[disabled] {
       opacity: 0.6;
@@ -339,8 +369,13 @@ export class RegisterDemoDialogComponent {
       font-size: var(--fs-md);
     }
     .reg-login a {
-      color: var(--login-accent);
+      color: var(--brand-deep);
       font-weight: 600;
+      border-bottom: 1px solid var(--brand-soft);
+    }
+    .reg-login a:hover {
+      color: var(--brand);
+      border-bottom-color: var(--brand);
     }
     .reg-foot {
       display: flex;
@@ -372,6 +407,31 @@ export class RegisterDemoDialogComponent {
       }
       50% {
         opacity: 1;
+      }
+    }
+    @media (max-width: 480px) {
+      .reg {
+        padding: 20px 14px 16px;
+        gap: 18px;
+      }
+      .reg-card {
+        padding: 28px 20px;
+        gap: 16px;
+      }
+      .reg-logo {
+        height: 88px;
+      }
+      .reg-foot {
+        font-size: var(--fs-2xs);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot {
+        animation: none;
+      }
+      app-ui-button,
+      .demo-btn {
+        transition: none;
       }
     }
   `,

@@ -142,22 +142,25 @@ export interface RiderEditDialogData {
   styles: `
     .rider-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(440px, 84vw);
     }
     .rider-sub {
       margin: 0;
-      font-size: var(--fs-sm);
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--well);
       color: var(--muted);
+      font-size: var(--fs-sm);
     }
     .rider-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 12px;
     }
     .rider-error {
       margin: 0;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
@@ -168,6 +171,8 @@ export interface RiderEditDialogData {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
     @media (max-width: 520px) {
       .rider-row {
@@ -292,12 +297,12 @@ export class RiderCreateDialogComponent {
   styles: `
     .rider-form {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       min-width: min(380px, 84vw);
     }
     .rider-error {
       margin: 0;
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       background: var(--bad-soft);
       color: var(--bad);
@@ -308,6 +313,8 @@ export class RiderCreateDialogComponent {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
     }
   `,
 })
@@ -489,7 +496,7 @@ export class RiderEditDialogComponent {
   styles: `
     .rider-search {
       max-width: 380px;
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .riders-grid {
       display: grid;
@@ -498,8 +505,14 @@ export class RiderEditDialogComponent {
     }
     .rider-card {
       display: grid;
-      gap: 12px;
+      gap: 14px;
       align-content: start;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+    }
+    .rider-card:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-2px);
     }
     .rider-card--inactive {
       opacity: 0.7;
@@ -508,6 +521,14 @@ export class RiderEditDialogComponent {
       display: flex;
       align-items: center;
       gap: 12px;
+    }
+    .rider-card__top .av {
+      width: 46px;
+      height: 46px;
+      font-size: var(--fs-lg);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--line);
     }
     .rider-card__meta {
       flex: 1;
@@ -543,9 +564,14 @@ export class RiderEditDialogComponent {
     .rider-card__details {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 8px;
       font-size: var(--fs-sm);
       color: var(--muted);
+    }
+    .rider-card__details span {
+      padding: 4px 10px;
+      border-radius: var(--r-full);
+      background: var(--well);
     }
     .rider-card__foot {
       display: flex;
@@ -553,7 +579,7 @@ export class RiderEditDialogComponent {
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      padding-top: 10px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
     }
     .rider-card__actions {

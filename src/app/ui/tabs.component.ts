@@ -65,10 +65,14 @@ export interface UiTabItem {
       background: transparent;
       border: 0;
       cursor: pointer;
+      transition: color var(--ease) 0.18s;
+    }
+    .ui-tabs__tab:hover {
+      color: var(--ink);
     }
     .ui-tabs__tab[aria-current='page'],
     .ui-tabs__tab[aria-selected='true'] {
-      color: var(--ink);
+      color: var(--accent-text);
     }
     .ui-tabs__tab:focus-visible {
       outline: 2px solid var(--accent);

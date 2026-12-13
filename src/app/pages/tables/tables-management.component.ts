@@ -403,18 +403,31 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
     }
   `,
   styles: `
+    .phead h1 {
+      color: var(--ink);
+    }
+    .phead p {
+      color: var(--muted);
+    }
     .tbl-eff {
       display: grid;
       gap: 2px;
-      padding: 6px 12px;
+      padding: 8px 14px;
+      border-radius: var(--r-md);
       font-size: var(--fs-sm);
+      text-align: center;
+    }
+    .tbl-eff strong {
+      color: var(--accent);
+      font-size: var(--fs-lg);
     }
     .tbl-filters {
-      margin-bottom: 16px;
+      margin-bottom: var(--gap);
     }
     .chip[aria-pressed='true'] {
       background: var(--accent);
       color: var(--accent-ink);
+      box-shadow: var(--shadow-sm);
     }
     .tbl-loading {
       display: grid;
@@ -455,12 +468,17 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
       gap: 8px;
     }
     .summary-chip {
-      padding: 8px 10px;
-      border-radius: var(--r-sm);
-      background: var(--well);
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--card-2);
       display: grid;
       gap: 2px;
       font-size: var(--fs-sm);
+    }
+    .summary-chip strong {
+      color: var(--ink);
+      font-size: var(--fs-lg);
     }
     .activity-list {
       display: grid;
@@ -472,13 +490,17 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 10px;
+      padding: 10px 12px;
       border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      background: var(--well);
+      border-radius: var(--r-md);
+      background: var(--card-2);
       color: var(--ink);
       text-align: left;
       cursor: pointer;
+    }
+    .activity-row:hover {
+      border-color: var(--line-2);
+      box-shadow: var(--shadow-sm);
     }
     .activity-row div {
       display: grid;
@@ -486,16 +508,20 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
     }
     .tables-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
       gap: var(--gap);
     }
     .table-card {
       display: grid;
-      gap: 10px;
+      gap: 12px;
+      padding: var(--pad);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-sm);
       cursor: pointer;
     }
     .table-card:hover {
       border-color: var(--line-2);
+      box-shadow: var(--shadow);
     }
     .table-card__head {
       display: flex;
@@ -505,7 +531,9 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
     }
     .table-num {
       font-size: var(--fs-2xl);
+      font-weight: 700;
       line-height: 1;
+      color: var(--ink);
     }
     .table-badges {
       display: flex;
