@@ -47,8 +47,15 @@ import { SettingsFormService } from './settings-form.service';
             >Copy</app-ui-button
           >
         </div>
+        <div class="set-inline">
+          <span class="set-code-label">Waiter App URL</span>
+          <app-ui-input id="set-waiter-url" [value]="WAITER_URL" readonly />
+          <app-ui-button variant="secondary" size="sm" icon="card" (click)="copyWaiterUrl()"
+            >Copy</app-ui-button
+          >
+        </div>
         <app-ui-alert tone="info" compact
-          >Share this code with your staff so they can log in to the waiter app.</app-ui-alert
+          >Share the code and this URL with your staff so they can log in to the waiter app.</app-ui-alert
         >
       </div>
 
@@ -283,7 +290,7 @@ import { SettingsFormService } from './settings-form.service';
       box-shadow: var(--shadow-sm);
     }
     .set-card--code {
-      background: var(--brand-soft);
+      background: var(--card);
       border-color: var(--brand);
     }
     .set-card__head {
@@ -376,6 +383,10 @@ import { SettingsFormService } from './settings-form.service';
   `,
 })
 export class SettingsBranchSetupComponent {
+  /** Public login URL for the ServeIQ waiter app, shared with staff. */
+  readonly WAITER_URL =
+    'https://serve-iq-waiter-git-pw-1d3421-charlesgift231-gmailcoms-projects.vercel.app/login';
+
   readonly kds = inject(SettingsFormService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
@@ -431,6 +442,10 @@ export class SettingsBranchSetupComponent {
 
   copyCode(): void {
     void navigator.clipboard?.writeText(this.branch()?.businessCode ?? '');
+  }
+
+  copyWaiterUrl(): void {
+    void navigator.clipboard?.writeText(this.WAITER_URL);
   }
 
   saveProfile(): void {

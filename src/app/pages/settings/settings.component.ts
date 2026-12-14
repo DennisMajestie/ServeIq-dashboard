@@ -74,11 +74,6 @@ import { SettingsVerificationComponent } from './settings-verification.component
       align-content: start;
       gap: var(--gap);
       min-height: 320px;
-      padding: var(--pad);
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--r-lg);
-      box-shadow: var(--shadow-sm);
     }
   `,
 })

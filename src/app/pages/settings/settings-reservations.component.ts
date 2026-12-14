@@ -2,40 +2,72 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Branch } from '@ombria/shared';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
+import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
 import { UiSwitchComponent } from '../../ui/switch.component';
 import { SettingsFormService } from './settings-form.service';
 
 @Component({
   selector: 'app-settings-reservations',
-  imports: [UiButtonComponent, UiFormFieldComponent, UiInputComponent, UiSwitchComponent],
+  imports: [
+    UiButtonComponent,
+    UiFormFieldComponent,
+    UiIconComponent,
+    UiInputComponent,
+    UiSwitchComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="set-section">
-      <h2>Reservations</h2>
       <div class="set-card">
-        <app-ui-form-field label="Enabled">
+        <header class="set-card__head">
+          <span class="set-card__icon"><app-ui-icon name="calendar" [size]="20" /></span>
+          <div class="set-card__title">
+            <h2>Table Reservations</h2>
+            <p>
+              Let customers book tables online on the public menu and manage bookings from the
+              Reservations page. Customers only see times with free tables.
+            </p>
+          </div>
+        </header>
+
+        <div class="set-toggle-row">
           <app-ui-switch
             label="Reservations enabled"
             [checked]="enabled()"
             (checkedChange)="enabled.set($event)"
           />
-        </app-ui-form-field>
-        <app-ui-form-field label="Allow online">
-          <app-ui-switch
-            label="Allow online"
-            [checked]="allowOnline()"
-            (checkedChange)="allowOnline.set($event)"
-          />
-        </app-ui-form-field>
-        <app-ui-form-field label="Auto confirm">
-          <app-ui-switch
-            label="Auto confirm"
-            [checked]="autoConfirm()"
-            (checkedChange)="autoConfirm.set($event)"
-          />
-        </app-ui-form-field>
-        <div class="set-grid">
+          <span class="set-toggle-state" [class.is-on]="enabled()">
+            {{ enabled() ? 'Reservations enabled' : 'Reservations disabled' }}
+          </span>
+        </div>
+
+        <div class="set-grid set-grid--2">
+          <div class="set-toggle-card">
+            <div class="set-toggle-card__text">
+              <strong>Allow online booking</strong>
+              <p>Show the Book a Table option on the public menu.</p>
+            </div>
+            <app-ui-switch
+              label="Allow online booking"
+              [checked]="allowOnline()"
+              (checkedChange)="allowOnline.set($event)"
+            />
+          </div>
+          <div class="set-toggle-card">
+            <div class="set-toggle-card__text">
+              <strong>Auto-confirm bookings</strong>
+              <p>Confirm bookings instantly instead of leaving them pending.</p>
+            </div>
+            <app-ui-switch
+              label="Auto-confirm bookings"
+              [checked]="autoConfirm()"
+              (checkedChange)="autoConfirm.set($event)"
+            />
+          </div>
+        </div>
+
+        <div class="set-grid set-grid--2">
           <app-ui-form-field label="Opening time" for="res-open">
             <app-ui-input
               id="res-open"
@@ -52,51 +84,59 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="closing.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Max party size" for="res-party">
+        </div>
+
+        <div class="set-grid set-grid--2">
+          <app-ui-form-field label="Max party size" for="res-party" hint="Largest party a customer can book for online.">
             <app-ui-input
               id="res-party"
               type="number"
               min="1"
               max="50"
+              placeholder="e.g. 12"
               [value]="party()"
               (valueChange)="party.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Advance days" for="res-advance">
+          <app-ui-form-field label="Advance booking days" for="res-advance" hint="How far ahead customers can book. E.g. 30.">
             <app-ui-input
               id="res-advance"
               type="number"
               min="1"
               max="90"
+              placeholder="e.g. 30"
               [value]="advance()"
               (valueChange)="advance.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Duration (minutes)" for="res-duration">
+          <app-ui-form-field label="Default duration (minutes)" for="res-duration" hint="How long a booking reserves a table for.">
             <app-ui-input
               id="res-duration"
               type="number"
               min="15"
               step="15"
+              placeholder="e.g. 90"
               [value]="duration()"
               (valueChange)="duration.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Slot interval (minutes)" for="res-slot">
+          <app-ui-form-field label="Slot interval (minutes)" for="res-slot" hint="Time between bookable slots on the menu.">
             <app-ui-input
               id="res-slot"
               type="number"
               min="5"
               step="5"
+              placeholder="e.g. 30"
               [value]="slot()"
               (valueChange)="slot.set($event)"
             />
           </app-ui-form-field>
         </div>
-        <app-ui-button [disabled]="settings.saving()" [loading]="settings.saving()" (click)="save()"
-          >Save Reservation Settings</app-ui-button
-        >
       </div>
+
+      <app-ui-button [disabled]="settings.saving()" [loading]="settings.saving()" (click)="save()">
+        Save Reservation Settings
+      </app-ui-button>
     </div>
   `,
   styles: `
@@ -106,26 +146,84 @@ import { SettingsFormService } from './settings-form.service';
     }
     .set-card {
       display: grid;
-      gap: 16px;
-      padding: 20px;
+      gap: 20px;
+      padding: 24px;
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
       box-shadow: var(--shadow-sm);
     }
-    h2 {
+    .set-card__head {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .set-card__icon {
+      flex: 0 0 auto;
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--r-md);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .set-card__title h2 {
       margin: 0;
-      font-size: var(--fs-2xl);
+      font-size: var(--fs-xl);
       font-weight: 700;
       color: var(--ink);
       letter-spacing: -0.02em;
     }
+    .set-card__title p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: var(--fs-sm);
+      line-height: 1.5;
+      max-width: 640px;
+    }
+    .set-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .set-toggle-state {
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .set-toggle-state.is-on {
+      color: var(--accent-text);
+    }
     .set-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
+    }
+    .set-grid--2 {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+    .set-toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px;
+      background: var(--well);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+    }
+    .set-toggle-card__text strong {
+      display: block;
+      font-size: var(--fs-md);
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .set-toggle-card__text p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      line-height: 1.4;
     }
   `,
 })

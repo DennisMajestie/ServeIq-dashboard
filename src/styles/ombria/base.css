@@ -72,6 +72,9 @@
   --glass-rim: var(--serveiq-border);
   --glass-top: var(--serveiq-white);
   --glass-edge: rgba(17, 17, 17, 0.05);
+  /* Frosted-pane surface: translucent card tint so the ambient wash shows through. */
+  --frost-bg: color-mix(in srgb, var(--card) 60%, transparent);
+  --frost-blur: blur(26px) saturate(190%);
   --accent: var(--serveiq-gold);
   --accent-from: #c6a71f;
   --accent-to: var(--serveiq-gold-deep);
@@ -199,13 +202,30 @@ html {
   background: var(--bg);
 }
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(42% 36% at 6% 0%, rgba(179, 148, 19, 0.44), transparent 62%),
+    radial-gradient(38% 34% at 98% 4%, rgba(214, 176, 28, 0.36), transparent 60%),
+    radial-gradient(30% 26% at 60% 40%, rgba(232, 205, 90, 0.22), transparent 64%),
+    radial-gradient(46% 42% at 82% 92%, rgba(179, 148, 19, 0.3), transparent 62%),
+    radial-gradient(58% 50% at 20% 98%, rgba(232, 205, 90, 0.34), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font: 500 var(--fs-base)/1.45 var(--font);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   margin: 0;
   overflow-x: hidden;
+}
+[data-theme='dark'] body {
+  background:
+    radial-gradient(42% 36% at 6% 0%, rgba(179, 148, 19, 0.5), transparent 62%),
+    radial-gradient(38% 34% at 98% 4%, rgba(214, 176, 28, 0.42), transparent 60%),
+    radial-gradient(30% 26% at 60% 40%, rgba(232, 205, 90, 0.18), transparent 64%),
+    radial-gradient(46% 42% at 82% 92%, rgba(179, 148, 19, 0.34), transparent 62%),
+    radial-gradient(58% 50% at 20% 98%, rgba(150, 123, 12, 0.4), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
 }
 button,
 input,
@@ -3838,9 +3858,14 @@ html.is-record:not(.is-started) .app {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 120' preserveAspectRatio='none'%3E%3Cpath d='M0 22C55 22 78 62 140 62 185 62 215 40 250 40L250 120 0 120Z' fill='%23efe6c6'/%3E%3Cpath d='M0 40C60 40 84 84 148 84 190 84 220 62 250 62L250 120 0 120Z' fill='%23b39413'/%3E%3C/svg%3E")
       bottom left / 100% 120px no-repeat,
-    var(--card);
+    var(--frost-bg);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--shadow-lg);
   scrollbar-width: none;
   border-radius: 24px;
   flex-direction: column;
@@ -3857,7 +3882,11 @@ html.is-record:not(.is-started) .app {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 120' preserveAspectRatio='none'%3E%3Cpath d='M0 22C55 22 78 62 140 62 185 62 215 40 250 40L250 120 0 120Z' fill='%233a3524'/%3E%3Cpath d='M0 40C60 40 84 84 148 84 190 84 220 62 250 62L250 120 0 120Z' fill='%23b39413'/%3E%3C/svg%3E")
       bottom left / 100% 120px no-repeat,
-    var(--card);
+    color-mix(in srgb, var(--card) 54%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--shadow-lg);
 }
 .side::-webkit-scrollbar {
   display: none;
@@ -4134,14 +4163,19 @@ html.is-record:not(.is-started) .app {
 .top__bar {
   background: linear-gradient(
     90deg,
-    var(--bg) 0%,
-    var(--bg) 26%,
-    #f1e6bb 62%,
-    #ddc13f 84%,
-    #c9a91f 100%
+    color-mix(in srgb, var(--bg) 86%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 74%, transparent) 28%,
+    rgba(241, 230, 187, 0.7) 62%,
+    rgba(221, 193, 63, 0.82) 84%,
+    rgba(201, 169, 31, 0.9) 100%
   );
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--shadow-lg);
   border-radius: 22px;
   align-items: center;
   gap: 12px;
@@ -4152,11 +4186,21 @@ html.is-record:not(.is-started) .app {
 [data-theme='dark'] .top__bar {
   background: linear-gradient(
     90deg,
-    var(--card) 0%,
-    var(--card) 40%,
-    rgba(179, 148, 19, 0.3) 78%,
+    color-mix(in srgb, var(--card) 74%, transparent) 0%,
+    color-mix(in srgb, var(--card) 62%, transparent) 40%,
+    rgba(179, 148, 19, 0.32) 78%,
     rgba(179, 148, 19, 0.52) 100%
   );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--shadow-lg);
+}
+[data-theme='dark'] .main {
+  border-color: var(--glass-rim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    var(--shadow-lg);
 }
 .top__title {
   display: none;
@@ -4249,7 +4293,13 @@ html.is-record:not(.is-started) .app {
   box-shadow: 0 0 0 2px var(--glass-rim);
 }
 .main {
-  background: linear-gradient(140deg, var(--glass-hi), transparent 38%), var(--sheet);
+  background: linear-gradient(140deg, var(--glass-hi), transparent 38%), var(--frost-bg);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+  border: 1px solid var(--glass-rim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    var(--shadow-lg);
   border-radius: 34px;
   min-width: 0;
   min-height: calc(100dvh - 130px);
@@ -4783,9 +4833,11 @@ html.is-record:not(.is-started) .app {
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   :root {
     --panel: #f2f2f2;
+    --frost-bg: var(--card);
   }
   [data-theme='dark'] {
     --panel: #3c3c3c;
+    --frost-bg: var(--card);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -4793,11 +4845,13 @@ html.is-record:not(.is-started) .app {
     --sheet: #e2e2e2;
     --card: #ededed;
     --panel: #f2f2f2;
+    --frost-bg: var(--card);
   }
   [data-theme='dark'] {
     --sheet: #3a3a3a;
     --card: #464646;
     --panel: #424242;
+    --frost-bg: var(--card);
   }
 }
 .dgrid {
