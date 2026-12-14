@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { BranchesApiService, ENVIRONMENT_CONFIG } from '@ombria/shared';
+import { BranchesApiService, ENVIRONMENT_CONFIG, showApiErrorToast } from '@ombria/shared';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
 
@@ -20,6 +20,8 @@ import { UiDialogComponent } from '../../ui/dialog.component';
       <p class="muted">{{ url }}</p>
       @if (qrUrl()) {
         <img class="set-qr" [src]="qrUrl()" alt="Public menu QR code" />
+      } @else if (error()) {
+        <p role="alert">{{ error() }}</p>
       } @else {
         <p class="muted">Generating QR code...</p>
       }
@@ -51,6 +53,7 @@ export class QrDialogComponent implements OnInit, OnDestroy {
   private readonly env = inject(ENVIRONMENT_CONFIG);
   readonly url = `${this.env.publicMenuBaseUrl}/public/menu/${this.data.branchId}`;
   readonly qrUrl = signal('');
+  readonly error = signal('');
   private objectUrl = '';
 
   ngOnInit(): void {
@@ -59,7 +62,8 @@ export class QrDialogComponent implements OnInit, OnDestroy {
         this.objectUrl = URL.createObjectURL(blob);
         this.qrUrl.set(this.objectUrl);
       },
-      error: () => this.qrUrl.set(''),
+      error: (err: unknown) =>
+        this.error.set(showApiErrorToast(err, 'Could not make the QR code.')),
     });
   }
 

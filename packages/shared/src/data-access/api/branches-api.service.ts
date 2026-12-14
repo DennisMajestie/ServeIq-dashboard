@@ -132,6 +132,12 @@ export class BranchesApiService extends BaseApiService {
     return this.http.post(url, {}, { responseType: 'blob' });
   }
 
+  /** Generate the QR code PNG for one table; the guest menu opens already knowing the table. */
+  generateTableQrCode(id: string, tableId: string): Observable<Blob> {
+    const url = `${this.apiUrl}${buildUrl(API_CONFIG.endpoints.branches.generateTableQr, { id, tableId })}`;
+    return this.http.post(url, {}, { responseType: 'blob' });
+  }
+
   /** Branch.settings is a free-form JSON blob stored in snake_case (payment
    *  providers, webhook secrets, delivery, reservations, feature flags…). The
    *  generic snakeToCamel response transform rewrites those nested keys, which

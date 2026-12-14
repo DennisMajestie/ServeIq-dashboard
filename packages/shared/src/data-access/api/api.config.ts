@@ -34,6 +34,9 @@ export const API_CONFIG = {
       get: '/api/v1/businesses/me',
       update: '/api/v1/businesses/me',
     },
+    rewards: {
+      summary: '/api/v1/rewards/summary',
+    },
     // Branches
     branches: {
       list: '/api/v1/branches',
@@ -44,6 +47,7 @@ export const API_CONFIG = {
       stats: '/api/v1/branches/dashboard/stats',
       businessKpis: '/api/v1/branches/business/kpis',
       generateQr: '/api/v1/branches/:id/generate-qr',
+      generateTableQr: '/api/v1/branches/:id/tables/:tableId/generate-qr',
       paymentProviders: '/api/v1/branches/payment-providers',
       featureFlags: '/api/v1/branches/:id/feature-flags',
     },

@@ -34,6 +34,7 @@ import { UiFormFieldComponent } from '../../ui/form-field.component';
 import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
+import { TableQrDialogComponent } from './table-qr-dialog.component';
 
 export interface TableDialogData {
   readonly table: Table | null;
@@ -215,6 +216,11 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
           <span class="muted">Total Efficiency</span>
           <strong class="num">{{ totalEfficiency() }}%</strong>
         </div>
+        @if (tables().length) {
+          <app-ui-button variant="secondary" icon="grid" (click)="showQrCodes(tables())"
+            >QR Codes</app-ui-button
+          >
+        }
         <app-ui-button (click)="addNewTable()">
           <app-ui-icon name="plus" [size]="16" />
           Add Table
@@ -384,6 +390,14 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
                   (click)="$event.stopPropagation(); updateTableStatus(table, 'reserved')"
                 >
                   <app-ui-icon name="clock" [size]="14" />
+                </app-ui-button>
+                <app-ui-button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Show table QR code"
+                  (click)="$event.stopPropagation(); showQrCodes([table])"
+                >
+                  <app-ui-icon name="grid" [size]="14" />
                 </app-ui-button>
                 <app-ui-button
                   variant="danger"
@@ -793,6 +807,10 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
       return;
     }
     this.editTable(table);
+  }
+
+  showQrCodes(tables: readonly Table[]): void {
+    this.dialogs.open(TableQrDialogComponent, { tables });
   }
 
   addNewTable(): void {

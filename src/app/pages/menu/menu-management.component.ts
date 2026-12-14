@@ -32,6 +32,7 @@ import { UiInputComponent } from '../../ui/input.component';
 import { MoneyComponent } from '../../ui/money.component';
 import { UiOption, UiSelectComponent } from '../../ui/select.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
+import { UiTextareaComponent } from '../../ui/textarea.component';
 
 export interface MenuPromptData {
   readonly title: string;
@@ -101,7 +102,12 @@ export class MenuPromptDialogComponent {
 export interface MenuItemDialogData {
   readonly categories: readonly string[];
   readonly units: readonly string[];
+  /** Set to edit an existing item; omitted to add a new one. */
+  readonly item?: MenuItem;
 }
+
+/** Matches the limit the backend enforces. */
+const MAX_DESCRIPTION = 500;
 
 @Component({
   selector: 'app-menu-item-dialog',
@@ -112,10 +118,11 @@ export interface MenuItemDialogData {
     UiFormFieldComponent,
     UiInputComponent,
     UiSelectComponent,
+    UiTextareaComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Add New Menu Item">
+    <app-ui-dialog [title]="isEdit ? 'Edit Menu Item' : 'Add New Menu Item'">
       <form class="menu-form" (submit)="submit($event)" novalidate>
         @if (error()) {
           <p class="menu-error" role="alert">{{ error() }}</p>
@@ -127,6 +134,17 @@ export interface MenuItemDialogData {
             [disabled]="submitting()"
             (valueChange)="name.set($event)"
           />
+        </app-ui-form-field>
+        <app-ui-form-field label="Description" for="menu-description">
+          <app-ui-textarea
+            id="menu-description"
+            [rows]="3"
+            placeholder="What's in it, how spicy it is, any allergens"
+            [value]="description()"
+            [disabled]="submitting()"
+            (valueChange)="description.set($event)"
+          />
+          <small class="muted">Guests see this on your public menu.</small>
         </app-ui-form-field>
         <app-ui-form-field label="Category" for="menu-category" [required]="true">
           <app-ui-select
@@ -179,7 +197,7 @@ export interface MenuItemDialogData {
             [loading]="submitting()"
             (click)="submit($event)"
           >
-            {{ submitting() ? 'Saving...' : 'Add Item' }}
+            {{ submitting() ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Item' }}
           </app-ui-button>
         </div>
       </form>
@@ -231,11 +249,14 @@ export class MenuItemDialogComponent {
 
   readonly categories = signal<readonly string[]>(this.data.categories);
   readonly units = signal<readonly string[]>(this.data.units);
-  readonly name = signal('');
-  readonly category = signal('');
-  readonly price = signal('');
-  readonly unit = signal('');
-  readonly prepType = signal<'instant' | 'cook'>('instant');
+  private readonly item = this.data.item;
+  readonly isEdit = !!this.item;
+  readonly name = signal(this.item?.name ?? '');
+  readonly description = signal(this.item?.description ?? '');
+  readonly category = signal(this.item?.category ?? '');
+  readonly price = signal(this.item ? String(this.item.priceKobo / 100) : '');
+  readonly unit = signal(this.item?.unit ?? '');
+  readonly prepType = signal<'instant' | 'cook'>(this.item?.prepType ?? 'instant');
   readonly imageFile = signal<File | null>(null);
   readonly imageUrl = signal('');
   readonly error = signal('');
@@ -343,8 +364,17 @@ export class MenuItemDialogComponent {
       this.error.set('Enter a valid price.');
       return;
     }
+    const description = this.description().trim();
+    if (description.length > MAX_DESCRIPTION) {
+      this.error.set(`Keep the description under ${MAX_DESCRIPTION} characters.`);
+      return;
+    }
     this.submitting.set(true);
     this.error.set('');
+    if (this.item) {
+      this.saveChanges(this.item, naira, description);
+      return;
+    }
     const stored = localStorage.getItem('branchId') || '';
     const branch$: Observable<readonly { id: string }[]> = stored
       ? of([{ id: stored }])
@@ -366,6 +396,7 @@ export class MenuItemDialogComponent {
               const payload: CreateMenuItemRequest = {
                 branchId,
                 name: this.name().trim(),
+                ...(description ? { description } : {}),
                 category: this.category(),
                 priceKobo: Math.round(naira * 100),
                 unit: this.unit(),
@@ -385,6 +416,33 @@ export class MenuItemDialogComponent {
         },
         error: (err: unknown) => {
           this.error.set(showApiErrorToast(err, 'Could not add menu item'));
+        },
+      });
+  }
+
+  private saveChanges(item: MenuItem, naira: number, description: string): void {
+    this.uploadImage()
+      .pipe(
+        switchMap((imageUrl) =>
+          this.menuApi.updateItem(item.id, {
+            name: this.name().trim(),
+            description,
+            category: this.category(),
+            priceKobo: Math.round(naira * 100),
+            unit: this.unit(),
+            prepType: this.prepType(),
+            ...(imageUrl ? { imageUrl } : {}),
+          }),
+        ),
+        finalize(() => this.submitting.set(false)),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.toasts.toast('Menu item saved');
+          this.close({ ...item, ...updated });
+        },
+        error: (err: unknown) => {
+          this.error.set(showApiErrorToast(err, 'Could not save menu item'));
         },
       });
   }
@@ -514,6 +572,15 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
               </app-ui-button>
               <app-ui-button
+                icon="edit"
+                variant="secondary"
+                size="sm"
+                [attr.aria-label]="'Edit ' + item.name"
+                (click)="editItem(item)"
+              >
+                Edit
+              </app-ui-button>
+              <app-ui-button
                 icon="trash"
                 variant="danger"
                 size="sm"
@@ -560,6 +627,15 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
                 (click)="toggleAvailability(item)"
               >
                 {{ item.isAvailable ? 'Mark Unavailable' : 'Mark Available' }}
+              </app-ui-button>
+              <app-ui-button
+                icon="edit"
+                variant="secondary"
+                size="sm"
+                [attr.aria-label]="'Edit ' + item.name"
+                (click)="editItem(item)"
+              >
+                Edit
               </app-ui-button>
               <app-ui-button
                 icon="trash"
@@ -615,7 +691,9 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       cursor: pointer;
       font-size: var(--fs-md);
       font-weight: 600;
-      transition: background-color 0.18s var(--ease), color 0.18s var(--ease),
+      transition:
+        background-color 0.18s var(--ease),
+        color 0.18s var(--ease),
         border-color 0.18s var(--ease);
     }
     .menu-category:hover {
@@ -647,7 +725,9 @@ const DEFAULT_UNITS = ['Plate', 'Piece', 'Bottle', 'Cup'];
       overflow: hidden;
       border-radius: var(--r-lg);
       box-shadow: var(--shadow);
-      transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+      transition:
+        transform 0.18s var(--ease),
+        box-shadow 0.18s var(--ease);
     }
     .menu-card:hover {
       transform: translateY(-2px);
@@ -852,6 +932,22 @@ export class MenuManagementComponent implements OnInit {
 
   goTo(path: string): void {
     void this.router.navigateByUrl(path);
+  }
+
+  editItem(item: MenuItem): void {
+    const units = this.apiUnits().length ? this.apiUnits() : DEFAULT_UNITS;
+    this.dialogs
+      .open(MenuItemDialogComponent, {
+        item,
+        categories: this.categories().filter((c) => c !== 'All'),
+        // Keep the item's own unit selectable even if it is not on the list.
+        units: item.unit && !units.includes(item.unit) ? [...units, item.unit] : units,
+      })
+      .closed.subscribe((value) => {
+        const updated = value as MenuItem | undefined;
+        if (!updated) return;
+        this.items.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
+      });
   }
 
   openAddModal(): void {

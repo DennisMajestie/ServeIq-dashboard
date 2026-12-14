@@ -42,6 +42,14 @@ export interface Business {
   serviceChargePercent?: number;
   discountMinOrderAmount?: number;
   discountPercent?: number;
+  rewardsEnabled?: boolean;
+  rewardPayerPercent?: number;
+  /** 0 means no limit. */
+  rewardPayerMaxKobo?: number;
+  rewardWelcomePercent?: number;
+  /** 0 means no limit. */
+  rewardWelcomeMaxKobo?: number;
+  rewardValidDays?: number;
   timezone?: string;
   subscriptionPlan?: string;
   logoUrl?: string;
@@ -66,6 +74,8 @@ export interface MenuItem {
   id: string;
   branchId: string;
   name: string;
+  /** Shown to guests on the public menu. */
+  description?: string | null;
   category: string;
   priceKobo: number;
   price_kobo?: number;
@@ -581,6 +591,7 @@ export interface CreateBranchRequest {
 export interface CreateMenuItemRequest {
   branchId: string;
   name: string;
+  description?: string;
   category: string;
   priceKobo: number;
   unit?: string;

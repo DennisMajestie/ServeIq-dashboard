@@ -5,6 +5,7 @@ import { SettingsBrandingComponent } from './settings-branding.component';
 import { SettingsDeliveryComponent } from './settings-delivery.component';
 import { SettingsFormService } from './settings-form.service';
 import { SettingsReservationsComponent } from './settings-reservations.component';
+import { SettingsRewardsComponent } from './settings-rewards.component';
 import { SettingsSecurityComponent } from './settings-security.component';
 import { SettingsStaffComponent } from './settings-staff.component';
 import { SettingsVerificationComponent } from './settings-verification.component';
@@ -16,6 +17,7 @@ import { SettingsVerificationComponent } from './settings-verification.component
     SettingsBranchSetupComponent,
     SettingsDeliveryComponent,
     SettingsReservationsComponent,
+    SettingsRewardsComponent,
     SettingsBrandingComponent,
     SettingsStaffComponent,
     SettingsSecurityComponent,
@@ -40,6 +42,9 @@ import { SettingsVerificationComponent } from './settings-verification.component
         }
         @case ('reservations') {
           <app-settings-reservations />
+        }
+        @case ('rewards') {
+          <app-settings-rewards />
         }
         @case ('branding') {
           <app-settings-branding />
@@ -83,6 +88,7 @@ export class SettingsComponent implements OnInit {
     { id: 'branch-setup', label: 'Branch Setup' },
     { id: 'delivery', label: 'Delivery' },
     { id: 'reservations', label: 'Reservations' },
+    { id: 'rewards', label: 'Rewards' },
     { id: 'branding', label: 'Branding' },
     { id: 'staff', label: 'Staff' },
     { id: 'security', label: 'Security' },

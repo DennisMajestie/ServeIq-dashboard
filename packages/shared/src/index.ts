@@ -14,6 +14,7 @@ export * from './data-access/api/ads-api.service';
 export * from './data-access/api/ai-api.service';
 export * from './data-access/api/audit-api.service';
 export * from './data-access/api/bills-api.service';
+export * from './data-access/api/rewards-api.service';
 export * from './data-access/api/branches-api.service';
 export * from './data-access/api/business-api.service';
 export * from './data-access/api/customers-api.service';

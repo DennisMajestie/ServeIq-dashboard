@@ -79,12 +79,12 @@ describe('SettingsComponent', () => {
     return vi.spyOn(TestBed.inject(ToastService), 'toast').mockReturnValue(1);
   }
 
-  it('loads shared settings and renders all seven section tabs', () => {
+  it('loads shared settings and renders all eight section tabs', () => {
     stubApis();
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sections.length).toBe(7);
+    expect(fixture.componentInstance.sections.length).toBe(8);
     expect(fixture.componentInstance.settings.business()?.name).toBe('Demo');
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Branch Settings');

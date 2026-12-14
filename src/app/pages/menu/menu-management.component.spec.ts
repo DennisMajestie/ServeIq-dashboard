@@ -104,6 +104,21 @@ describe('MenuManagementComponent', () => {
     expect(fixture.componentInstance.menuItems()).toEqual([item]);
   });
 
+  it('edits an item and shows the saved values', () => {
+    stubApis();
+    const saved = { ...item, description: 'Smoky rice', priceKobo: 550050 };
+    const open = vi
+      .spyOn(TestBed.inject(DialogService), 'open')
+      .mockReturnValue({ closed: of(saved) } as any);
+    const fixture = TestBed.createComponent(MenuManagementComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.editItem(item);
+
+    expect(open).toHaveBeenCalledWith(MenuItemDialogComponent, expect.objectContaining({ item }));
+    expect(fixture.componentInstance.items()).toEqual([saved]);
+  });
+
   it('opens the item dialog without calling create immediately', () => {
     stubApis();
     const dialogs = TestBed.inject(DialogService);
@@ -295,6 +310,32 @@ describe('MenuItemDialogComponent', () => {
     pending.error({ status: 500 });
     expect(fixture.componentInstance.submitting()).toBe(false);
     expect(fixture.componentInstance.error()).toBe('Could not add menu item');
+  });
+
+  it('sends the description with a new item', () => {
+    localStorage.setItem('branchId', 'br-1');
+    const create = vi
+      .spyOn(TestBed.inject(MenuApiService), 'createItem')
+      .mockReturnValue(of(created));
+    const fixture = createFilledDialog();
+    fixture.componentInstance.description.set('  Cold hibiscus drink  ');
+
+    fixture.componentInstance.submit(new Event('submit'));
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'Cold hibiscus drink' }),
+    );
+  });
+
+  it('rejects a description over the limit before sending anything', () => {
+    const create = vi.spyOn(TestBed.inject(MenuApiService), 'createItem');
+    const fixture = createFilledDialog();
+    fixture.componentInstance.description.set('x'.repeat(501));
+
+    fixture.componentInstance.submit(new Event('submit'));
+
+    expect(create).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('500');
   });
 
   it('creates one category while one is in flight and surfaces the failure', () => {

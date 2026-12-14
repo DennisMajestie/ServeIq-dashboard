@@ -399,3 +399,13 @@ origin/main gained 13 commits (2026-12-08/09: UI passes, `1419e73` error surfaci
 - New `/menu/bulk-add` screen (`create_menu`, lazy): CSV template download, upload, editable preview with per-row validation and duplicate checks, new categories/units created once, items created three at a time through the existing `createItem` request (same contract as Add Item), per-row result and Retry Failed. Optional columns: prep type, cost price, track stock, stock quantity, reorder level, barcode, image link.
 - Photos: per-row picker, an `image_url` column, or a batch drop matched to dishes by file name (unmatched photos are assigned from a list). A failed upload saves the item without its photo and says so.
 - **Removed (user decision 2026-12-10):** the Menu page's quick CSV upload. It posted to `/api/v1/menu/import`, while the backend documents `/api/v1/menu-items/import`, so it most likely failed in production; it also accepted only five columns and did not show which rows failed. `MenuApiService.importCsv` is left in the shared package, unused.
+
+## Public menu production work (2026-12-14, new features, requested by the user)
+
+Needs the matching backend release to be live first.
+
+- **Settings, Rewards tab** (`settings-rewards.component.ts`): turn guest rewards on or off, set both discounts, their maximums and the number of days, through the existing `PATCH /businesses/me`. Shows totals from the new `GET /rewards/summary`. Limits are entered in major units and sent as kobo.
+- **Menu:** dish descriptions, plus an Edit action on each dish (there was none).
+- **Tables:** a QR code per table, with download and a print sheet (`table-qr-dialog.component.ts`).
+- **Settings QR dialog** shows an error instead of "Generating" forever. **Login** submits with Enter, and the support message gives a WhatsApp number.
+- Gates: lint pass, 414 tests pass, build 470.67 kB with no warnings.

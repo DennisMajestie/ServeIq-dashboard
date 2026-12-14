@@ -340,6 +340,8 @@ export class ForgotPasswordDialogComponent {
             />
           </div>
 
+          <!-- Lets Enter submit the form: browsers need a native submit button for that. -->
+          <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
           <app-ui-button type="submit" size="lg" [disabled]="isLoading()" [loading]="isLoading()">
             <span>{{ isLoading() ? 'Signing in...' : 'Sign In' }}</span>
           </app-ui-button>
@@ -608,7 +610,7 @@ export class LoginComponent {
 
   contactSupport(event: Event): void {
     event.preventDefault();
-    this.toasts.toast('Contact support at support@serveiq.com');
+    this.toasts.toast('Message support on WhatsApp: 0701 036 1332');
   }
 
   onSubmit(event: Event): void {
