@@ -409,3 +409,12 @@ Needs the matching backend release to be live first.
 - **Tables:** a QR code per table, with download and a print sheet (`table-qr-dialog.component.ts`).
 - **Settings QR dialog** shows an error instead of "Generating" forever. **Login** submits with Enter, and the support message gives a WhatsApp number.
 - Gates: lint pass, 414 tests pass, build 470.67 kB with no warnings.
+
+## Guest online payments (2026-12-14, new feature, requested by the user)
+
+Needs the matching backend release to be live first. This replaces the earlier rule against Paystack guest payments (owner's decision; Dennis still to agree).
+
+- **POS, Online Payments tab** (`online-payments.component.ts`): connect Paystack, Monnify or OPay for the chosen branch. Keys come back masked. Going live asks for confirmation. Shows the webhook address to copy.
+- **POS, needs attention** (`payment-attention.component.ts`): money that arrived but did not match its bill. Hidden when there is none.
+- Every request carries the chosen `branch_id`, and the backend checks that the business owns it.
+- Gates: lint pass, 422 tests pass, build 471.75 kB with no warnings.

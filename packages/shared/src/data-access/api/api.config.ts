@@ -37,6 +37,13 @@ export const API_CONFIG = {
     rewards: {
       summary: '/api/v1/rewards/summary',
     },
+    // Guests paying online
+    checkout: {
+      providers: '/api/v1/checkout/providers',
+      provider: '/api/v1/checkout/providers/:id',
+      attention: '/api/v1/checkout/attention',
+      resolve: '/api/v1/checkout/attention/:id/resolve',
+    },
     // Branches
     branches: {
       list: '/api/v1/branches',

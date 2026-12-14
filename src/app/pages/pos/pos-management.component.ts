@@ -28,6 +28,8 @@ import { UiInputComponent } from '../../ui/input.component';
 import { UiOption, UiSelectComponent } from '../../ui/select.component';
 import { UiSkeletonComponent } from '../../ui/skeleton.component';
 import { UiTabsComponent, UiTabItem } from '../../ui/tabs.component';
+import { OnlinePaymentsComponent } from './online-payments.component';
+import { PaymentAttentionComponent } from './payment-attention.component';
 
 export interface PosTerminalDialogData {
   readonly terminal: PosTerminal | null;
@@ -153,6 +155,8 @@ export class PosTerminalDialogComponent {
 @Component({
   selector: 'app-pos-management',
   imports: [
+    OnlinePaymentsComponent,
+    PaymentAttentionComponent,
     UiBadgeComponent,
     UiButtonComponent,
     UiCheckboxComponent,
@@ -178,6 +182,10 @@ export class PosTerminalDialogComponent {
           (valueChange)="setActiveBranch($event)"
         />
       </section>
+    }
+
+    @if (canSeeAttention() && activeBranchId()) {
+      <app-payment-attention [branchId]="activeBranchId()" />
     }
 
     <app-ui-tabs [items]="sections" [(active)]="activeSection" label="POS sections" />
@@ -248,6 +256,15 @@ export class PosTerminalDialogComponent {
                 }
               </tbody>
             </table>
+          }
+        }
+        @case ('online-payments') {
+          @if (!canEditPayments()) {
+            <p class="pos-readonly" role="note">
+              Only owners and managers can change payment settings.
+            </p>
+          } @else if (activeBranchId()) {
+            <app-online-payments [branchId]="activeBranchId()" />
           }
         }
         @case ('payment-webhooks') {
@@ -398,11 +415,16 @@ export class PosManagementComponent implements OnInit {
 
   /** Payment settings decide where customers send money: owners and managers only. */
   readonly canEditPayments = computed(() => this.permissions.isManagerOrOwner());
+  /** The same people the server lets see and settle them. */
+  readonly canSeeAttention = computed(
+    () => this.canEditPayments() || this.permissions.getRole() === 'supervisor',
+  );
   /** Account numbers as last loaded or saved, to confirm any change before saving. */
   private readonly savedAccounts = signal<Record<string, string>>({});
 
   readonly sections: readonly UiTabItem[] = [
     { id: 'terminals', label: 'Terminals' },
+    { id: 'online-payments', label: 'Online Payments' },
     { id: 'payment-webhooks', label: 'Payment & Webhooks' },
     { id: 'takeaway-policy', label: 'Takeaway Policy' },
   ];
@@ -490,8 +512,9 @@ export class PosManagementComponent implements OnInit {
         if (!settings.enabled_providers && settings.payment_provider)
           enabled.add(settings.payment_provider);
         this.enabledProviders.set(enabled);
-        this.providerSettings.set(settings.payment_providers ?? {});
-        this.savedAccounts.set(accountNumbersOf(settings.payment_providers ?? {}));
+        const saved = configsByName(settings.payment_providers);
+        this.providerSettings.set(saved);
+        this.savedAccounts.set(accountNumbersOf(saved));
         this.takeawayPolicy.set(settings.takeaway_payment_policy ?? 'prepay');
       },
       error: (err) =>
@@ -632,14 +655,21 @@ export class PosManagementComponent implements OnInit {
     const settings = {
       payment_provider: enabled.find((name) => name !== 'manual') ?? 'manual',
       enabled_providers: enabled,
-      payment_providers: Object.fromEntries(
-        Object.entries(this.providerSettings()).map(([name, config]) => [
+      payment_providers: Object.entries(this.providerSettings()).map(([name, config]) => {
+        const known = this.providers().find((p) => p.name === name);
+        return {
           name,
-          config['account_number'] != null
-            ? { ...config, account_number: config['account_number'].trim() }
-            : { ...config },
-        ]),
-      ),
+          ...(known && {
+            label: known.label,
+            type: known.type,
+            verification_method: known.verificationMethod,
+          }),
+          config:
+            config['account_number'] != null
+              ? { ...config, account_number: config['account_number'].trim() }
+              : { ...config },
+        };
+      }),
       takeaway_payment_policy: this.takeawayPolicy(),
     };
     this.branchesApi
@@ -657,6 +687,14 @@ export class PosManagementComponent implements OnInit {
         },
       });
   }
+}
+
+/** The server keeps a list of `{ name, config }`. This screen works by name. */
+function configsByName(saved: unknown): Record<string, Record<string, string>> {
+  if (!Array.isArray(saved)) return {};
+  return Object.fromEntries(
+    saved.filter((p) => p?.name).map((p) => [p.name, { ...(p.config ?? {}) }]),
+  );
 }
 
 function accountNumbersOf(

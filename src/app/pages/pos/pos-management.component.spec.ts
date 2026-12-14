@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import {
   Branch,
   BranchesApiService,
+  CheckoutApiService,
   ENVIRONMENT_CONFIG,
   MoniepointErpApiService,
   PosApiService,
@@ -57,12 +58,15 @@ describe('PosManagementComponent', () => {
     const remove = vi.spyOn(api, 'remove').mockReturnValue(of(void 0));
     vi.spyOn(branches, 'list').mockReturnValue(of([branch]));
     vi.spyOn(branches, 'getById').mockReturnValue(
-      of({ ...branch, settings: { enabled_providers: ['paystack'], payment_providers: {} } }),
+      of({ ...branch, settings: { enabled_providers: ['paystack'], payment_providers: [] } }),
     );
     vi.spyOn(branches, 'getPlatformPaymentProviders').mockReturnValue(of([]));
     const updateSettings = vi.spyOn(branches, 'updateSettings').mockReturnValue(of(branch));
     vi.spyOn(erp, 'getCredential').mockReturnValue(of({ enrolled: false, credential: null }));
     vi.spyOn(erp, 'listPushes').mockReturnValue(of({ pushes: [] }));
+    const checkout = TestBed.inject(CheckoutApiService);
+    vi.spyOn(checkout, 'attention').mockReturnValue(of([]));
+    vi.spyOn(checkout, 'providers').mockReturnValue(of([]));
     const canEdit = vi.spyOn(TestBed.inject(PermissionService), 'isManagerOrOwner');
     canEdit.mockReturnValue(true);
     return { api, branches, erp, list, create, update, remove, updateSettings, canEdit };
@@ -76,7 +80,7 @@ describe('PosManagementComponent', () => {
 
     expect(fixture.componentInstance.terminals()).toEqual([terminal]);
     expect(fixture.componentInstance.activeBranchId()).toBe('br-1');
-    expect(fixture.componentInstance.sections.length).toBe(3);
+    expect(fixture.componentInstance.sections.length).toBe(4);
   });
 
   it('uses the app-wide branch and switches it, header included, from the picker', () => {
@@ -247,9 +251,22 @@ describe('PosManagementComponent', () => {
         ...branch,
         settings: {
           enabled_providers: ['opay'],
-          payment_providers: { opay: { account_number: '0123456789' } },
+          payment_providers: [
+            {
+              name: 'opay',
+              label: 'OPay',
+              type: 'webhook',
+              verification_method: 'hmac-sha512',
+              config: { account_number: '0123456789', webhook_secret: '••••1234' },
+            },
+          ],
         },
       }),
+    );
+    vi.mocked(branches.getPlatformPaymentProviders).mockReturnValue(
+      of([
+        { name: 'opay', label: 'OPay', type: 'webhook', verificationMethod: 'hmac-sha512' },
+      ] as any),
     );
     const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm');
     const fixture = TestBed.createComponent(PosManagementComponent);
@@ -279,7 +296,16 @@ describe('PosManagementComponent', () => {
       'br-1',
       expect.objectContaining({
         settings: expect.objectContaining({
-          payment_providers: { opay: { account_number: '9876543210' } },
+          // The list the server reads. Anything else is ignored without an error.
+          payment_providers: [
+            {
+              name: 'opay',
+              label: 'OPay',
+              type: 'webhook',
+              verification_method: 'hmac-sha512',
+              config: { account_number: '9876543210', webhook_secret: '••••1234' },
+            },
+          ],
         }),
       }),
     );
