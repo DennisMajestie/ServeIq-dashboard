@@ -179,9 +179,10 @@ export class RegisterDemoDialogComponent {
 
         <div class="reg-actions">
           @if (step() === 2) {
-            <app-ui-button variant="secondary" (click)="prevStep()">Back</app-ui-button>
+            <app-ui-button variant="secondary" size="lg" (click)="prevStep()">Back</app-ui-button>
           }
           <app-ui-button
+            size="lg"
             [disabled]="!canProceed() || isLoading()"
             [loading]="isLoading()"
             (click)="step() === 1 ? nextStep() : onSubmit()"

@@ -32,7 +32,7 @@ import { UiButtonComponent } from '../../ui/button.component';
             Redirecting to dashboard in <strong>{{ seconds() }}</strong> seconds...
           </p>
         }
-        <app-ui-button (click)="goToDashboard()">Go to Dashboard</app-ui-button>
+        <app-ui-button size="lg" (click)="goToDashboard()">Go to Dashboard</app-ui-button>
       </section>
     </main>
   `,

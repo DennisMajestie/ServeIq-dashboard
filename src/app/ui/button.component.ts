@@ -66,80 +66,80 @@ export type ButtonType = 'button' | 'submit' | 'reset';
     :host(:active):not([disabled]) {
       transform: translateY(1px);
     }
-    .ui-btn--sm {
+    :host(.ui-btn--sm) {
       height: 30px;
       padding: 0 10px;
       gap: 6px;
       border-radius: var(--r-sm);
       font-size: var(--fs-xs);
     }
-    .ui-btn--md {
+    :host(.ui-btn--md) {
       height: 40px;
       padding: 0 16px;
       font-size: var(--fs-md);
     }
-    .ui-btn--lg {
+    :host(.ui-btn--lg) {
       height: 48px;
       padding: 0 22px;
       font-size: var(--fs-lg);
     }
-    .ui-btn--primary {
+    :host(.ui-btn--primary) {
       background: var(--accent);
       color: var(--accent-ink);
       box-shadow: var(--shadow-sm);
     }
-    .ui-btn--primary:hover:not([disabled]) {
+    :host(.ui-btn--primary:hover:not([disabled])) {
       background: var(--accent-hi);
       box-shadow: var(--shadow);
     }
-    .ui-btn--secondary {
+    :host(.ui-btn--secondary) {
       background: var(--card);
       color: var(--ink);
       border-color: var(--line);
       box-shadow: var(--shadow-sm);
     }
-    .ui-btn--secondary:hover:not([disabled]) {
+    :host(.ui-btn--secondary:hover:not([disabled])) {
       background: var(--card-2);
       border-color: var(--line-2);
     }
-    .ui-btn--ghost {
+    :host(.ui-btn--ghost) {
       background: transparent;
       color: var(--ink);
     }
-    .ui-btn--ghost:hover:not([disabled]) {
+    :host(.ui-btn--ghost:hover:not([disabled])) {
       background: var(--well);
     }
-    .ui-btn--danger {
+    :host(.ui-btn--danger) {
       background: var(--bad-soft);
       color: var(--bad);
       border-color: color-mix(in oklab, var(--bad) 22%, var(--bad-soft));
     }
-    .ui-btn--danger:hover:not([disabled]) {
+    :host(.ui-btn--danger:hover:not([disabled])) {
       background: color-mix(in oklab, var(--bad) 14%, var(--bad-soft));
       border-color: color-mix(in oklab, var(--bad) 40%, var(--bad-soft));
     }
-    .ui-btn--success {
+    :host(.ui-btn--success) {
       background: var(--good-soft);
       color: var(--good);
       border-color: color-mix(in oklab, var(--good) 22%, var(--good-soft));
     }
-    .ui-btn--warning {
+    :host(.ui-btn--warning) {
       background: var(--warn-soft);
       color: var(--warn);
       border-color: color-mix(in oklab, var(--warn) 22%, var(--warn-soft));
     }
-    .ui-btn--info {
+    :host(.ui-btn--info) {
       background: var(--info-soft);
       color: var(--info);
       border-color: color-mix(in oklab, var(--info) 22%, var(--info-soft));
     }
-    .ui-btn--brand {
+    :host(.ui-btn--brand) {
       background: var(--brand);
       color: var(--brand-ink);
       border-color: var(--brand);
       box-shadow: var(--shadow-sm);
     }
-    .ui-btn--brand:hover:not([disabled]) {
+    :host(.ui-btn--brand:hover:not([disabled])) {
       background: var(--brand-deep);
       border-color: var(--brand-deep);
       box-shadow: var(--shadow);
@@ -149,6 +149,7 @@ export type ButtonType = 'button' | 'submit' | 'reset';
     :host(.ui-btn--sm.ui-btn--success),
     :host(.ui-btn--sm.ui-btn--warning),
     :host(.ui-btn--sm.ui-btn--info) {
+      padding: 0 4px;
       background: transparent;
       color: var(--ink);
       border-color: transparent;

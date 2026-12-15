@@ -41,6 +41,7 @@ import { UiInputComponent } from '../../ui/input.component';
         </app-ui-form-field>
 
         <app-ui-button
+          size="lg"
           [disabled]="isLoading() || !token() || !password() || !confirm()"
           [loading]="isLoading()"
           (click)="onSubmit()"
