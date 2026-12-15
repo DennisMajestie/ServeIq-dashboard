@@ -20,7 +20,7 @@ export interface AutopilotChatMessage {
       <div class="phead">
         <div class="phead__text">
           <h1>Autopilot AI</h1>
-          <p>AI reasoning console, runtime core status, and API analysis.</p>
+          <p>Ask questions and get a review of the ServeIQ API.</p>
         </div>
       </div>
 
@@ -32,10 +32,6 @@ export interface AutopilotChatMessage {
         <article class="card stat-card">
           <span class="stat-label">Chat Sessions</span>
           <span class="stat-value num">{{ stats().chats }}</span>
-        </article>
-        <article class="card stat-card">
-          <span class="stat-label">Success Rate</span>
-          <span class="stat-value num">{{ stats().successRate }}%</span>
         </article>
       </section>
 
@@ -65,7 +61,10 @@ export interface AutopilotChatMessage {
               </div>
             } @empty {
               <div class="empty-chat">
-                <p>Ask the AI to generate business logic, analyze operations, or suggest improvements.</p>
+                <p>
+                  Ask the AI to generate business logic, analyze operations, or suggest
+                  improvements.
+                </p>
               </div>
             }
           </div>
@@ -97,8 +96,12 @@ export interface AutopilotChatMessage {
             <div class="core-dot"></div>
           </div>
           <div class="core-info">
-            <h3>Nemotron v1.0</h3>
-            <p class="core-status" [class.is-online]="!aiLoading()" [class.is-thinking]="aiLoading()">
+            <h3>Assistant</h3>
+            <p
+              class="core-status"
+              [class.is-online]="!aiLoading()"
+              [class.is-thinking]="aiLoading()"
+            >
               {{ aiLoading() ? 'Processing...' : 'Online & Ready' }}
             </p>
           </div>
@@ -367,7 +370,6 @@ export class AutopilotComponent {
   readonly stats = computed(() => ({
     analyses: this.analysisResult() ? 1 : 0,
     chats: this.messages().length,
-    successRate: 100,
   }));
 
   onPromptSubmit(event: Event): void {

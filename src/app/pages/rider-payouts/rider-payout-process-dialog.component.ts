@@ -34,7 +34,7 @@ const PROVIDERS: readonly UiOption[] = [
   template: `
     <app-ui-dialog [title]="'Process payout — ' + data.riderName">
       <p>Total to pay: <app-money [kobo]="data.totalKobo" /></p>
-      <app-ui-form-field label="Provider" for="rp-provider">
+      <app-ui-form-field label="How are you paying?" for="rp-provider">
         <app-ui-select
           id="rp-provider"
           [options]="providers"
@@ -42,7 +42,7 @@ const PROVIDERS: readonly UiOption[] = [
           (valueChange)="onProvider($event)"
         />
       </app-ui-form-field>
-      <app-ui-form-field label="Provider reference (optional)" for="rp-reference">
+      <app-ui-form-field label="Transfer reference (optional)" for="rp-reference">
         <app-ui-input
           id="rp-reference"
           [value]="reference()"

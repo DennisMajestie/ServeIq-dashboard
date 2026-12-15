@@ -197,7 +197,7 @@ describe('KdsComponent', () => {
     expect(fixture.componentInstance.busyStations().size).toBe(0);
     expect(fixture.componentInstance.busyItemIds().size).toBe(0);
     expect(toast).toHaveBeenCalledWith(
-      '1 of 2 items could not be bumped (Suya: Item was voided)',
+      '1 of 2 items could not be marked as done (Suya: Item was voided)',
       { warn: true },
     );
   });

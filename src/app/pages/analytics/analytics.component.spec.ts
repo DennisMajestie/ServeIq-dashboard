@@ -138,7 +138,7 @@ describe('AnalyticsComponent', () => {
 
     expect(fixture.componentInstance.dataUnavailable()).toBe(true);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Unable to load live data');
+    expect(text).toContain('We could not load your figures');
     expect(text).not.toContain('Sarah Miller');
 
     vi.spyOn(permissions, 'loadPermissions').mockReturnValue(of({ permissions: [] }));

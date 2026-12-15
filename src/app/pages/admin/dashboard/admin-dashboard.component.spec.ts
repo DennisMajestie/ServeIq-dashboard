@@ -23,6 +23,10 @@ describe('AdminDashboardComponent', () => {
     totalBusinesses: 24,
     activeBusinesses: 21,
     totalBranches: 42,
+    subscriptionBreakdown: [
+      { plan: 'free_trial', count: 1 },
+      { plan: 'Pro', count: 3 },
+    ],
   };
 
   const sampleBusinesses: AdminBusiness[] = [
@@ -55,7 +59,6 @@ describe('AdminDashboardComponent', () => {
   ];
 
   beforeEach(async () => {
-    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [AdminDashboardComponent],
       providers: [
@@ -65,36 +68,73 @@ describe('AdminDashboardComponent', () => {
         { provide: ENVIRONMENT_CONFIG, useValue: environment },
       ],
     }).compileComponents();
+    const adminApi = TestBed.inject(AdminApiService);
+    vi.spyOn(adminApi, 'listWebhookEvents').mockReturnValue(
+      of([
+        {
+          id: 'e-1',
+          provider: 'checkout-opay',
+          amountKobo: 150000,
+          signatureStatus: 'verified',
+          outcome: 'settled',
+          httpStatus: 200,
+          createdAt: '2026-12-14T10:00:00Z',
+        },
+      ]),
+    );
+    vi.spyOn(adminApi, 'getSystemHealth').mockReturnValue(
+      of({
+        status: 'healthy',
+        timestamp: '2026-12-14T10:00:00Z',
+        database: { connected: true, latencyMs: 7 },
+        syncQueue: { failed: 2 },
+      }),
+    );
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('loads stats and recent businesses, appends simulated live logs every 4.5s capped at 15, and cleans up on destroy', () => {
+  it('shows only real figures: stats, plans, payment notifications and health', () => {
     const adminApi = TestBed.inject(AdminApiService);
     vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
-      of({ data: sampleBusinesses, meta: { total: 2 } }),
-    );
+    const list = vi
+      .spyOn(adminApi, 'listBusinesses')
+      .mockReturnValue(of({ data: sampleBusinesses, total: 24 }));
 
     const fixture = TestBed.createComponent(AdminDashboardComponent);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.consoleLogs().length).toBe(5);
+    expect(list).toHaveBeenCalledWith(1, 5);
+    expect(fixture.componentInstance.plans()).toEqual([
+      { name: 'Pro', count: 3, percent: 75 },
+      { name: 'Free trial', count: 1, percent: 25 },
+    ]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('24');
-    expect(text).toContain('21');
-    expect(text).toContain('42');
-    expect(text).toContain('Lagoon Kitchen');
-    expect(text).toContain('Bistro Nine');
+    for (const real of ['24', '21', '42', 'Lagoon Kitchen', 'OPay online payment', 'Bill paid'])
+      expect(text).toContain(real);
+    expect(text).toContain('Healthy');
+    expect(text).toContain('7 ms');
+    for (const fake of ['99.98%', '124ms', '40% / 45% / 15%', '92.4k', 'LIVE MONITOR'])
+      expect(text).not.toContain(fake);
+  });
 
-    // Advance 12 intervals -> caps at 15 logs
-    vi.advanceTimersByTime(4500 * 12);
-    expect(fixture.componentInstance.consoleLogs().length).toBe(15);
-
-    fixture.destroy();
+  it('says so when payment notifications or health cannot load', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(of({ data: [] }));
+    vi.spyOn(adminApi, 'listWebhookEvents').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Notifications down' })),
+    );
+    vi.spyOn(adminApi, 'getSystemHealth').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Health down' })),
+    );
+    const fixture = TestBed.createComponent(AdminDashboardComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Notifications down');
+    expect(text).toContain('Health down');
   });
 
   it('handles business list errors without getting stuck loading and restricts route/nav to super_admin', async () => {

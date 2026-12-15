@@ -203,7 +203,7 @@ interface DoneItem {
                     [disabled]="busyStations().has(station.name)"
                     [loading]="busyStations().get(station.name) === 'bump'"
                     (click)="bumpAllStation(station)"
-                    >Bump All</app-ui-button
+                    >All done</app-ui-button
                   >
                 }
               </header>
@@ -243,7 +243,7 @@ interface DoneItem {
                           [disabled]="busyItemIds().has(item.id)"
                           [loading]="busyItemIds().has(item.id)"
                           (click)="bumpItem(item)"
-                          >Bump</app-ui-button
+                          >Done</app-ui-button
                         >
                       }
                       @if (remainingSeconds(item)) {
@@ -369,7 +369,9 @@ interface DoneItem {
       font-variant-numeric: tabular-nums;
       font-size: var(--fs-xs);
       font-weight: 700;
-      transition: background 0.2s var(--ease), color 0.2s var(--ease);
+      transition:
+        background 0.2s var(--ease),
+        color 0.2s var(--ease);
     }
     .kds-item .kds-timer {
       background: var(--card);
@@ -638,7 +640,7 @@ export class KdsComponent implements OnInit, OnDestroy {
   statusLabel(group: OrderGroup): string {
     const status = group.items[0]?.orderStatus;
     if (status === 'preparing') return 'Preparing';
-    if (status === 'assigned_to_department') return 'Dispatched';
+    if (status === 'assigned_to_department') return 'Sent to kitchen';
     if (status === 'approved') return 'Approved';
     return 'New';
   }
@@ -751,7 +753,9 @@ export class KdsComponent implements OnInit, OnDestroy {
           this.refreshAll();
         },
         error: (err: unknown) => {
-          this.toasts.toast(showApiErrorToast(err, 'Could not bump this item'), { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Could not mark this item as done'), {
+            warn: true,
+          });
           this.loadAll();
         },
       });
@@ -800,7 +804,7 @@ export class KdsComponent implements OnInit, OnDestroy {
       if (index >= calls.length) {
         this.setStationBusy(stationName, false);
         if (failures.length) {
-          const verb = action === 'accept' ? 'accepted' : 'bumped';
+          const verb = action === 'accept' ? 'accepted' : 'marked as done';
           this.toasts.toast(
             `${failures.length} of ${calls.length} items could not be ${verb} (${failures.join('; ')})`,
             { warn: true },
@@ -816,7 +820,7 @@ export class KdsComponent implements OnInit, OnDestroy {
           complete: () => run(index + 1),
           error: (err: unknown) => {
             failures.push(
-              `${item.menuItemName}: ${showApiErrorToast(err, `Could not ${action} this item`)}`,
+              `${item.menuItemName}: ${showApiErrorToast(err, action === 'accept' ? 'Could not accept it' : 'Could not mark it as done')}`,
             );
             run(index + 1);
           },

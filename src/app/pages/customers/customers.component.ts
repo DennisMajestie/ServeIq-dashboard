@@ -87,7 +87,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
         <app-ui-checkbox
           id="cw-consent"
-          label="Receive marketing messages"
+          label="Agrees to receive offers from you"
           [checked]="marketingConsent()"
           [disabled]="submitting()"
           (checkedChange)="marketingConsent.set($event)"
@@ -263,7 +263,6 @@ const STATUS_OPTIONS: readonly UiOption[] = [
                 <th>Phone</th>
                 <th>Visits</th>
                 <th>Total spend</th>
-                <th>Points</th>
                 <th>Rewards</th>
                 <th>Registered</th>
                 <th>Status</th>
@@ -288,7 +287,6 @@ const STATUS_OPTIONS: readonly UiOption[] = [
                   <td class="num">
                     <app-money [kobo]="c.totalSpendKobo || 0" />
                   </td>
-                  <td class="num">{{ c.pointsBalance || 0 }}</td>
                   <td class="num">{{ c.availableRewards || 0 }}</td>
                   <td>{{ formatDate(c.registeredAt) }}</td>
                   <td>

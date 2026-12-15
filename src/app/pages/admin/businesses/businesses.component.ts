@@ -22,8 +22,13 @@ import { UiAlertComponent } from '../../../ui/alert.component';
 import { UiButtonComponent } from '../../../ui/button.component';
 import { DialogService } from '../../../ui/dialog.service';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
+import { UiInputComponent } from '../../../ui/input.component';
+import { PaginationMeta, UiPaginationComponent } from '../../../ui/pagination.component';
 import { UiSkeletonComponent } from '../../../ui/skeleton.component';
 import { BusinessShiftTemplatesDialogComponent } from './business-shift-templates-dialog.component';
+import { SubscriptionDialogComponent } from './subscription-dialog.component';
+
+const PER_PAGE = 20;
 
 const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label: string }[] = [
   { value: 'all', label: 'All' },
@@ -41,6 +46,8 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
     UiBadgeComponent,
     UiButtonComponent,
     UiEmptyStateComponent,
+    UiInputComponent,
+    UiPaginationComponent,
     UiSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +89,14 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
         <div class="table-head">
           <h2>All Businesses</h2>
           <div class="table-head__right">
+            <app-ui-input
+              id="biz-search"
+              type="search"
+              placeholder="Search name, email or owner"
+              aria-label="Search businesses"
+              [value]="search()"
+              (valueChange)="setSearch($event)"
+            />
             <div class="filter-tabs" role="tablist" aria-label="Subscription status filter">
               @for (f of filters; track f.value) {
                 <button
@@ -90,14 +105,14 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                   class="filter-tab"
                   [class.is-active]="subFilter() === f.value"
                   [attr.aria-selected]="subFilter() === f.value"
-                  (click)="subFilter.set(f.value)"
+                  (click)="setFilter(f.value)"
                 >
                   {{ f.label }}
                 </button>
               }
             </div>
             @if (filteredBusinesses().length) {
-              <span class="muted">Showing {{ filteredBusinesses().length }} businesses</span>
+              <span class="muted">{{ filteredBusinesses().length }} found</span>
             }
           </div>
         </div>
@@ -111,7 +126,7 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
         } @else if (!filteredBusinesses().length) {
           <app-ui-empty-state
             title="No businesses found"
-            message="No businesses match this filter."
+            message="No businesses match this search and filter."
           />
         } @else {
           <div class="table-scroll">
@@ -128,7 +143,7 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                 </tr>
               </thead>
               <tbody>
-                @for (biz of filteredBusinesses(); track biz.id) {
+                @for (biz of pageRows(); track biz.id) {
                   <tr class="biz-row" (click)="openDashboard(biz)">
                     <td>
                       <div class="biz-cell">
@@ -149,7 +164,7 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                         {{ isBizActive(biz) ? 'Active' : 'Inactive' }}
                       </app-ui-badge>
                     </td>
-                    <td>{{ biz.owner?.fullName ?? biz.owner?.full_name ?? '—' }}</td>
+                    <td>{{ ownerOf(biz) || '—' }}</td>
                     <td class="num">{{ biz.branches?.length || 0 }}</td>
                     <td (click)="$event.stopPropagation()">
                       <div class="row-actions">
@@ -162,26 +177,33 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
                         >
                           Impersonate
                         </app-ui-button>
-                        <app-ui-button
-                          variant="ghost"
-                          size="sm"
-                          (click)="toggleActive(biz)"
-                          [loading]="togglingIds().has(biz.id)"
-                          [disabled]="togglingIds().has(biz.id)"
-                        >
-                          {{ isBizActive(biz) ? 'Deactivate' : 'Activate' }}
-                        </app-ui-button>
-                        @if (subStatus(biz) === 'expired' || subStatus(biz) === 'past_due') {
+                        @if (biz.id !== ownBusinessId) {
                           <app-ui-button
-                            variant="secondary"
+                            variant="ghost"
                             size="sm"
-                            (click)="extendSubscription(biz)"
-                            [loading]="extendingIds().has(biz.id)"
-                            [disabled]="extendingIds().has(biz.id)"
+                            (click)="toggleActive(biz)"
+                            [loading]="togglingIds().has(biz.id)"
+                            [disabled]="togglingIds().has(biz.id)"
                           >
-                            Extend
+                            {{ isBizActive(biz) ? 'Deactivate' : 'Activate' }}
+                          </app-ui-button>
+                          <app-ui-button
+                            variant="ghost"
+                            size="sm"
+                            (click)="logOutEveryone(biz)"
+                            [loading]="loggingOutIds().has(biz.id)"
+                            [disabled]="loggingOutIds().has(biz.id)"
+                          >
+                            Log out everyone
                           </app-ui-button>
                         }
+                        <app-ui-button
+                          variant="secondary"
+                          size="sm"
+                          (click)="openSubscription(biz)"
+                        >
+                          Subscription
+                        </app-ui-button>
                         <app-ui-button
                           variant="secondary"
                           size="sm"
@@ -196,6 +218,9 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
               </tbody>
             </table>
           </div>
+          @if (pageMeta().totalPages! > 1) {
+            <app-ui-pagination [meta]="pageMeta()" (pageChange)="page.set($event)" />
+          }
         }
       </section>
     </div>
@@ -268,6 +293,9 @@ const SUB_FILTERS: readonly { readonly value: SubscriptionFilter; readonly label
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+    }
+    #biz-search {
+      flex: 1 1 260px;
     }
     .filter-tabs {
       display: flex;
@@ -354,14 +382,35 @@ export class BusinessesComponent implements OnInit {
   readonly impersonatingId = signal<string | null>(null);
   /** Business ids with an activate/deactivate request in flight (#61). */
   readonly togglingIds = signal<ReadonlySet<string>>(new Set());
-  /** Business ids with a subscription extension in flight (#61). */
-  readonly extendingIds = signal<ReadonlySet<string>>(new Set());
+  /** Business ids whose sessions are being ended. */
+  readonly loggingOutIds = signal<ReadonlySet<string>>(new Set());
+  readonly search = signal('');
+  readonly page = signal(1);
+  /** Deactivating this one, or logging it out, would lock the platform admin out. */
+  readonly ownBusinessId = localStorage.getItem('businessId');
 
   readonly filteredBusinesses = computed(() => {
-    const list = this.businesses();
     const filter = this.subFilter();
-    if (filter === 'all') return list;
-    return list.filter((b) => this.subStatus(b) === filter);
+    const text = this.search().trim().toLowerCase();
+    return this.businesses().filter(
+      (b) =>
+        (filter === 'all' || this.subStatus(b) === filter) &&
+        (!text ||
+          [b.name, b.email, b.slug, this.ownerOf(b), b.ownerEmail].some((v) =>
+            v?.toLowerCase().includes(text),
+          )),
+    );
+  });
+
+  readonly pageMeta = computed<PaginationMeta>(() => {
+    const total = this.filteredBusinesses().length;
+    const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
+    return { page: Math.min(this.page(), totalPages), perPage: PER_PAGE, total, totalPages };
+  });
+
+  readonly pageRows = computed(() => {
+    const start = (this.pageMeta().page - 1) * PER_PAGE;
+    return this.filteredBusinesses().slice(start, start + PER_PAGE);
   });
 
   readonly activeSubscriptions = computed(
@@ -393,6 +442,20 @@ export class BusinessesComponent implements OnInit {
   ngOnInit(): void {
     this.loadStats();
     this.loadBusinesses();
+  }
+
+  setSearch(value: string): void {
+    this.search.set(value);
+    this.page.set(1);
+  }
+
+  setFilter(value: SubscriptionFilter): void {
+    this.subFilter.set(value);
+    this.page.set(1);
+  }
+
+  ownerOf(biz: AdminBusiness): string {
+    return biz.ownerName ?? biz.owner?.fullName ?? biz.owner?.full_name ?? '';
   }
 
   isBizActive(biz: AdminBusiness): boolean {
@@ -430,13 +493,8 @@ export class BusinessesComponent implements OnInit {
 
   private loadBusinesses(): void {
     this.isLoading.set(true);
-    this.adminApi.listBusinesses().subscribe({
-      next: (res) => {
-        const list = Array.isArray(res)
-          ? res
-          : res && Array.isArray((res as { data?: AdminBusiness[] }).data)
-            ? (res as { data: AdminBusiness[] }).data
-            : [];
+    this.adminApi.listAllBusinesses().subscribe({
+      next: (list) => {
         this.businesses.set(list);
         this.isLoading.set(false);
       },
@@ -447,19 +505,31 @@ export class BusinessesComponent implements OnInit {
     });
   }
 
-  toggleActive(biz: AdminBusiness): void {
+  async toggleActive(biz: AdminBusiness): Promise<void> {
     if (this.togglingIds().has(biz.id)) return;
-    this.togglingIds.set(withId(this.togglingIds(), biz.id, true));
     const newActiveState = !this.isBizActive(biz);
+    if (!newActiveState) {
+      const sure = await this.dialogs.confirm({
+        title: `Deactivate ${biz.name}?`,
+        message:
+          'Everyone there is logged out at once and cannot log in until you activate it again.',
+        confirmLabel: 'Deactivate',
+        tone: 'danger',
+      });
+      if (!sure || this.togglingIds().has(biz.id)) return;
+    }
+    this.togglingIds.set(withId(this.togglingIds(), biz.id, true));
     this.adminApi
       .toggleBusinessActive(biz.id, newActiveState)
       .pipe(finalize(() => this.togglingIds.set(withId(this.togglingIds(), biz.id, false))))
       .subscribe({
-        next: (updated) => {
+        // The reply has the raw plan label, so only the status is taken from it.
+        next: (updated) =>
           this.businesses.update((list) =>
-            list.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
-          );
-        },
+            list.map((b) =>
+              b.id === biz.id ? { ...b, isActive: updated.isActive ?? newActiveState } : b,
+            ),
+          ),
         error: (err: unknown) =>
           this.toasts.toast(showApiErrorToast(err, 'Could not update business status.'), {
             warn: true,
@@ -483,28 +553,29 @@ export class BusinessesComponent implements OnInit {
     });
   }
 
-  extendSubscription(biz: AdminBusiness): void {
-    if (this.extendingIds().has(biz.id)) return;
-    this.extendingIds.set(withId(this.extendingIds(), biz.id, true));
-    const days = 30;
+  async logOutEveryone(biz: AdminBusiness): Promise<void> {
+    const sure = await this.dialogs.confirm({
+      title: `Log out everyone at ${biz.name}?`,
+      message: 'The owner and all staff are logged out on every device. They can log in again.',
+      confirmLabel: 'Log out everyone',
+      tone: 'danger',
+    });
+    if (!sure || this.loggingOutIds().has(biz.id)) return;
+    this.loggingOutIds.set(withId(this.loggingOutIds(), biz.id, true));
     this.adminApi
-      .extendSubscription(biz.id, days)
-      .pipe(finalize(() => this.extendingIds.set(withId(this.extendingIds(), biz.id, false))))
+      .forceLogoutBusiness(biz.id)
+      .pipe(finalize(() => this.loggingOutIds.set(withId(this.loggingOutIds(), biz.id, false))))
       .subscribe({
-        next: () => {
-          this.businesses.update((list) =>
-            list.map((b) =>
-              b.id === biz.id
-                ? { ...b, subscription_status: 'active', subscriptionStatus: 'active' }
-                : b,
-            ),
-          );
-        },
+        next: () => this.toasts.toast(`Everyone at ${biz.name} has been logged out`),
         error: (err: unknown) =>
-          this.toasts.toast(showApiErrorToast(err, 'Could not extend the subscription.'), {
-            warn: true,
-          }),
+          this.toasts.toast(showApiErrorToast(err, 'Could not log them out.'), { warn: true }),
       });
+  }
+
+  openSubscription(biz: AdminBusiness): void {
+    this.dialogs.open(SubscriptionDialogComponent, { business: biz }).closed.subscribe((saved) => {
+      if (saved) this.loadBusinesses();
+    });
   }
 
   openShiftTemplates(biz: AdminBusiness): void {

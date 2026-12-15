@@ -87,7 +87,7 @@ const HOUR_LABELS = [
     <div class="phead">
       <div class="phead__text">
         <h1>Analytics</h1>
-        <p>Real-time revenue intelligence and staff performance metrics</p>
+        <p>Sales, busy hours and how your staff are doing</p>
       </div>
       <div class="phead__actions">
         <app-ui-button (click)="exportReport()" [disabled]="isLoading()">Export</app-ui-button>
@@ -95,8 +95,8 @@ const HOUR_LABELS = [
     </div>
 
     @if (dataUnavailable()) {
-      <app-ui-alert class="an-alert" tone="bad" title="Live data is unavailable">
-        Unable to load live data for this period. Try a different date range or try again.
+      <app-ui-alert class="an-alert" tone="bad" title="We could not load your figures">
+        Nothing came back for this period. Try a different date range or try again.
         <app-ui-button alertAction variant="secondary" size="sm" icon="refresh" (click)="loadAll()"
           >Try Again</app-ui-button
         >
@@ -146,17 +146,17 @@ const HOUR_LABELS = [
           </strong>
         </article>
         <article class="kpi kpi--2">
-          <span class="kpi__label">Avg Ticket</span>
+          <span class="kpi__label">Average bill</span>
           <strong class="kpi__value num">
             <app-money [kobo]="avgTicketKobo()" />
           </strong>
         </article>
         <article class="kpi kpi--3">
-          <span class="kpi__label">Active Tabs</span>
+          <span class="kpi__label">Open tabs now</span>
           <strong class="kpi__value num">{{ activeTabsDisplay() }}</strong>
         </article>
         <article class="kpi kpi--4">
-          <span class="kpi__label">Tables Occupied</span>
+          <span class="kpi__label">Tables in use now</span>
           <strong class="kpi__value num">{{ activeTablesDisplay() }}</strong>
         </article>
       </div>
@@ -164,10 +164,10 @@ const HOUR_LABELS = [
       <section class="card an-chart-card">
         <div class="an-card-head">
           <div>
-            <h2>Revenue Velocity</h2>
-            <p class="muted">Throughput by hour across selected range</p>
+            <h2>Orders by hour</h2>
+            <p class="muted">How many orders you get at each hour</p>
           </div>
-          <span class="muted num">{{ peakHoursData().length }} data points</span>
+          <span class="muted num">{{ peakHoursData().length }} hours</span>
         </div>
 
         @if (peakHoursData().length === 0) {
@@ -314,7 +314,9 @@ const HOUR_LABELS = [
       background: var(--well);
       display: grid;
       gap: 8px;
-      transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+      transition:
+        border-color 0.18s var(--ease),
+        box-shadow 0.18s var(--ease);
     }
     .cat-card:hover {
       border-color: var(--line-2);

@@ -30,7 +30,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     <div class="phead">
       <div class="phead__text">
         <h1>Roles &amp; Permissions</h1>
-        <p>Assign permissions to each role.</p>
+        <p>Choose what each role is allowed to do.</p>
       </div>
     </div>
 
@@ -133,7 +133,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       color: var(--ink);
       cursor: pointer;
       text-align: left;
-      transition: box-shadow 0.18s var(--ease), border-color 0.18s var(--ease);
+      transition:
+        box-shadow 0.18s var(--ease),
+        border-color 0.18s var(--ease);
     }
     .rol-role:hover {
       border-color: var(--line-2);

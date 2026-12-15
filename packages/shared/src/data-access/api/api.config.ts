@@ -277,6 +277,7 @@ export const API_CONFIG = {
       verify: '/api/v1/subscriptions/verify',
       cancel: '/api/v1/subscriptions/cancel',
       adminGrant: '/api/v1/subscriptions/admin/grant',
+      adminExtendGrace: '/api/v1/subscriptions/admin/extend-grace',
     },
     // Plans
     plans: {
@@ -328,6 +329,12 @@ export const API_CONFIG = {
       feedback: '/api/v1/admin/feedback',
       feedbackStatus: '/api/v1/admin/feedback/:id/status',
       extend: '/api/v1/admin/businesses/extend',
+      businessLogout: '/api/v1/admin/businesses/:id/force-logout',
+      users: '/api/v1/admin/users',
+      userStatus: '/api/v1/admin/users/:id/status',
+      userLogout: '/api/v1/admin/users/:id/force-logout',
+      webhookEvents: '/api/v1/admin/webhook-events',
+      webhookHealth: '/api/v1/admin/webhook-events/health',
       paymentProviders: '/api/v1/admin/payment-providers',
       paymentProvider: '/api/v1/admin/payment-providers/:id',
       shiftTemplates: '/api/v1/admin/businesses/:businessId/shift-templates',

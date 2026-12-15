@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable } from 'rxjs';
+import { expand, map, reduce } from 'rxjs/operators';
 import { BaseApiService } from './base-api.service';
 import { API_CONFIG, buildUrl } from './api.config';
 import { ENVIRONMENT_CONFIG, EnvironmentConfig } from './environment.token';
@@ -29,11 +30,62 @@ export interface AdminBusiness {
   subscriptionPlan?: string;
   subscriptionStatus?: string;
   subscriptionExpiresAt?: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   isActive?: boolean;
   createdAt?: string;
 }
 
-export type SubscriptionFilter = 'all' | 'active' | 'expired' | 'trialing' | 'past_due' | 'canceled';
+export interface AdminBusinessPage {
+  data: AdminBusiness[];
+  total?: number;
+  page?: number;
+  perPage?: number;
+}
+
+/** One person on the platform. Safe fields only. */
+export interface AdminUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  businessId?: string | null;
+  branchId?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** One message from a payment provider, whatever happened to it. */
+export interface AdminWebhookEvent {
+  id: string;
+  provider: string;
+  branchId?: string | null;
+  reference?: string | null;
+  amountKobo?: number | null;
+  signatureStatus: string;
+  outcome: string;
+  httpStatus: number;
+  errorMessage?: string | null;
+  payload?: unknown;
+  createdAt: string;
+}
+
+export interface AdminWebhookHealth {
+  provider: string;
+  lastEventAt?: string | null;
+  lastVerifiedAt?: string | null;
+  lastSettledAt?: string | null;
+  total: number;
+  settled: number;
+  invalidSignature: number;
+  unverifiable: number;
+  amountMismatch: number;
+  noBill: number;
+  errors: number;
+}
+
+export type SubscriptionFilter =
+  'all' | 'active' | 'expired' | 'trialing' | 'past_due' | 'canceled';
 
 export interface AdminPaymentProvider {
   id: string;
@@ -125,7 +177,13 @@ export interface AdminFeedback {
   admin_notes?: string | null;
   created_at: string;
   updated_at: string;
-  user?: { id: string; full_name?: string; fullName?: string; email?: string; role?: string } | null;
+  user?: {
+    id: string;
+    full_name?: string;
+    fullName?: string;
+    email?: string;
+    role?: string;
+  } | null;
 }
 
 export interface AdminFeedbackResponse {
@@ -196,22 +254,95 @@ export interface AdminStats {
 
 @Injectable({ providedIn: 'root' })
 export class AdminApiService extends BaseApiService {
-  constructor(
-    http: HttpClient,
-    @Inject(ENVIRONMENT_CONFIG) env: EnvironmentConfig
-  ) {
+  constructor(http: HttpClient, @Inject(ENVIRONMENT_CONFIG) env: EnvironmentConfig) {
     super(http, env);
   }
 
-  listBusinesses(page?: number, perPage?: number): Observable<{ data: AdminBusiness[]; meta: any }> {
+  listBusinesses(page?: number, perPage?: number): Observable<AdminBusinessPage> {
     const queryParams: Record<string, string> = {};
     if (page) queryParams['page'] = String(page);
     if (perPage) queryParams['per_page'] = String(perPage);
-    return this.getPaginated<{ data: AdminBusiness[]; meta: any }>(
+    return this.getPaginated<AdminBusinessPage>(
       API_CONFIG.endpoints.admin.businesses,
       undefined,
       Object.keys(queryParams).length ? queryParams : undefined,
     );
+  }
+
+  /** Every business, page by page. The backend allows at most 100 per page. */
+  listAllBusinesses(): Observable<AdminBusiness[]> {
+    const perPage = 100;
+    return this.listBusinesses(1, perPage).pipe(
+      expand((res, index) =>
+        res.data.length === perPage && (index + 1) * perPage < (res.total ?? 0)
+          ? this.listBusinesses(index + 2, perPage)
+          : EMPTY,
+      ),
+      map((res) => res.data),
+      reduce((all, page) => [...all, ...page], [] as AdminBusiness[]),
+    );
+  }
+
+  /** Signs everyone in the business out, on every device. */
+  forceLogoutBusiness(id: string): Observable<unknown> {
+    return this.post(buildUrl(API_CONFIG.endpoints.admin.businessLogout, { id }), {});
+  }
+
+  /** Newest first. The backend returns at most 100 and no total. */
+  searchUsers(filters: {
+    q?: string;
+    business_id?: string;
+    role?: string;
+    limit?: number;
+  }): Observable<AdminUser[]> {
+    return this.get<AdminUser[]>(API_CONFIG.endpoints.admin.users, undefined, query(filters));
+  }
+
+  setUserActive(id: string, isActive: boolean): Observable<unknown> {
+    return this.patch(buildUrl(API_CONFIG.endpoints.admin.userStatus, { id }), { isActive });
+  }
+
+  forceLogoutUser(id: string): Observable<unknown> {
+    return this.post(buildUrl(API_CONFIG.endpoints.admin.userLogout, { id }), {});
+  }
+
+  listWebhookEvents(filters: {
+    provider?: string;
+    branch_id?: string;
+    outcome?: string;
+    signature_status?: string;
+    limit?: number;
+    before?: string;
+  }): Observable<AdminWebhookEvent[]> {
+    return this.get<AdminWebhookEvent[]>(
+      API_CONFIG.endpoints.admin.webhookEvents,
+      undefined,
+      query(filters),
+    );
+  }
+
+  getWebhookHealth(windowHours: number): Observable<AdminWebhookHealth[]> {
+    return this.get<AdminWebhookHealth[]>(API_CONFIG.endpoints.admin.webhookHealth, undefined, {
+      window_hours: String(windowHours),
+    });
+  }
+
+  /** Puts one branch on a plan until a date, starting now. */
+  grantSubscription(
+    branchId: string,
+    planId: string,
+    currentPeriodEnd: string,
+  ): Observable<unknown> {
+    return this.post(API_CONFIG.endpoints.subscriptions.adminGrant, {
+      branchId,
+      planId,
+      currentPeriodEnd,
+    });
+  }
+
+  /** The grace period then ends this many days from today. */
+  extendGrace(branchId: string, days: number): Observable<unknown> {
+    return this.post(API_CONFIG.endpoints.subscriptions.adminExtendGrace, { branchId, days });
   }
 
   getBusiness(id: string): Observable<AdminBusiness> {
@@ -270,12 +401,13 @@ export class AdminApiService extends BaseApiService {
   }
 
   updateFeedbackStatus(id: string, status: string, adminNotes?: string): Observable<AdminFeedback> {
-    return this.patch<AdminFeedback>(
-      buildUrl(API_CONFIG.endpoints.admin.feedbackStatus, { id }),
-      { status, admin_notes: adminNotes },
-    );
+    return this.patch<AdminFeedback>(buildUrl(API_CONFIG.endpoints.admin.feedbackStatus, { id }), {
+      status,
+      admin_notes: adminNotes,
+    });
   }
 
+  /** Ends the subscription this many days from today. It does not add to the time left. */
   extendSubscription(businessId: string, days = 30): Observable<any> {
     return this.post<any>(API_CONFIG.endpoints.admin.extend, { business_id: businessId, days });
   }
@@ -292,27 +424,64 @@ export class AdminApiService extends BaseApiService {
     return this.post<AdminPaymentProvider>(API_CONFIG.endpoints.admin.paymentProviders, data);
   }
 
-  updatePaymentProvider(id: string, data: Partial<CreateAdminPaymentProviderInput>): Observable<AdminPaymentProvider> {
-    return this.patch<AdminPaymentProvider>(buildUrl(API_CONFIG.endpoints.admin.paymentProvider, { id }), data);
+  updatePaymentProvider(
+    id: string,
+    data: Partial<CreateAdminPaymentProviderInput>,
+  ): Observable<AdminPaymentProvider> {
+    return this.patch<AdminPaymentProvider>(
+      buildUrl(API_CONFIG.endpoints.admin.paymentProvider, { id }),
+      data,
+    );
   }
 
   deletePaymentProvider(id: string): Observable<{ id: string }> {
-    return this.delete<{ id: string }>(buildUrl(API_CONFIG.endpoints.admin.paymentProvider, { id }));
+    return this.delete<{ id: string }>(
+      buildUrl(API_CONFIG.endpoints.admin.paymentProvider, { id }),
+    );
   }
 
   listBusinessShiftTemplates(businessId: string): Observable<ShiftTemplate[]> {
-    return this.get<ShiftTemplate[]>(buildUrl(API_CONFIG.endpoints.admin.shiftTemplates, { businessId }));
+    return this.get<ShiftTemplate[]>(
+      buildUrl(API_CONFIG.endpoints.admin.shiftTemplates, { businessId }),
+    );
   }
 
-  createBusinessShiftTemplate(businessId: string, data: CreateShiftTemplateRequest): Observable<ShiftTemplate> {
-    return this.post<ShiftTemplate>(buildUrl(API_CONFIG.endpoints.admin.shiftTemplates, { businessId }), data);
+  createBusinessShiftTemplate(
+    businessId: string,
+    data: CreateShiftTemplateRequest,
+  ): Observable<ShiftTemplate> {
+    return this.post<ShiftTemplate>(
+      buildUrl(API_CONFIG.endpoints.admin.shiftTemplates, { businessId }),
+      data,
+    );
   }
 
-  updateBusinessShiftTemplate(businessId: string, templateId: string, data: Partial<CreateShiftTemplateRequest>): Observable<ShiftTemplate> {
-    return this.patch<ShiftTemplate>(buildUrl(API_CONFIG.endpoints.admin.shiftTemplate, { businessId, templateId }), data);
+  updateBusinessShiftTemplate(
+    businessId: string,
+    templateId: string,
+    data: Partial<CreateShiftTemplateRequest>,
+  ): Observable<ShiftTemplate> {
+    return this.patch<ShiftTemplate>(
+      buildUrl(API_CONFIG.endpoints.admin.shiftTemplate, { businessId, templateId }),
+      data,
+    );
   }
 
-  deleteBusinessShiftTemplate(businessId: string, templateId: string): Observable<{ success: boolean }> {
-    return this.delete<{ success: boolean }>(buildUrl(API_CONFIG.endpoints.admin.shiftTemplate, { businessId, templateId }));
+  deleteBusinessShiftTemplate(
+    businessId: string,
+    templateId: string,
+  ): Observable<{ success: boolean }> {
+    return this.delete<{ success: boolean }>(
+      buildUrl(API_CONFIG.endpoints.admin.shiftTemplate, { businessId, templateId }),
+    );
   }
+}
+
+/** Leaves out filters that are not set. */
+function query(filters: Record<string, string | number | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(filters)
+      .filter(([, value]) => value !== undefined && value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  );
 }

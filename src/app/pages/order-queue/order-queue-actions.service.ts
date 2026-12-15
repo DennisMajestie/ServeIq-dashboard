@@ -23,6 +23,12 @@ export interface GroupProgress {
 export type QueueAction = 'approve' | 'decline' | 'deliver';
 export type QueueBody = Record<string, unknown>;
 
+interface FailedGroup {
+  readonly action: QueueAction;
+  readonly getBody?: (itemId: string) => QueueBody;
+  readonly progress: GroupProgress;
+}
+
 export interface PickupFailure {
   readonly item: OrderGroupItem;
   readonly message: string;
@@ -56,6 +62,8 @@ export class OrderQueueActionsService {
   readonly processingGroupId = signal<string | null>(null);
   readonly groupProgress = signal<GroupProgress | null>(null);
   readonly isProcessingAction = signal(false);
+  /** Orders that stopped part-way, with what is needed to carry on. */
+  private readonly failedGroups = signal<ReadonlyMap<string, FailedGroup>>(new Map());
   /** Order item ids whose pickup confirmation is in flight. */
   readonly pickupInFlight = signal<ReadonlySet<string>>(new Set());
   /** Order item id -> backend message for pickups that failed and can be retried. */
@@ -73,8 +81,8 @@ export class OrderQueueActionsService {
   }
 
   progressFor(group: OrderGroup): GroupProgress | null {
-    if (!this.isProcessingGroup(group)) return null;
-    return this.groupProgress();
+    if (this.isProcessingGroup(group)) return this.groupProgress();
+    return this.failedGroups().get(this.groupKey(group))?.progress ?? null;
   }
 
   isPickingUp(group: OrderGroup): boolean {
@@ -101,8 +109,20 @@ export class OrderQueueActionsService {
     return this.isConfirmingCash(tabId) || this.isRemovingCash(tabId);
   }
 
-  retryGroup(): void {
-    if (this.groupProgress()?.failed) this.groupProgress.set(null);
+  /** Sends the items that did not go through again, with the same answers as before. */
+  retryGroup(group: OrderGroup): Promise<void> {
+    const failed = this.failedGroups().get(this.groupKey(group));
+    if (!failed) return Promise.resolve();
+    return this.executeSequentially(group, failed.action, failed.getBody);
+  }
+
+  private setFailed(group: OrderGroup, failed: FailedGroup | null): void {
+    this.failedGroups.update((current) => {
+      const next = new Map(current);
+      if (failed) next.set(this.groupKey(group), failed);
+      else next.delete(this.groupKey(group));
+      return next;
+    });
   }
 
   async executeSequentially(
@@ -111,6 +131,7 @@ export class OrderQueueActionsService {
     getBody?: (itemId: string) => QueueBody,
   ): Promise<void> {
     if (this.processingGroupId() === this.groupKey(group)) return;
+    this.setFailed(group, null);
     this.processingGroupId.set(this.groupKey(group));
     this.groupProgress.set({ total: group.items.length, completed: 0, failed: false });
 
@@ -136,12 +157,14 @@ export class OrderQueueActionsService {
         item._actionDone = true;
       } catch (err) {
         const message = showApiErrorToast(err, ACTION_FALLBACK[action]);
-        this.groupProgress.set({
+        const progress: GroupProgress = {
           total: group.items.length,
           completed: group.items.filter((entry) => entry._actionDone).length,
           failed: true,
           errorMessage: message,
-        });
+        };
+        this.groupProgress.set(progress);
+        this.setFailed(group, { action, getBody, progress });
         this.toasts.toast(message, { warn: true });
         this.processingGroupId.set(null);
         return;

@@ -104,17 +104,13 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
           <strong class="kpi__value num">{{ data.stats.totalVisits }}</strong>
         </article>
         <article class="kpi kpi--2">
-          <span class="kpi__label">Lifetime spend</span>
+          <span class="kpi__label">Total spent</span>
           <strong class="kpi__value num">
             <app-money [kobo]="data.stats.totalSpendKobo" />
           </strong>
         </article>
-        <article class="kpi kpi--3">
-          <span class="kpi__label">Points balance</span>
-          <strong class="kpi__value num">{{ data.stats.pointsBalance }}</strong>
-        </article>
         <article class="kpi kpi--4">
-          <span class="kpi__label">Available rewards</span>
+          <span class="kpi__label">Rewards to use</span>
           <strong class="kpi__value num">{{ data.stats.availableRewards }}</strong>
         </article>
       </div>
@@ -197,7 +193,7 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
             <section class="card">
               <div class="chead">
                 <div class="chead__text">
-                  <h2>Loyalty &amp; consent</h2>
+                  <h2>Rewards and offers</h2>
                 </div>
               </div>
 
@@ -213,18 +209,18 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
 
               <div class="consent-box">
                 <div>
-                  <strong>Marketing messages</strong>
+                  <strong>Offers and news</strong>
                   <small class="muted">
                     {{
                       data.consent.marketingConsent
-                        ? 'Customer has opted in'
-                        : 'Customer has not opted in'
+                        ? 'Happy to receive offers'
+                        : 'Does not want offers'
                     }}
                   </small>
                 </div>
                 <app-ui-checkbox
                   id="marketing-consent"
-                  label="Opted in"
+                  label="Agrees to receive offers"
                   [checked]="data.consent.marketingConsent"
                   [disabled]="savingConsent() || !permissions.hasPermission('manage_customers')"
                   (checkedChange)="toggleConsent()"
@@ -276,7 +272,7 @@ import { UiTimelineComponent, UiTimelineItem } from '../../ui/timeline.component
               <div class="chead__text">
                 <h2>Recent activity</h2>
               </div>
-              <span class="muted">{{ data.activity.length }} events</span>
+              <span class="muted">{{ data.activity.length }} entries</span>
             </div>
             <app-ui-timeline
               [items]="activityTimeline()"
@@ -531,7 +527,7 @@ export class CustomerProfileComponent implements OnInit {
       this.profile.set(data ?? current);
     } catch (err: unknown) {
       const e = err as { serverMessage?: string; message?: string };
-      this.toasts.toast(e?.serverMessage || e?.message || 'Could not update consent', {
+      this.toasts.toast(e?.serverMessage || e?.message || 'Could not save this choice', {
         warn: true,
       });
     } finally {

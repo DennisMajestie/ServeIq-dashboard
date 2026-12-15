@@ -24,9 +24,11 @@ import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { TableAddItemsDialogComponent } from './table-add-items-dialog.component';
+import { TableBillDialogComponent } from './table-bill-dialog.component';
 import { TableChoiceDialogComponent } from './table-choice-dialog.component';
 import { TableEditDialogComponent } from './table-edit-dialog.component';
 import { MergeTab, TableDetailComponent } from './table-detail.component';
+import { TableOpenDialogComponent, TableOpenDialogData } from './table-open-dialog.component';
 
 const sampleTable: Table = {
   id: 't-1',
@@ -167,10 +169,6 @@ describe('TableDetailComponent', () => {
 
     expect(api.orders.getByTab).toHaveBeenCalledWith('tab-1');
     expect(fixture.componentInstance.orders()).toHaveLength(1);
-    expect(fixture.componentInstance.getSubtotal()).toBe(10000);
-    expect(fixture.componentInstance.getVat()).toBe(750);
-    expect(fixture.componentInstance.getServiceCharge()).toBe(1000);
-    expect(fixture.componentInstance.getTotal()).toBe(11750);
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-money').length).toBeGreaterThan(0);
@@ -178,11 +176,13 @@ describe('TableDetailComponent', () => {
     expect(host.textContent).toContain('117.50');
   });
 
-  it('opens only the add-items dialog from the empty state and never calls createTab', () => {
-    const api = stubApis();
+  it('opens a real tab for the table, then offers to add items', () => {
+    stubApis();
     const dialogs = TestBed.inject(DialogService);
-    const openSpy = vi.spyOn(dialogs, 'open');
-    const createTabSpy = vi.spyOn(api.tabs, 'createTab').mockReturnValue(of(sampleTab));
+    const openSpy = vi
+      .spyOn(dialogs, 'open')
+      .mockReturnValueOnce({ closed: of(sampleTab) } as never)
+      .mockReturnValue({ closed: of(undefined) } as never);
 
     const fixture = TestBed.createComponent(TableDetailComponent);
     fixture.detectChanges();
@@ -194,8 +194,12 @@ describe('TableDetailComponent', () => {
     expect(openTabButton).toBeTruthy();
     openTabButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(openSpy).toHaveBeenCalledWith(TableAddItemsDialogComponent, { tabId: null });
-    expect(createTabSpy).not.toHaveBeenCalled();
+    expect(openSpy).toHaveBeenNthCalledWith(
+      1,
+      TableOpenDialogComponent,
+      expect.objectContaining({ tableId: 't-1' }),
+    );
+    expect(openSpy).toHaveBeenNthCalledWith(2, TableAddItemsDialogComponent, { tabId: 'tab-1' });
   });
 
   it('hides Merge without the merge_tables permission', () => {
@@ -208,7 +212,7 @@ describe('TableDetailComponent', () => {
 
     expect(fixture.componentInstance.canMerge()).toBe(false);
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).not.toContain('Merge Tables');
+    expect(host.textContent).not.toContain('Join with another tab');
   });
 
   it('offers labelled merge targets only when merge_tables is granted', () => {
@@ -228,7 +232,7 @@ describe('TableDetailComponent', () => {
     expect(fixture.componentInstance.openTabs().map((tab) => tab.id)).toEqual(['tab-2']);
     const host = fixture.nativeElement as HTMLElement;
     const mergeButton = Array.from(host.querySelectorAll('app-ui-button')).find((button) =>
-      button.textContent?.includes('Merge Tables'),
+      button.textContent?.includes('Join with another tab'),
     );
     expect(mergeButton).toBeTruthy();
     expect(mergeButton?.hasAttribute('disabled')).toBe(false);
@@ -357,12 +361,12 @@ describe('TableDetailComponent', () => {
       component.removeOrderItem(sampleOrder);
       await flush();
 
-      expect(toastSpy).toHaveBeenCalledWith('Remove Failed', { warn: true });
+      expect(toastSpy).toHaveBeenCalledWith('Could not remove the item', { warn: true });
       expect(component.removingIds().size).toBe(0);
       expect(component.orders()).toHaveLength(1);
     });
 
-    it('generates and closes once on a double click and disables Close Tab meanwhile', () => {
+    it('makes the bill once on a double click and disables Make Bill meanwhile', () => {
       const { api, fixture, component } = createWithTab();
       const bills = TestBed.inject(BillsApiService);
       const generate$ = new Subject<Bill>();
@@ -374,35 +378,49 @@ describe('TableDetailComponent', () => {
       fixture.detectChanges();
 
       expect(generateSpy).toHaveBeenCalledTimes(1);
-      expect(findButton(fixture.nativeElement, 'Close Tab')?.hasAttribute('disabled')).toBe(true);
+      expect(findButton(fixture.nativeElement, 'Make Bill')?.hasAttribute('disabled')).toBe(true);
 
       // A response that completes without emitting must not leave the lock held.
       generate$.complete();
       fixture.detectChanges();
       expect(closeSpy).not.toHaveBeenCalled();
       expect(component.closingTab()).toBe(false);
-      expect(findButton(fixture.nativeElement, 'Close Tab')?.hasAttribute('disabled')).toBe(false);
+      expect(findButton(fixture.nativeElement, 'Make Bill')?.hasAttribute('disabled')).toBe(false);
     });
 
-    it('holds the close lock across both requests and surfaces a failed close', () => {
+    it('shows the bill and leaves closing the tab to the payment', () => {
       const { api, component } = createWithTab();
-      const bills = TestBed.inject(BillsApiService);
-      const generateSpy = vi
-        .spyOn(bills, 'generate')
-        .mockReturnValue(of({ id: 'b-1', totalKobo: 11750 } as Bill));
-      const close$ = new Subject<typeof sampleTab>();
-      const closeSpy = vi.spyOn(api.tabs, 'closeTab').mockReturnValue(close$);
-      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+      vi.spyOn(TestBed.inject(BillsApiService), 'generate').mockReturnValue(
+        of({ id: 'b-1', subtotalKobo: 10000, totalKobo: 11750 } as Bill),
+      );
+      const closeSpy = vi.spyOn(api.tabs, 'closeTab');
+      const open = vi
+        .spyOn(TestBed.inject(DialogService), 'open')
+        .mockReturnValue({ closed: of(false) } as ReturnType<DialogService['open']>);
 
       component.closeTab();
-      component.closeTab();
-      expect(generateSpy).toHaveBeenCalledTimes(1);
-      expect(closeSpy).toHaveBeenCalledTimes(1);
-      expect(component.closingTab()).toBe(true);
-
-      close$.error({});
-      expect(toastSpy).toHaveBeenCalledWith('Failed to Close Tab', { warn: true });
+      expect(open).toHaveBeenCalledWith(
+        TableBillDialogComponent,
+        expect.objectContaining({ totalKobo: 11750 }),
+      );
+      expect(closeSpy).not.toHaveBeenCalled();
       expect(component.closingTab()).toBe(false);
+    });
+
+    it('still shows a billed, unpaid tab, with the discount on its bill', () => {
+      const api = stubApis();
+      api.getAllTabs.mockReturnValue(of([{ ...sampleTab, status: 'billed' } as MergeTab]));
+      api.getByTab.mockReturnValue(of([sampleOrder]));
+      vi.spyOn(TestBed.inject(BillsApiService), 'getByTab').mockReturnValue(
+        of({ id: 'b-1', discountKobo: 1000 } as Bill),
+      );
+      const fixture = TestBed.createComponent(TableDetailComponent);
+      fixture.detectChanges();
+
+      expect(api.getAllTabs).toHaveBeenCalledWith({ status: 'open,billed' });
+      expect(fixture.componentInstance.tab()?.id).toBe('tab-1');
+      expect(fixture.componentInstance.totalAmount()).toBe(10750);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('No Open Tab');
     });
 
     it('surfaces a failed bill generation without closing the tab', () => {
@@ -413,12 +431,12 @@ describe('TableDetailComponent', () => {
 
       component.closeTab();
 
-      expect(toastSpy).toHaveBeenCalledWith('Failed to Generate Bill', { warn: true });
+      expect(toastSpy).toHaveBeenCalledWith('Could not make the bill', { warn: true });
       expect(closeSpy).not.toHaveBeenCalled();
       expect(component.closingTab()).toBe(false);
     });
 
-    it('voids once on a double click and disables Void Order meanwhile', async () => {
+    it('voids once on a double click and disables Cancel tab meanwhile', async () => {
       const { api, fixture, component } = createWithTab();
       vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
         closed: of('Customer walked out'),
@@ -434,13 +452,13 @@ describe('TableDetailComponent', () => {
 
       expect(voidSpy).toHaveBeenCalledTimes(1);
       expect(voidSpy).toHaveBeenCalledWith(sampleTab.id, 'Customer walked out');
-      expect(findButton(fixture.nativeElement, 'Void Order')?.hasAttribute('disabled')).toBe(true);
+      expect(findButton(fixture.nativeElement, 'Cancel tab')?.hasAttribute('disabled')).toBe(true);
 
       void$.error({});
       expect(component.voidingTab()).toBe(false);
     });
 
-    it('merges once on a double click and disables Merge Tables meanwhile', () => {
+    it('merges once on a double click and disables joining meanwhile', () => {
       const { api, fixture, component } = createWithTab();
       vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({
         closed: of('tab-2'),
@@ -455,12 +473,12 @@ describe('TableDetailComponent', () => {
 
       expect(mergeSpy).toHaveBeenCalledTimes(1);
       expect(mergeSpy).toHaveBeenCalledWith('tab-1', 'tab-2');
-      expect(findButton(fixture.nativeElement, 'Merge Tables')?.hasAttribute('disabled')).toBe(
-        true,
-      );
+      expect(
+        findButton(fixture.nativeElement, 'Join with another tab')?.hasAttribute('disabled'),
+      ).toBe(true);
 
       merge$.error({});
-      expect(toastSpy).toHaveBeenCalledWith('Merge Failed', { warn: true });
+      expect(toastSpy).toHaveBeenCalledWith('Could not join the tabs', { warn: true });
       expect(component.mergingTab()).toBe(false);
     });
   });
@@ -519,6 +537,46 @@ describe('TableEditDialogComponent', () => {
 
     expect(toastSpy).toHaveBeenCalledWith('Table number already in use', { warn: true });
     expect(fixture.componentInstance.saving()).toBe(false);
+  });
+});
+
+describe('TableOpenDialogComponent', () => {
+  it('asks for the guests and opens one tab on the table', async () => {
+    const close = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [TableOpenDialogComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        { provide: DialogRef, useValue: { close } },
+        {
+          provide: DIALOG_DATA,
+          useValue: { tableId: 't-1', tableNumber: '5' } satisfies TableOpenDialogData,
+        },
+      ],
+    }).compileComponents();
+    const create$ = new Subject<typeof sampleTab>();
+    const create = vi.spyOn(TestBed.inject(TabsApiService), 'createTab').mockReturnValue(create$);
+    const fixture = TestBed.createComponent(TableOpenDialogComponent);
+    fixture.detectChanges();
+    const dialog = fixture.componentInstance;
+
+    for (const bad of ['', '0', '1.5']) {
+      dialog.guests.set(bad);
+      dialog.submit(new Event('submit'));
+      expect(dialog.error()).toBe('Enter 1 or more guests');
+    }
+    expect(create).not.toHaveBeenCalled();
+
+    dialog.guests.set('3');
+    dialog.submit(new Event('submit'));
+    dialog.submit(new Event('submit'));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({ tableId: 't-1', partySize: 3 });
+    create$.next(sampleTab);
+    create$.complete();
+    expect(close).toHaveBeenCalledWith(sampleTab);
   });
 });
 

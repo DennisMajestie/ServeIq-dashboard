@@ -6,8 +6,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Tab, TabsApiService } from '@ombria/shared';
+import { shortCode, tabStatusWord } from '../../core/plain-words';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
@@ -36,7 +37,7 @@ type TabRow = Tab & {
     <div class="phead">
       <div class="phead__text">
         <h1>Tabs</h1>
-        <p>View and manage all active and recent tabs.</p>
+        <p>Open and recent customer tabs.</p>
       </div>
       <div class="phead__actions">
         <app-ui-button variant="secondary" [loading]="isLoading()" (click)="loadTabs()"
@@ -50,11 +51,18 @@ type TabRow = Tab & {
       <app-ui-input
         id="tabs-search"
         type="search"
-        placeholder="Search tabs by ID, customer or status..."
+        placeholder="Search by table, customer or status..."
         [value]="searchQuery()"
         (valueChange)="searchQuery.set($event)"
       />
     </div>
+
+    @if (tableId()) {
+      <p class="tabs-table-note">
+        Showing tabs for one table only.
+        <button type="button" class="tabs-link" (click)="showAllTables()">Show all tables</button>
+      </p>
+    }
 
     @if (isLoading()) {
       <section class="card tabs-loading" aria-busy="true">
@@ -76,14 +84,16 @@ type TabRow = Tab & {
             <div class="tab-card__top">
               <div class="tab-customer">
                 <strong>{{ tab.customerName || 'Walk-in' }}</strong>
-                <small class="muted">Table {{ getTableLabel(tab) }}</small>
+                <small class="muted">{{ getTableLabel(tab) }}</small>
               </div>
               <strong class="num tab-amount">
                 <app-money [kobo]="getTotalKobo(tab)" />
               </strong>
             </div>
             <div class="tab-card__foot">
-              <app-ui-badge [tone]="statusTone(tab.status)">{{ tab.status }}</app-ui-badge>
+              <app-ui-badge [tone]="statusTone(tab.status)">{{
+                statusWord(tab.status)
+              }}</app-ui-badge>
               <span class="muted num">Opened {{ formatDate(tab.openedAt) }}</span>
               @if (tab.closedAt) {
                 <span class="muted num">Closed {{ formatDate(tab.closedAt) }}</span>
@@ -104,6 +114,20 @@ type TabRow = Tab & {
     .tabs-search {
       margin-bottom: var(--gap);
       max-width: 420px;
+    }
+    .tabs-table-note {
+      margin: 0 0 var(--gap);
+      color: var(--muted);
+      font-size: var(--fs-sm);
+    }
+    .tabs-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
     }
     .tabs-loading {
       display: grid;
@@ -160,26 +184,38 @@ type TabRow = Tab & {
 export class TabsManagementComponent implements OnInit {
   private readonly tabsApi = inject(TabsApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toasts = inject(ToastService);
 
   readonly tabs = signal<TabRow[]>([]);
   readonly isLoading = signal(true);
   readonly searchQuery = signal('');
+  /** Set when a table page links here for that table's own history. */
+  readonly tableId = signal('');
+  readonly statusWord = tabStatusWord;
 
   readonly filteredTabs = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
-    const all = this.tabs();
+    const table = this.tableId();
+    const all = table ? this.tabs().filter((t) => t.tableId === table) : this.tabs();
     if (!q) return all;
     return all.filter(
       (t) =>
         t.id.toLowerCase().includes(q) ||
         (t.customerName && t.customerName.toLowerCase().includes(q)) ||
-        (t.status && t.status.toLowerCase().includes(q)),
+        this.getTableLabel(t).toLowerCase().includes(q) ||
+        tabStatusWord(t.status).toLowerCase().includes(q),
     );
   });
 
   ngOnInit(): void {
+    this.tableId.set(this.route.snapshot.queryParamMap.get('table') ?? '');
     this.loadTabs();
+  }
+
+  showAllTables(): void {
+    this.tableId.set('');
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
   }
 
   loadTabs(): void {
@@ -201,7 +237,8 @@ export class TabsManagementComponent implements OnInit {
   }
 
   getTableLabel(tab: TabRow): string {
-    return tab.table?.tableNumber || tab.table?.label || tab.tableId.slice(0, 8);
+    if (tab.tabType === 'takeaway' || !tab.tableId) return 'Takeaway';
+    return `Table ${tab.table?.tableNumber || tab.table?.label || shortCode(tab.tableId)}`;
   }
 
   getTotalKobo(tab: TabRow): number {

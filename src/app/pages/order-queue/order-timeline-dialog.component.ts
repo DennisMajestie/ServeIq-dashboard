@@ -5,6 +5,7 @@ import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiDialogComponent } from '../../ui/dialog.component';
+import { activityWord } from '../../core/plain-words';
 import { OrderQueueActionsService } from './order-queue-actions.service';
 
 @Component({
@@ -99,14 +100,7 @@ export class OrderTimelineDialogComponent implements OnInit {
   }
 
   formatActionName(action: string): string {
-    const map: Record<string, string> = {
-      'order.approve': 'Approved',
-      'order.decline': 'Declined',
-      'order.deliver': 'Delivered',
-    };
-    return (
-      map[action] || action.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase())
-    );
+    return activityWord(action);
   }
 
   formatActivityTime(value: string): string {

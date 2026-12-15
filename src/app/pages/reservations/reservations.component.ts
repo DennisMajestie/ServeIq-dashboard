@@ -137,7 +137,7 @@ export class CancelReservationDialogComponent {
           />
         </app-ui-form-field>
 
-        <app-ui-form-field label="Party size" for="walkin-size">
+        <app-ui-form-field label="Number of guests" for="walkin-size">
           <app-ui-input
             id="walkin-size"
             type="number"
@@ -277,14 +277,6 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
             (valueChange)="onBranchValue($event)"
           />
         </div>
-        <app-ui-button
-          variant="secondary"
-          [disabled]="remindersSending()"
-          [loading]="remindersSending()"
-          (click)="sendReminders()"
-        >
-          Send Reminders
-        </app-ui-button>
         <app-ui-button (click)="openWalkinForm()">
           <app-ui-icon name="plus" [size]="16" />
           New Walk-in
@@ -355,7 +347,7 @@ const STATUS_OPTIONS: readonly { label: string; value: ReservationStatus | '' }[
             <thead>
               <tr>
                 <th>Guest</th>
-                <th>Party</th>
+                <th>Guests</th>
                 <th>Reserved</th>
                 <th>Table</th>
                 <th>Source</th>
@@ -579,7 +571,6 @@ export class ReservationsComponent implements OnInit {
   private initialized = false;
   private lastShellBranch = '';
   readonly busyIds = signal<ReadonlySet<string>>(new Set());
-  readonly remindersSending = signal(false);
 
   constructor() {
     effect(() => {
@@ -760,18 +751,5 @@ export class ReservationsComponent implements OnInit {
       this.toasts.toast('Walk-in seated — A tab has been opened');
       void this.load();
     });
-  }
-
-  async sendReminders(): Promise<void> {
-    if (this.remindersSending()) return;
-    this.remindersSending.set(true);
-    try {
-      const res = await firstValueFrom(this.reservationsApi.sendReminders());
-      this.toasts.toast(`Reminders sent — ${res?.sent ?? 0} notification(s)`);
-    } catch (err: unknown) {
-      this.toasts.toast(showApiErrorToast(err, 'Could not send reminders'), { warn: true });
-    } finally {
-      this.remindersSending.set(false);
-    }
   }
 }

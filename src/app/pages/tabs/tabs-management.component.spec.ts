@@ -68,7 +68,7 @@ describe('TabsManagementComponent', () => {
     expect(text).toContain('Chidi Okafor');
     expect(text).toContain('Table 7');
     expect(text).toContain('4,500.00');
-    expect(text).toContain('Table abcdefgh');
+    expect(text).toContain('Table ABCDEFGH');
 
     fixture.componentInstance.searchQuery.set('paid');
     expect(fixture.componentInstance.filteredTabs().length).toBe(1);

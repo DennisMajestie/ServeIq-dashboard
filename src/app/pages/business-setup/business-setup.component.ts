@@ -207,10 +207,6 @@ function buildCurrencyOptions(): readonly UiOption[] {
             <div class="set-ready__icon" aria-hidden="true">✓</div>
             <h2>All Set!</h2>
             <p class="muted">Your business is ready to go.</p>
-            <div class="set-ready__status" role="status">
-              <span class="set-ready__spinner" aria-hidden="true"></span>
-              <span>Finalizing account setup...</span>
-            </div>
             <div class="set-ready__action">
               <app-ui-button (click)="goToDashboard()">Go to Dashboard</app-ui-button>
             </div>
@@ -299,26 +295,6 @@ function buildCurrencyOptions(): readonly UiOption[] {
       font-size: var(--fs-2xl);
       font-weight: 700;
     }
-    .set-ready__status {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: var(--fs-sm);
-    }
-    .set-ready__spinner {
-      width: 14px;
-      height: 14px;
-      border-radius: var(--r-full);
-      border: 2px solid var(--line-2);
-      border-top-color: var(--brand);
-      animation: setup-spin 0.8s linear infinite;
-    }
-    @keyframes setup-spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
   `,
 })
 export class BusinessSetupComponent implements OnInit {
@@ -353,11 +329,10 @@ export class BusinessSetupComponent implements OnInit {
 
   readonly typeOptions: readonly UiOption[] = [
     { value: 'restaurant', label: 'Restaurant' },
-    { value: 'bar', label: 'Bar / Pub' },
+    { value: 'bar', label: 'Bar' },
+    { value: 'lounge', label: 'Lounge' },
+    { value: 'club', label: 'Club' },
     { value: 'cafe', label: 'Café' },
-    { value: 'fast-food', label: 'Fast Food' },
-    { value: 'bakery', label: 'Bakery' },
-    { value: 'other', label: 'Other' },
   ];
   readonly countryOptions: readonly UiOption[] = COUNTRIES.map((country) => ({
     value: country.code,

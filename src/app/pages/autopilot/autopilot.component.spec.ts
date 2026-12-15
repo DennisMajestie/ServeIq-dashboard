@@ -59,7 +59,6 @@ describe('AutopilotComponent', () => {
     expect(fixture.componentInstance.aiLoading()).toBe(false);
     expect(fixture.componentInstance.messages().length).toBe(2);
     expect(fixture.componentInstance.stats().chats).toBe(2);
-    expect(fixture.componentInstance.stats().successRate).toBe(100);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Assign 2 runners during peak hours.',
     );

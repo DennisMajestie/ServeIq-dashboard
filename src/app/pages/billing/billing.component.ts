@@ -102,7 +102,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
               }
               @if (sub.gracePeriodEndsAt) {
                 <div class="detail-row">
-                  <dt>Grace Period Ends</dt>
+                  <dt>Your access ends</dt>
                   <dd class="urgent">{{ sub.gracePeriodEndsAt | date: 'mediumDate' }}</dd>
                 </div>
               }
@@ -326,7 +326,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
       border-radius: var(--r-lg);
       background: var(--card);
       box-shadow: var(--shadow-sm);
-      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+      transition:
+        border-color 0.2s var(--ease),
+        box-shadow 0.2s var(--ease);
     }
     .plan-card:hover {
       border-color: var(--line-2);
@@ -334,7 +336,9 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
     }
     .plan-card--featured {
       border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-sm);
+      box-shadow:
+        inset 0 0 0 1px var(--accent),
+        var(--shadow-sm);
     }
     .plan-card--featured .plan-name {
       color: var(--accent-text);

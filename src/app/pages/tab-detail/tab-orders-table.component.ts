@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { OrderItem } from '@ombria/shared';
+import { isCharged, itemTotalKobo, itemUnitKobo } from '../../core/bill-estimate';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiEmptyStateComponent } from '../../ui/empty-state.component';
 import { UiIconComponent } from '../../ui/icon.component';
@@ -48,7 +49,10 @@ export interface TabQuantityChange {
               @for (item of orders(); track item.id) {
                 <tr>
                   <td data-label="Item">
-                    <strong>{{ item.menuItemName }}</strong>
+                    <strong>{{ item.menuItemName || 'Item' }}</strong>
+                    @if (!isCharged(item)) {
+                      <small class="td-not-charged">Not charged: {{ statusWord(item) }}</small>
+                    }
                   </td>
                   <td data-label="Qty">
                     <div class="td-qty">
@@ -83,11 +87,11 @@ export interface TabQuantityChange {
                     </div>
                   </td>
                   <td data-label="Price">
-                    <span class="num"><app-money [kobo]="item.priceKobo || 0" /></span>
+                    <span class="num"><app-money [kobo]="unitKobo(item)" /></span>
                   </td>
                   <td data-label="Subtotal">
                     <span class="num">
-                      <app-money [kobo]="(item.priceKobo || 0) * (item.quantity || 1)" />
+                      <app-money [kobo]="isCharged(item) ? lineKobo(item) : 0" />
                     </span>
                   </td>
                   <td data-label="Notes" class="td-notes">{{ item.notes || '—' }}</td>
@@ -175,6 +179,10 @@ export interface TabQuantityChange {
       color: var(--ink);
       font: inherit;
     }
+    .td-not-charged {
+      display: block;
+      color: var(--bad);
+    }
     .td-notes {
       color: var(--muted);
     }
@@ -183,14 +191,13 @@ export interface TabQuantityChange {
       flex-wrap: wrap;
       gap: 6px;
     }
-    @media (max-width: 720px) {
-      .td-orders__scroll {
-        display: none;
-      }
-    }
   `,
 })
 export class TabOrdersTableComponent {
+  readonly isCharged = isCharged;
+  readonly unitKobo = itemUnitKobo;
+  readonly lineKobo = itemTotalKobo;
+
   readonly orders = input<readonly OrderItem[]>([]);
   readonly trackingCode = input<string | null | undefined>(null);
   readonly addDisabled = input(false);
@@ -207,6 +214,10 @@ export class TabOrdersTableComponent {
   readonly qtyChange = output<TabQuantityChange>();
   readonly remove = output<OrderItem>();
   readonly copyTracking = output<void>();
+
+  statusWord(item: OrderItem): string {
+    return String(item.orderStatus ?? item.order_status ?? '').toLowerCase();
+  }
 
   onQtyInput(event: Event, item: OrderItem): void {
     const inputEl = event.target as HTMLInputElement;

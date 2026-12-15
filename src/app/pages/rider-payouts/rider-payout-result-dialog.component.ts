@@ -17,7 +17,7 @@ export interface RiderPayoutResultDialogData {
   template: `
     <app-ui-dialog title="Payout processed">
       <p>Paid {{ data.deliveriesPaid }} deliveries — <app-money [kobo]="data.totalKobo" /></p>
-      <p>Batch: {{ batchShort }}</p>
+      <p>Payout number: {{ batchShort }}</p>
       <div dialog-actions>
         <app-ui-button (click)="close()">Done</app-ui-button>
       </div>

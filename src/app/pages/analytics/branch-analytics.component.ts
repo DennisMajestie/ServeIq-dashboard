@@ -6,19 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {
-  Branch,
-  BranchKPI,
-  BranchesApiService,
-  DashboardStats,
-  PeakHoursEntry,
-  ReportsApiService,
-  SalesEntry,
-  TableVelocityEntry,
-  showApiErrorToast,
-} from '@ombria/shared';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
-import { ToastService } from '../../core/toast.service';
+import { BranchKPI, BranchesApiService, showApiErrorToast } from '@ombria/shared';
 import { downloadCsv } from '../../core/csv-export';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -52,12 +40,12 @@ interface RevenueTrendPoint {
 const CHART_COLOR_TOKENS = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6'] as const;
 
 const RANGE_OPTIONS: readonly UiOption[] = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'quarterly', label: 'Quarterly' },
-  { value: '6months', label: '6 Months' },
-  { value: 'annual', label: 'Annual' },
+  { value: 'daily', label: 'Today' },
+  { value: 'weekly', label: 'Last 7 days' },
+  { value: 'monthly', label: 'Last 30 days' },
+  { value: 'quarterly', label: 'Last 90 days' },
+  { value: '6months', label: 'Last 6 months' },
+  { value: 'annual', label: 'Last 12 months' },
 ];
 
 @Component({
@@ -78,7 +66,7 @@ const RANGE_OPTIONS: readonly UiOption[] = [
     <div class="phead">
       <div class="phead__text">
         <h1>Branch Analytics</h1>
-        <p>Compare KPIs across all branches</p>
+        <p>Compare how your branches are doing</p>
       </div>
       <div class="phead__actions">
         <app-ui-button (click)="exportComparison()" [disabled]="isLoading()"
@@ -106,16 +94,9 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       </div>
     </section>
 
-    @if (branches().length > 1) {
-      <app-ui-alert class="ba-alert" tone="info" role="note" title="Most figures are business-wide">
-        Revenue, orders, average ticket, active tables and open tabs are business-wide totals, not
-        per branch, so they read the same for every branch. Only table turnover is measured per
-        branch.
-      </app-ui-alert>
-    }
-    @if (failedParts().length) {
-      <app-ui-alert class="ba-alert" tone="warn" title="Some figures are missing">
-        Could not load {{ failedParts().join(', ') }}. They are shown as zero below.
+    @if (loadError(); as message) {
+      <app-ui-alert class="ba-alert" tone="bad" title="Could not load your branches' figures">
+        {{ message }}
         <app-ui-button alertAction variant="secondary" size="sm" icon="refresh" (click)="loadAll()"
           >Try Again</app-ui-button
         >
@@ -130,30 +111,29 @@ const RANGE_OPTIONS: readonly UiOption[] = [
     } @else {
       <div class="kpis">
         <article class="kpi kpi--1">
-          <span class="kpi__label">Total Revenue (All Branches)</span>
+          <span class="kpi__label">Total sales (all branches)</span>
           <strong class="kpi__value num">
             <app-money [kobo]="totalRevenueAll()" />
           </strong>
-          <small class="kpi__sub muted">{{ revenueTrendValue() }}</small>
         </article>
         <article class="kpi kpi--2">
-          <span class="kpi__label">Total Orders</span>
+          <span class="kpi__label">Paid bills</span>
           <strong class="kpi__value num">{{ totalOrdersAll().toLocaleString() }}</strong>
         </article>
         <article class="kpi kpi--3">
-          <span class="kpi__label">Avg Ticket (Weighted)</span>
+          <span class="kpi__label">Average bill</span>
           <strong class="kpi__value num">
             <app-money [kobo]="weightedAvgTicket()" />
           </strong>
         </article>
         <article class="kpi kpi--4">
-          <span class="kpi__label">Active Branches</span>
+          <span class="kpi__label">Branches</span>
           <strong class="kpi__value num">{{ branchKPIs().length }}</strong>
         </article>
       </div>
 
       <section class="card ba-section">
-        <h2>Branch Performance Comparison</h2>
+        <h2>Branch by branch</h2>
         @if (branchKPIs().length === 0) {
           <app-ui-empty-state icon="clock" title="No branch data available for this period" />
         } @else {
@@ -163,13 +143,12 @@ const RANGE_OPTIONS: readonly UiOption[] = [
                 <tr>
                   <th>Rank</th>
                   <th>Branch</th>
-                  <th>Revenue</th>
-                  <th>Orders</th>
-                  <th>Avg Ticket</th>
-                  <th>Table Turnover</th>
-                  <th>Active Tables</th>
-                  <th>Open Tabs</th>
-                  <th>Trend</th>
+                  <th>Sales</th>
+                  <th>Paid bills</th>
+                  <th>Average bill</th>
+                  <th>Time per table</th>
+                  <th>Tables in use now</th>
+                  <th>Open tabs now</th>
                 </tr>
               </thead>
               <tbody>
@@ -193,15 +172,6 @@ const RANGE_OPTIONS: readonly UiOption[] = [
                     <td class="num">{{ kpi.tableVelocity }} min</td>
                     <td class="num">{{ kpi.activeTables }}</td>
                     <td class="num">{{ kpi.openTabs }}</td>
-                    <td>
-                      <app-ui-badge
-                        [tone]="
-                          kpi.trend === 'up' ? 'good' : kpi.trend === 'down' ? 'bad' : 'neutral'
-                        "
-                      >
-                        {{ kpi.trendValue }}
-                      </app-ui-badge>
-                    </td>
                   </tr>
                 }
               </tbody>
@@ -212,7 +182,7 @@ const RANGE_OPTIONS: readonly UiOption[] = [
 
       @if (comparisonMetrics().length > 0) {
         <section class="ba-section">
-          <h2 class="ba-heading">Metric Breakdown</h2>
+          <h2 class="ba-heading">Side by side</h2>
           <div class="metrics-grid">
             @for (metric of comparisonMetrics(); track metric.label) {
               <article class="card metric-card">
@@ -246,11 +216,11 @@ const RANGE_OPTIONS: readonly UiOption[] = [
 
       @if (revenueTrends().length > 0) {
         <section class="card ba-section">
-          <h2>Revenue Trend (Last 30 Days)</h2>
+          <h2>Sales by day</h2>
           <app-ui-chart
             type="line"
             height="260px"
-            ariaLabel="Branch revenue trends"
+            ariaLabel="Sales by day for each branch"
             [labels]="trendLabels()"
             [datasets]="trendDatasets()"
           />
@@ -258,37 +228,37 @@ const RANGE_OPTIONS: readonly UiOption[] = [
       }
 
       <section class="ba-section">
-        <h2 class="ba-heading">Insights</h2>
+        <h2 class="ba-heading">Highlights</h2>
         <div class="insights-grid">
           @if (topBranch()) {
             <article class="card insight-card">
-              <span class="muted">Top Performer</span>
+              <span class="muted">Highest sales</span>
               <strong>{{ topBranch()!.branchName }}</strong>
               <p class="num muted">
-                Revenue: <app-money [kobo]="topBranch()!.totalRevenue" /> ({{
+                Sales: <app-money [kobo]="topBranch()!.totalRevenue" /> ({{
                   topBranch()!.totalOrders
                 }}
-                orders)
+                paid bills)
               </p>
             </article>
           }
           @if (bottomBranch() && branchKPIs().length > 1) {
             <article class="card insight-card">
-              <span class="muted">Needs Attention</span>
+              <span class="muted">Lowest sales</span>
               <strong>{{ bottomBranch()!.branchName }}</strong>
               <p class="num muted">
-                Revenue: <app-money [kobo]="bottomBranch()!.totalRevenue" /> —
-                {{ gapPercentage() }}% below leader
+                Sales: <app-money [kobo]="bottomBranch()!.totalRevenue" /> — {{ gapPercentage() }}%
+                below the top branch
               </p>
             </article>
           }
           <article class="card insight-card">
-            <span class="muted">Fastest Turnover</span>
+            <span class="muted">Quickest tables</span>
             <strong>{{ fastestTurnover()?.branchName || '—' }}</strong>
             <p class="num muted">{{ fastestTurnover()?.tableVelocity || 0 }} min avg</p>
           </article>
           <article class="card insight-card">
-            <span class="muted">Highest Avg Ticket</span>
+            <span class="muted">Highest average bill</span>
             <strong>{{ highestAvgTicket()?.branchName || '—' }}</strong>
             <p class="num muted">
               <app-money [kobo]="highestAvgTicket()?.avgTicket || 0" />
@@ -454,20 +424,18 @@ const RANGE_OPTIONS: readonly UiOption[] = [
   `,
 })
 export class BranchAnalyticsComponent implements OnInit {
-  private readonly reportsApi = inject(ReportsApiService);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly currency = inject(CurrencyContextService);
-  private readonly toasts = inject(ToastService);
 
   readonly rangeOptions = RANGE_OPTIONS;
-  readonly branches = signal<Branch[]>([]);
   readonly branchKPIs = signal<BranchKPI[]>([]);
   readonly comparisonMetrics = signal<ComparisonMetric[]>([]);
-  readonly revenueTrends = signal<RevenueTrendPoint[]>([]);
+  readonly revenueTrends = signal<readonly RevenueTrendPoint[]>([]);
 
   readonly isLoading = signal(true);
-  /** Names of the requests that failed on the last load (#22). */
-  readonly failedParts = signal<string[]>([]);
+  readonly loadError = signal<string | null>(null);
+  /** Only the newest request may fill the page when dates change quickly. */
+  private latestRequest = 0;
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   readonly selectedRange = signal<string>('monthly');
@@ -483,17 +451,16 @@ export class BranchAnalyticsComponent implements OnInit {
     const totalOrd = this.totalOrdersAll();
     return totalOrd > 0 ? totalRev / totalOrd : 0;
   });
-  readonly revenueTrendValue = computed(() => {
-    const kpis = this.branchKPIs();
-    return kpis.length === 0 ? '—' : kpis[0].trendValue;
-  });
   readonly topBranch = computed(() => this.branchKPIs()[0] || null);
   readonly bottomBranch = computed(() => {
     const kpis = this.branchKPIs();
     return kpis.length > 1 ? kpis[kpis.length - 1] : null;
   });
   readonly fastestTurnover = computed(() => {
-    const kpis = [...this.branchKPIs()].sort((a, b) => a.tableVelocity - b.tableVelocity);
+    // 0 means no table was used, not a very quick one.
+    const kpis = this.branchKPIs()
+      .filter((k) => k.tableVelocity > 0)
+      .sort((a, b) => a.tableVelocity - b.tableVelocity);
     return kpis[0] || null;
   });
   readonly highestAvgTicket = computed(() => {
@@ -565,25 +532,30 @@ export class BranchAnalyticsComponent implements OnInit {
 
   loadAll(): void {
     this.isLoading.set(true);
-    this.failedParts.set([]);
-    const df = this.dateFrom() || undefined;
-    const dt = this.dateTo() || undefined;
-
-    this.branchesApi.list().subscribe({
-      next: (branches) => {
-        this.branches.set(branches);
-        this.loadBranchData(branches, df, dt);
-      },
-      error: (err: unknown) => {
-        this.toasts.toast(showApiErrorToast(err, 'Could not load branches.'), { warn: true });
-        this.failedParts.set(['branches']);
-        this.branches.set([]);
-        this.branchKPIs.set([]);
-        this.comparisonMetrics.set([]);
-        this.revenueTrends.set([]);
-        this.isLoading.set(false);
-      },
-    });
+    this.loadError.set(null);
+    const request = ++this.latestRequest;
+    this.branchesApi
+      .getBusinessKPIs(this.dateFrom() || undefined, this.dateTo() || undefined)
+      .subscribe({
+        next: (data) => {
+          if (request !== this.latestRequest) return;
+          const kpis = [...(data?.branchComparison ?? [])].sort(
+            (a, b) => b.totalRevenue - a.totalRevenue,
+          );
+          this.branchKPIs.set(kpis.map((kpi, index) => ({ ...kpi, rank: index + 1 })));
+          this.buildComparisonMetrics(this.branchKPIs());
+          this.revenueTrends.set(data?.trends ?? []);
+          this.isLoading.set(false);
+        },
+        error: (err: unknown) => {
+          if (request !== this.latestRequest) return;
+          this.loadError.set(showApiErrorToast(err, 'The server did not respond.'));
+          this.branchKPIs.set([]);
+          this.comparisonMetrics.set([]);
+          this.revenueTrends.set([]);
+          this.isLoading.set(false);
+        },
+      });
   }
 
   rankTone(rank: number): 'good' | 'info' | 'warn' | 'neutral' {
@@ -602,12 +574,12 @@ export class BranchAnalyticsComponent implements OnInit {
   exportComparison(): void {
     const headers = [
       'Branch',
-      'Revenue',
-      'Orders',
-      'Avg Ticket',
-      'Table Turnover (min)',
-      'Active Tables',
-      'Open Tabs',
+      'Sales',
+      'Paid bills',
+      'Average bill',
+      'Minutes per table',
+      'Tables in use now',
+      'Open tabs now',
     ];
     const rows = this.branchKPIs().map((k) => [
       k.branchName,
@@ -622,105 +594,10 @@ export class BranchAnalyticsComponent implements OnInit {
     downloadCsv(`branch-comparison-${this.dateFrom()}_to_${this.dateTo()}.csv`, csv);
   }
 
-  private loadBranchData(branches: Branch[], df: string | undefined, dt: string | undefined): void {
-    if (branches.length === 0) {
-      this.branchKPIs.set([]);
-      this.comparisonMetrics.set([]);
-      this.revenueTrends.set([]);
-      this.isLoading.set(false);
-      return;
-    }
-
-    const failed: { part: string; err: unknown }[] = [];
-    const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
-      source.pipe(
-        catchError((err: unknown) => {
-          failed.push({ part, err });
-          return of(fallback);
-        }),
-      );
-
-    const branchCalls = branches.map((branch) =>
-      forkJoin({
-        stats: orFallback<DashboardStats | null>(this.branchesApi.getStats(), 'live stats', null),
-        sales: orFallback(this.reportsApi.getSales(df, dt), 'sales', [] as SalesEntry[]),
-        peakHours: orFallback(
-          this.reportsApi.getPeakHours(branch.id, df, dt),
-          `peak hours (${branch.name})`,
-          [] as PeakHoursEntry[],
-        ),
-        velocity: orFallback(
-          this.reportsApi.getTableVelocity(branch.id, df, dt),
-          `table turnover (${branch.name})`,
-          [] as TableVelocityEntry[],
-        ),
-      }).pipe(
-        map(({ stats, sales, peakHours, velocity }) => ({
-          branch,
-          stats,
-          sales,
-          peakHours,
-          velocity,
-        })),
-      ),
-    );
-
-    forkJoin(branchCalls).subscribe((results) => {
-      this.failedParts.set([...new Set(failed.map((f) => f.part))]);
-      if (failed.length) {
-        this.toasts.toast(
-          showApiErrorToast(failed[0].err, 'Some branch figures could not be loaded.'),
-          { warn: true },
-        );
-      }
-      const kpis = results.map((r) =>
-        this.calculateBranchKPI(r.branch, r.stats, r.sales, r.velocity),
-      );
-      kpis.sort((a, b) => b.totalRevenue - a.totalRevenue);
-      kpis.forEach((kpi, idx) => {
-        kpi.rank = idx + 1;
-      });
-
-      this.branchKPIs.set(kpis);
-      this.buildComparisonMetrics(kpis);
-      this.buildRevenueTrends(results);
-      this.isLoading.set(false);
-    });
-  }
-
-  private calculateBranchKPI(
-    branch: Branch,
-    stats: DashboardStats | null,
-    sales: SalesEntry[],
-    velocity: TableVelocityEntry[],
-  ): BranchKPI {
-    const totalRevenue = sales.reduce((s, e) => s + e.revenueKobo, 0);
-    const totalOrders = sales.reduce((s, e) => s + e.orderCount, 0);
-    const avgTicket = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-    const tableVelocity =
-      velocity.length > 0
-        ? Math.round(velocity.reduce((s, v) => s + v.avgDurationMinutes, 0) / velocity.length)
-        : 0;
-
-    return {
-      branchId: branch.id,
-      branchName: branch.name,
-      totalRevenue,
-      totalOrders,
-      avgTicket,
-      activeTables: stats?.activeTables || 0,
-      openTabs: stats?.openTabs || 0,
-      tableVelocity,
-      trend: totalRevenue > 0 ? 'up' : 'neutral',
-      trendValue: '—',
-      rank: 0,
-    };
-  }
-
   private buildComparisonMetrics(kpis: BranchKPI[]): void {
     this.comparisonMetrics.set([
       {
-        label: 'Total Revenue',
+        label: 'Sales',
         unit: 'currency',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -730,7 +607,7 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
       {
-        label: 'Total Orders',
+        label: 'Paid bills',
         unit: 'number',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -740,7 +617,7 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
       {
-        label: 'Avg Ticket',
+        label: 'Average bill',
         unit: 'currency',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -750,7 +627,7 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
       {
-        label: 'Table Turnover',
+        label: 'Time per table',
         unit: 'minutes',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -760,7 +637,7 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
       {
-        label: 'Active Tables',
+        label: 'Tables in use now',
         unit: 'number',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -770,7 +647,7 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
       {
-        label: 'Open Tabs',
+        label: 'Open tabs now',
         unit: 'number',
         branches: kpis.map((k, i) => ({
           branchId: k.branchId,
@@ -780,22 +657,5 @@ export class BranchAnalyticsComponent implements OnInit {
         })),
       },
     ]);
-  }
-
-  private buildRevenueTrends(results: readonly { branch: Branch; sales: SalesEntry[] }[]): void {
-    const allDates = new Set<string>();
-    results.forEach((r) => {
-      r.sales.forEach((s) => allDates.add(s.date));
-    });
-    const sortedDates = Array.from(allDates).sort();
-    this.revenueTrends.set(
-      sortedDates.map((date) => ({
-        date,
-        branches: results.map((r) => ({
-          branchId: r.branch.id,
-          revenue: r.sales.find((s) => s.date === date)?.revenueKobo || 0,
-        })),
-      })),
-    );
   }
 }

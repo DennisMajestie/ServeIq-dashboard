@@ -21,11 +21,11 @@ import { ToastService } from '../../../core/toast.service';
   imports: [UiButtonComponent, UiDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Reconciliation complete">
-      <p>{{ adjustments().length }} adjustment(s) applied.</p>
+    <app-ui-dialog title="Stock count saved">
+      <p>{{ adjustments().length }} item(s) corrected.</p>
       @for (adjustment of adjustments(); track adjustment.movementId) {
         <div class="rec-adjustment">
-          <span>{{ adjustment.menuItemId.slice(0, 8) }}</span>
+          <span>{{ data.names?.[adjustment.menuItemId] || 'Item' }}</span>
           <span class="num">{{ adjustment.delta > 0 ? '+' : '' }}{{ adjustment.delta }}</span>
         </div>
       }
@@ -53,7 +53,9 @@ import { ToastService } from '../../../core/toast.service';
   `,
 })
 export class ReconcileResultDialogComponent {
-  readonly data = inject<{ adjustments: ReconcileAdjustment[] }>(DIALOG_DATA);
+  readonly data = inject<{ adjustments: ReconcileAdjustment[]; names?: Record<string, string> }>(
+    DIALOG_DATA,
+  );
   private readonly ref = inject(DialogRef);
   readonly adjustments = signal(this.data.adjustments ?? []);
 
@@ -69,8 +71,8 @@ export class ReconcileResultDialogComponent {
   template: `
     <div class="phead">
       <div class="phead__text">
-        <h1>Reconcile Stock</h1>
-        <p>Enter physical counts and post adjustments.</p>
+        <h1>Count stock</h1>
+        <p>Count what is on the shelf and enter it here. Saving corrects your stock.</p>
       </div>
       <app-ui-button variant="secondary" (click)="goTo('/inventory')"
         >Back to Inventory</app-ui-button
@@ -90,20 +92,22 @@ export class ReconcileResultDialogComponent {
             <thead>
               <tr>
                 <th scope="col">Item</th>
-                <th scope="col" class="num">Book count</th>
-                <th scope="col">Physical count</th>
-                <th scope="col" class="num">Delta</th>
+                <th scope="col" class="num">In the system</th>
+                <th scope="col">You counted</th>
+                <th scope="col" class="num">Difference</th>
               </tr>
             </thead>
             <tbody>
               @for (item of items(); track item.id) {
                 <tr class="rec-row">
-                  <td><strong>{{ item.name }}</strong></td>
+                  <td>
+                    <strong>{{ item.name }}</strong>
+                  </td>
                   <td class="num">{{ item.quantityInStock }}</td>
                   <td>
                     <app-ui-input
                       type="number"
-                      [attr.aria-label]="'Physical count for ' + item.name"
+                      [attr.aria-label]="'Counted number of ' + item.name"
                       [value]="countValue(item)"
                       (change)="onCount($event, item.id)"
                     />
@@ -112,7 +116,7 @@ export class ReconcileResultDialogComponent {
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="4"><app-ui-empty-state title="No items to reconcile" /></td>
+                  <td colspan="4"><app-ui-empty-state title="No items to count" /></td>
                 </tr>
               }
             </tbody>
@@ -125,7 +129,7 @@ export class ReconcileResultDialogComponent {
               [loading]="isSubmitting()"
               (click)="submit()"
             >
-              {{ isSubmitting() ? 'Submitting...' : 'Submit Reconciliation' }}
+              {{ isSubmitting() ? 'Saving...' : 'Save stock count' }}
             </app-ui-button>
           </div>
         }
@@ -247,10 +251,13 @@ export class ReconcileComponent implements OnInit {
           this.reconcileId.set(readOrCreateReconcileId());
           this.dialogs.open(ReconcileResultDialogComponent, {
             adjustments: result.adjustments ?? [],
+            names: Object.fromEntries(this.items().map((item) => [item.id, item.name])),
           });
         },
         error: (err: unknown) => {
-          this.toasts.toast(showApiErrorToast(err, 'Could not reconcile stock'), { warn: true });
+          this.toasts.toast(showApiErrorToast(err, 'Could not save the stock count'), {
+            warn: true,
+          });
         },
       });
   }

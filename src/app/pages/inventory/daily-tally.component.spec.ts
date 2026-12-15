@@ -72,7 +72,7 @@ describe('DailyTallyComponent', () => {
     expect(text).toContain('10,000.00');
     expect(text).toContain('4,500.00');
     expect(text).toContain('Bottled Water');
-    expect(text).toContain('Valid');
+    expect(text).toContain('Everything adds up');
 
     fixture.componentInstance.onDateChange('2026-02-28');
     expect(spy).toHaveBeenLastCalledWith('2026-02-28');
@@ -122,7 +122,7 @@ describe('DailyTallyComponent', () => {
 
     expect(fixture.componentInstance.loadError()).toBe('Tally service down.');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load the tally for this date');
+    expect(text).toContain('Could not load the count for this date');
     expect(text).toContain('Tally service down.');
     expect(text).not.toContain('No data for this date.');
   });

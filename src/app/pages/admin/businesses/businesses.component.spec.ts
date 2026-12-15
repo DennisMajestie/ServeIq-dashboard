@@ -108,21 +108,16 @@ describe('BusinessesComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('filters businesses, computes KPIs, toggles active state, extends subscriptions, and impersonates to /dashboard', () => {
+  it('filters businesses, computes KPIs, toggles active state, and impersonates to /dashboard', async () => {
     const adminApi = TestBed.inject(AdminApiService);
     const auth = TestBed.inject(AuthService);
     const router = TestBed.inject(Router);
 
     vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
-      of({ data: sampleBusinesses, meta: { total: 2 } }),
-    );
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(of(sampleBusinesses));
     const toggleSpy = vi
       .spyOn(adminApi, 'toggleBusinessActive')
       .mockReturnValue(of({ ...sampleBusinesses[0], isActive: false }));
-    const extendSpy = vi
-      .spyOn(adminApi, 'extendSubscription')
-      .mockReturnValue(of({ success: true }));
     const impersonateSpy = vi.spyOn(auth, 'impersonate').mockReturnValue(of({ token: 'imp-1' }));
     const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
@@ -138,17 +133,14 @@ describe('BusinessesComponent', () => {
     expect(fixture.componentInstance.filteredBusinesses().map((b) => b.id)).toEqual(['b-2']);
     fixture.componentInstance.subFilter.set('all');
 
-    // Toggle active
-    fixture.componentInstance.toggleActive(sampleBusinesses[0]);
+    // Toggle active, after confirming
+    const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(false);
+    await fixture.componentInstance.toggleActive(sampleBusinesses[0]);
+    expect(toggleSpy).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    await fixture.componentInstance.toggleActive(sampleBusinesses[0]);
     expect(toggleSpy).toHaveBeenCalledWith('b-1', false);
     expect(fixture.componentInstance.businesses()[0].isActive).toBe(false);
-
-    // Extend subscription (30 days)
-    fixture.componentInstance.extendSubscription(sampleBusinesses[1]);
-    expect(extendSpy).toHaveBeenCalledWith('b-2', 30);
-    expect(fixture.componentInstance.subStatus(fixture.componentInstance.businesses()[1])).toBe(
-      'active',
-    );
 
     // Impersonate
     fixture.componentInstance.openDashboard(sampleBusinesses[0]);
@@ -163,16 +155,12 @@ describe('BusinessesComponent', () => {
     const router = TestBed.inject(Router);
 
     vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
-      of({ data: sampleBusinesses, meta: { total: 2 } }),
-    );
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(of(sampleBusinesses));
     const listTplSpy = vi
       .spyOn(adminApi, 'listBusinessShiftTemplates')
       .mockReturnValue(of(sampleTemplates));
     const create$ = new Subject<ShiftTemplate>();
-    const createTplSpy = vi
-      .spyOn(adminApi, 'createBusinessShiftTemplate')
-      .mockReturnValue(create$);
+    const createTplSpy = vi.spyOn(adminApi, 'createBusinessShiftTemplate').mockReturnValue(create$);
     const deleteTplSpy = vi
       .spyOn(adminApi, 'deleteBusinessShiftTemplate')
       .mockReturnValue(of({ success: true }));
@@ -191,9 +179,9 @@ describe('BusinessesComponent', () => {
     expect(listTplSpy).toHaveBeenCalledWith('b-1');
 
     // Open "+ New Shift Template"
-    const newBtn = Array.from(dialogEl?.querySelectorAll<HTMLElement>('[role="button"]') ?? []).find(
-      (b) => b.textContent?.includes('New Shift Template'),
-    );
+    const newBtn = Array.from(
+      dialogEl?.querySelectorAll<HTMLElement>('[role="button"]') ?? [],
+    ).find((b) => b.textContent?.includes('New Shift Template'));
     newBtn?.click();
     tick();
 
@@ -244,7 +232,7 @@ describe('BusinessesComponent', () => {
     vi.spyOn(adminApi, 'getStats').mockReturnValue(
       throwError(() => ({ serverMessage: 'Stats down' })),
     );
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(
       throwError(() => ({ serverMessage: 'List down' })),
     );
 
@@ -256,18 +244,17 @@ describe('BusinessesComponent', () => {
     expect(fixture.componentInstance.isLoading()).toBe(false);
   });
 
-  it('guards toggle, extend and impersonate against double clicks and toasts their errors (#61)', () => {
+  it('guards toggle, log out and impersonate against double clicks and toasts their errors (#61)', async () => {
     const adminApi = TestBed.inject(AdminApiService);
     const auth = TestBed.inject(AuthService);
     const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
     vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
-      of({ data: sampleBusinesses, meta: { total: 2 } }),
-    );
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(of(sampleBusinesses));
     const toggle$ = new Subject<AdminBusiness>();
     const toggleSpy = vi.spyOn(adminApi, 'toggleBusinessActive').mockReturnValue(toggle$);
-    const extend$ = new Subject<{ success: boolean }>();
-    const extendSpy = vi.spyOn(adminApi, 'extendSubscription').mockReturnValue(extend$);
+    const logout$ = new Subject<unknown>();
+    const logoutSpy = vi.spyOn(adminApi, 'forceLogoutBusiness').mockReturnValue(logout$);
+    vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
     const impersonate$ = new Subject<unknown>();
     const impersonateSpy = vi.spyOn(auth, 'impersonate').mockReturnValue(impersonate$);
 
@@ -275,23 +262,27 @@ describe('BusinessesComponent', () => {
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
 
-    cmp.toggleActive(sampleBusinesses[0]);
-    cmp.toggleActive(sampleBusinesses[0]);
+    await Promise.all([
+      cmp.toggleActive(sampleBusinesses[0]),
+      cmp.toggleActive(sampleBusinesses[0]),
+    ]);
     expect(toggleSpy).toHaveBeenCalledTimes(1);
     expect(cmp.togglingIds().has('b-1')).toBe(true);
     // A different row is not blocked.
-    cmp.toggleActive(sampleBusinesses[1]);
+    await cmp.toggleActive(sampleBusinesses[1]);
     expect(toggleSpy).toHaveBeenCalledTimes(2);
     toggle$.error({ serverMessage: 'Cannot deactivate' });
     expect(cmp.togglingIds().size).toBe(0);
     expect(toastSpy).toHaveBeenCalledWith('Cannot deactivate', { warn: true });
 
-    cmp.extendSubscription(sampleBusinesses[1]);
-    cmp.extendSubscription(sampleBusinesses[1]);
-    expect(extendSpy).toHaveBeenCalledTimes(1);
-    extend$.error({ serverMessage: 'Extension refused' });
-    expect(cmp.extendingIds().size).toBe(0);
-    expect(toastSpy).toHaveBeenCalledWith('Extension refused', { warn: true });
+    await Promise.all([
+      cmp.logOutEveryone(sampleBusinesses[1]),
+      cmp.logOutEveryone(sampleBusinesses[1]),
+    ]);
+    expect(logoutSpy).toHaveBeenCalledTimes(1);
+    logout$.error({ serverMessage: 'Log out refused' });
+    expect(cmp.loggingOutIds().size).toBe(0);
+    expect(toastSpy).toHaveBeenCalledWith('Log out refused', { warn: true });
 
     cmp.openDashboard(sampleBusinesses[0]);
     cmp.openDashboard(sampleBusinesses[1]);
@@ -308,9 +299,7 @@ describe('BusinessesComponent', () => {
     const dialogs = TestBed.inject(DialogService);
     const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
     vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(adminApi, 'listBusinesses').mockReturnValue(
-      of({ data: sampleBusinesses, meta: { total: 2 } }),
-    );
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(of(sampleBusinesses));
     const listTplSpy = vi
       .spyOn(adminApi, 'listBusinessShiftTemplates')
       .mockReturnValueOnce(throwError(() => ({ serverMessage: 'Templates down' })))
@@ -347,5 +336,50 @@ describe('BusinessesComponent', () => {
     dialog.saveTemplate();
     expect(toastSpy).toHaveBeenCalledWith('Name already used', { warn: true });
     expect(dialog.isSaving()).toBe(false);
+  });
+
+  it('searches and pages through every business, not only the first 20', () => {
+    const adminApi = TestBed.inject(AdminApiService);
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(
+      of(
+        Array.from({ length: 45 }, (_, i) => ({
+          ...sampleBusinesses[0],
+          id: `b-${i + 1}`,
+          name: `Kitchen ${i + 1}`,
+        })),
+      ),
+    );
+    const fixture = TestBed.createComponent(BusinessesComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    const rows = () => (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length;
+
+    expect(rows()).toBe(20);
+    cmp.page.set(3);
+    fixture.detectChanges();
+    expect(rows()).toBe(5);
+
+    cmp.setSearch('kitchen 45');
+    fixture.detectChanges();
+    expect(cmp.pageMeta().page).toBe(1);
+    expect(cmp.pageRows().map((b) => b.id)).toEqual(['b-45']);
+  });
+
+  it('does not offer to lock out the business the platform admin belongs to', () => {
+    localStorage.setItem('businessId', 'b-1');
+    const adminApi = TestBed.inject(AdminApiService);
+    vi.spyOn(adminApi, 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(adminApi, 'listAllBusinesses').mockReturnValue(of(sampleBusinesses));
+    const fixture = TestBed.createComponent(BusinessesComponent);
+    fixture.detectChanges();
+    localStorage.removeItem('businessId');
+
+    const [own, other] = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'),
+    ).map((row) => row.textContent);
+    expect(own).not.toContain('Deactivate');
+    expect(own).not.toContain('Log out everyone');
+    expect(other).toContain('Log out everyone');
   });
 });

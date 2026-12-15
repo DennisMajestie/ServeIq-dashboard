@@ -60,7 +60,7 @@ import { SettingsFormService } from './settings-form.service';
               <p>Confirm bookings instantly instead of leaving them pending.</p>
             </div>
             <app-ui-switch
-              label="Auto-confirm bookings"
+              label="Accept bookings automatically"
               [checked]="autoConfirm()"
               (checkedChange)="autoConfirm.set($event)"
             />
@@ -87,7 +87,11 @@ import { SettingsFormService } from './settings-form.service';
         </div>
 
         <div class="set-grid set-grid--2">
-          <app-ui-form-field label="Max party size" for="res-party" hint="Largest party a customer can book for online.">
+          <app-ui-form-field
+            label="Largest group"
+            for="res-party"
+            hint="Largest party a customer can book for online."
+          >
             <app-ui-input
               id="res-party"
               type="number"
@@ -98,7 +102,11 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="party.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Advance booking days" for="res-advance" hint="How far ahead customers can book. E.g. 30.">
+          <app-ui-form-field
+            label="How many days ahead guests can book"
+            for="res-advance"
+            hint="How far ahead customers can book. E.g. 30."
+          >
             <app-ui-input
               id="res-advance"
               type="number"
@@ -109,7 +117,11 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="advance.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Default duration (minutes)" for="res-duration" hint="How long a booking reserves a table for.">
+          <app-ui-form-field
+            label="How long a booking lasts (minutes)"
+            for="res-duration"
+            hint="How long a booking reserves a table for."
+          >
             <app-ui-input
               id="res-duration"
               type="number"
@@ -120,7 +132,11 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="duration.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Slot interval (minutes)" for="res-slot" hint="Time between bookable slots on the menu.">
+          <app-ui-form-field
+            label="Minutes between booking times"
+            for="res-slot"
+            hint="For example, 30 offers 6:00, 6:30 and 7:00."
+          >
             <app-ui-input
               id="res-slot"
               type="number"

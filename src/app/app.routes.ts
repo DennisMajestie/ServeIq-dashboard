@@ -360,6 +360,22 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'admin/users',
+        title: 'Users',
+        canActivate: [superAdminGuard],
+        loadComponent: () =>
+          import('./pages/admin/users/users.component').then((m) => m.UsersComponent),
+      },
+      {
+        path: 'admin/payment-notifications',
+        title: 'Payment Notifications',
+        canActivate: [superAdminGuard],
+        loadComponent: () =>
+          import('./pages/admin/payment-notifications/payment-notifications.component').then(
+            (m) => m.PaymentNotificationsComponent,
+          ),
+      },
+      {
         path: 'admin/audit-logs',
         title: 'Audit Logs',
         canActivate: [superAdminGuard],

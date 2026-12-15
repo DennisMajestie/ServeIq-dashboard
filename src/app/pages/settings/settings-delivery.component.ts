@@ -25,9 +25,9 @@ import { SettingsFormService } from './settings-form.service';
           <div class="set-card__title">
             <h2>Home Delivery</h2>
             <p>
-              Let customers order for home delivery on the public menu. Dispatch orders are
-              prepaid by the customer, and riders assigned from the Delivery Board accept and
-              complete each run.
+              Let customers order for home delivery on the public menu. These orders are prepaid by
+              the customer, and riders assigned from the Delivery Board accept and complete each
+              run.
             </p>
           </div>
         </header>
@@ -44,7 +44,11 @@ import { SettingsFormService } from './settings-form.service';
         </div>
 
         <div class="set-grid set-grid--2">
-          <app-ui-form-field label="Delivery fee" for="del-fee" hint="Flat fee customers pay for every delivery. E.g. ₦1,500.">
+          <app-ui-form-field
+            label="Delivery fee"
+            for="del-fee"
+            hint="Flat fee customers pay for every delivery. E.g. ₦1,500."
+          >
             <app-ui-input
               id="del-fee"
               type="number"
@@ -55,7 +59,11 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="fee.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="Rider payout" for="del-payout" hint="What each rider earns per completed delivery. E.g. ₦1,000.">
+          <app-ui-form-field
+            label="Rider payout"
+            for="del-payout"
+            hint="What each rider earns per completed delivery. E.g. ₦1,000."
+          >
             <app-ui-input
               id="del-payout"
               type="number"

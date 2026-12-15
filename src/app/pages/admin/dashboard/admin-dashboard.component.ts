@@ -1,39 +1,59 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  WritableSignal,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AdminApiService, AdminBusiness, AdminStats, showApiErrorToast } from '@ombria/shared';
-import { Subscription, interval } from 'rxjs';
+import {
+  AdminApiService,
+  AdminBusiness,
+  AdminStats,
+  AdminSystemHealth,
+  AdminWebhookEvent,
+  showApiErrorToast,
+} from '@ombria/shared';
+import { Observable } from 'rxjs';
 import { ToastService } from '../../../core/toast.service';
 import { UiBadgeComponent } from '../../../ui/badge.component';
 import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
+import { MoneyComponent } from '../../../ui/money.component';
 import { UiSkeletonComponent } from '../../../ui/skeleton.component';
-
-export interface ConsoleLog {
-  readonly timestamp: string;
-  readonly level: 'info' | 'success' | 'warn';
-  readonly message: string;
-}
+import { outcomeOf, providerName } from '../payment-notifications/webhook-labels';
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [RouterLink, UiBadgeComponent, UiEmptyStateComponent, UiSkeletonComponent],
+  imports: [
+    DatePipe,
+    MoneyComponent,
+    RouterLink,
+    UiBadgeComponent,
+    UiEmptyStateComponent,
+    UiSkeletonComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="admin-dash">
       <div class="phead">
         <div class="phead__text">
-          <span class="phead__eyebrow">PLATFORM COMMAND PANEL</span>
-          <h1>System Overview Console</h1>
-          <p>Global operations, Autopilot telemetry, and business instances.</p>
+          <h1>Platform Overview</h1>
+          <p>How ServeIQ is doing across every business.</p>
         </div>
         <div class="phead__actions">
           <a class="nav-btn nav-btn--primary" routerLink="/admin/businesses">Manage Businesses</a>
-          <a class="nav-btn nav-btn--secondary" routerLink="/autopilot">Autopilot AI</a>
+          <a class="nav-btn nav-btn--secondary" routerLink="/admin/payment-notifications"
+            >Payment Notifications</a
+          >
         </div>
       </div>
 
       @if (loading()) {
         <section class="stats-row" aria-busy="true">
-          @for (item of [0, 1, 2]; track item) {
+          @for (item of [0, 1, 2, 3]; track item) {
             <div class="card kpi-card">
               <app-ui-skeleton height="56px" />
             </div>
@@ -43,15 +63,19 @@ export interface ConsoleLog {
         <section class="stats-row">
           <article class="card kpi-card">
             <span class="kpi-value num">{{ stats()?.totalBusinesses ?? '—' }}</span>
-            <span class="kpi-label">Active Tenants</span>
+            <span class="kpi-label">Businesses</span>
           </article>
           <article class="card kpi-card">
             <span class="kpi-value num">{{ stats()?.activeBusinesses ?? '—' }}</span>
-            <span class="kpi-label">Operational</span>
+            <span class="kpi-label">Active</span>
           </article>
           <article class="card kpi-card">
             <span class="kpi-value num">{{ stats()?.totalBranches ?? '—' }}</span>
-            <span class="kpi-label">Total Outlets</span>
+            <span class="kpi-label">Branches</span>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-value num">{{ stats()?.newBusinessesThisMonth ?? '—' }}</span>
+            <span class="kpi-label">New This Month</span>
           </article>
         </section>
       }
@@ -60,50 +84,55 @@ export interface ConsoleLog {
         <div class="panel-col">
           <section class="card panel">
             <div class="panel-head">
-              <h2>Platform Live Activity Stream</h2>
-              <app-ui-badge tone="info">LIVE MONITOR</app-ui-badge>
+              <h2>Latest Payment Notifications</h2>
+              <a class="view-all" routerLink="/admin/payment-notifications">View all</a>
             </div>
-            <div class="terminal" aria-live="off">
-              @for (log of consoleLogs(); track $index) {
-                <div class="log-line" [class]="'log-line--' + log.level">
-                  <span class="log-time">[{{ log.timestamp }}]</span>
-                  <span class="log-level">{{ log.level.toUpperCase() }}</span>
-                  <span>{{ log.message }}</span>
-                </div>
-              }
-            </div>
+            @if (eventsError()) {
+              <p class="muted" role="alert">{{ eventsError() }}</p>
+            } @else if (!events()) {
+              <app-ui-skeleton height="120px" />
+            } @else {
+              <div class="biz-list">
+                @for (event of events(); track event.id) {
+                  <div class="biz-row">
+                    <div class="biz-info">
+                      <strong>{{ providerName(event.provider) }}</strong>
+                      <small class="muted">
+                        @if (event.amountKobo !== null) {
+                          <app-money [kobo]="event.amountKobo" /> ·
+                        }
+                        {{ event.createdAt | date: 'd MMM, HH:mm' }}
+                      </small>
+                    </div>
+                    <app-ui-badge [tone]="outcomeOf(event.outcome).tone">{{
+                      outcomeOf(event.outcome).label
+                    }}</app-ui-badge>
+                  </div>
+                } @empty {
+                  <p class="muted">No payment provider has sent anything yet.</p>
+                }
+              </div>
+            }
           </section>
 
           <section class="card panel">
             <div class="panel-head">
-              <h2>Platform Resource Metrics</h2>
+              <h2>Subscriptions by Plan</h2>
             </div>
             <div class="telemetry">
-              <div class="tel-item">
-                <div class="tel-row">
-                  <span>System Success Rate</span>
-                  <strong class="num">99.98%</strong>
+              @for (plan of plans(); track plan.name) {
+                <div class="tel-item">
+                  <div class="tel-row">
+                    <span>{{ plan.name }}</span>
+                    <strong class="num">{{ plan.count }}</strong>
+                  </div>
+                  <div class="bar">
+                    <span class="bar__fill bar__fill--accent" [style.width.%]="plan.percent"></span>
+                  </div>
                 </div>
-                <div class="bar"><span class="bar__fill bar__fill--good" style="width: 99.98%"></span></div>
-              </div>
-              <div class="tel-item">
-                <div class="tel-row">
-                  <span>Autopilot Pipeline Latency</span>
-                  <strong class="num">124ms</strong>
-                </div>
-                <div class="bar"><span class="bar__fill bar__fill--accent" style="width: 75%"></span></div>
-              </div>
-              <div class="tel-item">
-                <div class="tel-row">
-                  <span>Free vs Pro vs Enterprise</span>
-                  <strong class="num">40% / 45% / 15%</strong>
-                </div>
-                <div class="bar bar--segmented">
-                  <span class="seg-free" style="width: 40%" title="Free"></span>
-                  <span class="seg-pro" style="width: 45%" title="Pro"></span>
-                  <span class="seg-ent" style="width: 15%" title="Enterprise"></span>
-                </div>
-              </div>
+              } @empty {
+                <p class="muted">{{ stats() ? 'No subscriptions yet.' : '—' }}</p>
+              }
             </div>
           </section>
         </div>
@@ -111,7 +140,7 @@ export interface ConsoleLog {
         <div class="panel-col">
           <section class="card panel">
             <div class="panel-head">
-              <h2>Recent Deployments</h2>
+              <h2>Newest Businesses</h2>
               <a class="view-all" routerLink="/admin/businesses">View all</a>
             </div>
             @if (loading()) {
@@ -122,7 +151,7 @@ export interface ConsoleLog {
               </div>
             } @else if (!recentBusinesses().length) {
               <app-ui-empty-state
-                title="No deployments"
+                title="No businesses"
                 message="No business accounts registered."
               />
             } @else {
@@ -136,12 +165,12 @@ export interface ConsoleLog {
                       <strong>{{ biz.name }}</strong>
                       <small class="muted">
                         {{ biz.type }} · {{ biz.branches?.length ?? 0 }} Branch{{
-                          biz.branches?.length === 1 ? '' : 'es'
+                          (biz.branches?.length ?? 0) === 1 ? '' : 'es'
                         }}
                       </small>
                     </div>
                     <app-ui-badge [tone]="isBizActive(biz) ? 'good' : 'bad'">
-                      {{ isBizActive(biz) ? 'Active' : 'Locked' }}
+                      {{ isBizActive(biz) ? 'Active' : 'Inactive' }}
                     </app-ui-badge>
                   </div>
                 }
@@ -151,22 +180,33 @@ export interface ConsoleLog {
 
           <section class="card panel">
             <div class="panel-head">
-              <h2>Autopilot AI Engine</h2>
+              <h2>System Health</h2>
+              <a class="view-all" routerLink="/admin/system-health">Details</a>
             </div>
-            <div class="engine-body">
-              <div class="engine-row">
-                <span class="muted">Engine Mode</span>
-                <app-ui-badge tone="good">Autonomous</app-ui-badge>
+            @if (healthError()) {
+              <p class="muted" role="alert">{{ healthError() }}</p>
+            } @else if (health(); as h) {
+              <div class="engine-body">
+                <div class="engine-row">
+                  <span class="muted">Status</span>
+                  <app-ui-badge [tone]="h.status === 'healthy' ? 'good' : 'bad'">{{
+                    h.status === 'healthy' ? 'Healthy' : 'Needs attention'
+                  }}</app-ui-badge>
+                </div>
+                <div class="engine-row">
+                  <span class="muted">Database reply time</span>
+                  <strong class="num">{{
+                    h.database.latencyMs === null ? '—' : h.database.latencyMs + ' ms'
+                  }}</strong>
+                </div>
+                <div class="engine-row">
+                  <span class="muted">Failed offline syncs</span>
+                  <strong class="num">{{ h.syncQueue?.failed ?? '—' }}</strong>
+                </div>
               </div>
-              <div class="engine-row">
-                <span class="muted">Token Throttle</span>
-                <strong class="num">92.4k / Day</strong>
-              </div>
-              <div class="engine-row">
-                <span class="muted">Active Agent Streams</span>
-                <strong>4 Streams</strong>
-              </div>
-            </div>
+            } @else {
+              <app-ui-skeleton height="80px" />
+            }
           </section>
         </div>
       </div>
@@ -276,42 +316,6 @@ export interface ConsoleLog {
       font-weight: 600;
       color: var(--brand-deep);
     }
-    .terminal {
-      display: grid;
-      gap: 6px;
-      max-height: 240px;
-      overflow-y: auto;
-      padding: 12px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      background: var(--well);
-      font-family: var(--font-mono, monospace);
-      font-size: var(--fs-xs);
-    }
-    .log-line {
-      display: flex;
-      gap: 8px;
-      line-height: 1.4;
-      word-break: break-word;
-    }
-    .log-time {
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-    .log-level {
-      font-weight: 700;
-      width: 58px;
-      flex-shrink: 0;
-    }
-    .log-line--info .log-level {
-      color: var(--info);
-    }
-    .log-line--success .log-level {
-      color: var(--good);
-    }
-    .log-line--warn .log-level {
-      color: var(--warn);
-    }
     .telemetry,
     .engine-body {
       display: grid;
@@ -340,20 +344,8 @@ export interface ConsoleLog {
       overflow: hidden;
       display: flex;
     }
-    .bar__fill--good {
-      background: var(--good);
-    }
     .bar__fill--accent {
       background: var(--brand);
-    }
-    .seg-free {
-      background: var(--muted);
-    }
-    .seg-pro {
-      background: var(--brand);
-    }
-    .seg-ent {
-      background: var(--info);
     }
     .biz-list {
       display: grid;
@@ -394,39 +386,34 @@ export interface ConsoleLog {
     }
   `,
 })
-export class AdminDashboardComponent implements OnInit, OnDestroy {
+export class AdminDashboardComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly toasts = inject(ToastService);
 
   readonly loading = signal(true);
   readonly stats = signal<AdminStats | null>(null);
-  readonly businesses = signal<AdminBusiness[]>([]);
-  readonly consoleLogs = signal<ConsoleLog[]>([]);
-  readonly recentBusinesses = computed(() => this.businesses().slice(0, 5));
+  readonly recentBusinesses = signal<readonly AdminBusiness[]>([]);
+  readonly events = signal<readonly AdminWebhookEvent[] | null>(null);
+  readonly eventsError = signal('');
+  readonly health = signal<AdminSystemHealth | null>(null);
+  readonly healthError = signal('');
 
-  private intervalSub?: Subscription;
+  readonly providerName = providerName;
+  readonly outcomeOf = outcomeOf;
 
-  private readonly businessNames = [
-    'Prime Grillhouse',
-    'Gourmet Bistro',
-    'Salsa Kitchen',
-    'Golden Ocean',
-    'Royal Sweets',
-    'Doughnut Cafe',
-    'Sizzling Wok',
-  ];
-  private readonly systemAdjectives = [
-    'Database backup',
-    'Log consolidation',
-    'Metric telemetry pipeline',
-    'API Router pool',
-    'AI Autopilot auditing thread',
-    'SSL certificate check',
-  ];
+  readonly plans = computed(() => {
+    const rows = this.stats()?.subscriptionBreakdown ?? [];
+    const total = rows.reduce((sum, r) => sum + (r.count ?? 0), 0);
+    return rows
+      .map((r) => ({
+        name: (r.plan ?? 'No plan').replace('free_trial', 'Free trial'),
+        count: r.count ?? 0,
+        percent: total ? ((r.count ?? 0) / total) * 100 : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+  });
 
   ngOnInit(): void {
-    this.initializeLogs();
-
     this.adminApi.getStats().subscribe({
       next: (s) => this.stats.set(s),
       error: (err: unknown) =>
@@ -435,14 +422,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }),
     });
 
-    this.adminApi.listBusinesses().subscribe({
+    // Newest first, so the first five are the latest to join.
+    this.adminApi.listBusinesses(1, 5).subscribe({
       next: (res) => {
-        const list = Array.isArray(res)
-          ? res
-          : res && Array.isArray((res as { data?: AdminBusiness[] }).data)
-            ? (res as { data: AdminBusiness[] }).data
-            : [];
-        this.businesses.set(list);
+        this.recentBusinesses.set(res.data ?? []);
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -451,108 +434,22 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       },
     });
 
-    this.intervalSub = interval(4500).subscribe(() => {
-      this.generateLiveLog();
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.intervalSub?.unsubscribe();
+    this.fill(this.adminApi.listWebhookEvents({ limit: 6 }), this.events, this.eventsError);
+    this.fill(this.adminApi.getSystemHealth(), this.health, this.healthError);
   }
 
   isBizActive(biz: AdminBusiness): boolean {
     return !!(biz.isActive ?? biz.is_active);
   }
 
-  private initializeLogs(): void {
-    const formatTime = (offsetMs = 0) =>
-      new Date(Date.now() - offsetMs).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      });
-
-    this.consoleLogs.set([
-      {
-        timestamp: formatTime(15000),
-        level: 'info',
-        message: 'Initializing Super Admin Secure Session...',
-      },
-      {
-        timestamp: formatTime(12000),
-        level: 'success',
-        message: 'Established secure connection with PostgreSQL cluster.',
-      },
-      {
-        timestamp: formatTime(9000),
-        level: 'info',
-        message: 'Syncing AI Autopilot controller modules...',
-      },
-      {
-        timestamp: formatTime(5000),
-        level: 'success',
-        message: 'Autopilot core online. Running in Autonomous throttle mode.',
-      },
-      {
-        timestamp: formatTime(2000),
-        level: 'info',
-        message: 'Real-time telemetry event subscription active.',
-      },
-    ]);
-  }
-
-  private generateLiveLog(): void {
-    const timestamp = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-    const rand = Math.random();
-    let level: 'info' | 'success' | 'warn' = 'info';
-    let message = '';
-
-    if (rand < 0.65) {
-      level = 'info';
-      const adj =
-        this.systemAdjectives[Math.floor(Math.random() * this.systemAdjectives.length)];
-      const actions = [
-        'refreshed cache',
-        'reindexed indices',
-        'checked status: OK',
-        'cleared socket pool',
-        'optimized telemetry',
-      ];
-      const act = actions[Math.floor(Math.random() * actions.length)];
-      message = `Admin Engine: ${adj} ${act}.`;
-    } else if (rand < 0.9) {
-      level = 'success';
-      const biz = this.businessNames[Math.floor(Math.random() * this.businessNames.length)];
-      const ops = [
-        'synchronized sales reports',
-        'generated Autopilot insights',
-        'recorded terminal activation handshake',
-        'refreshed staff permission matrix',
-        'processed subscription tier billing cycle',
-      ];
-      const op = ops[Math.floor(Math.random() * ops.length)];
-      message = `Tenant [${biz}]: Successfully ${op}.`;
-    } else {
-      level = 'warn';
-      const hazards = [
-        'API Request burst: throttling rule applied to client IP',
-        'Database connection pool high availability rollover occurred',
-        'Autopilot audit token threshold warning (85% consumed)',
-        'Tenant cache sync retry executed',
-      ];
-      message = `System Alert: ${hazards[Math.floor(Math.random() * hazards.length)]}`;
-    }
-
-    this.consoleLogs.update((logs) => {
-      const next = [...logs, { timestamp, level, message }];
-      if (next.length > 15) next.shift();
-      return next;
+  private fill<T>(
+    request: Observable<T>,
+    into: WritableSignal<T | null>,
+    error: WritableSignal<string>,
+  ): void {
+    request.subscribe({
+      next: (value) => into.set(value),
+      error: (err: unknown) => error.set(showApiErrorToast(err, 'Could not load this.')),
     });
   }
 }

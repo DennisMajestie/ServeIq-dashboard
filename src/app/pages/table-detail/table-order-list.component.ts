@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { OrderItem } from '@ombria/shared';
+import { isCharged, itemTotalKobo, itemUnitKobo } from '../../core/bill-estimate';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiIconComponent } from '../../ui/icon.component';
 import { UiColumn, UiTableComponent } from '../../ui/table.component';
@@ -76,16 +77,14 @@ export class TableOrderListComponent {
 
   readonly rows = computed<readonly OrderRow[]>(() =>
     this.orders().map((item) => {
-      const price =
-        item.priceKobo || item.price_kobo || item.unitPriceKobo || item.unit_price_kobo || 0;
       const qty = item.quantity || item.qty || 1;
       return {
         id: item.id,
-        name: item.menuItemName || item.menu_item_name || '',
+        name: `${item.menuItemName || item.menu_item_name || 'Item'}${isCharged(item) ? '' : ' (not charged)'}`,
         notes: item.notes || '',
         qty,
-        unitPriceKobo: price,
-        lineTotalKobo: price * qty,
+        unitPriceKobo: itemUnitKobo(item),
+        lineTotalKobo: isCharged(item) ? itemTotalKobo(item) : 0,
       };
     }),
   );

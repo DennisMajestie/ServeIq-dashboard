@@ -6,7 +6,9 @@ import { MoneyComponent } from '../../ui/money.component';
 
 export interface TableBillDialogData {
   readonly subtotalKobo: number;
-  readonly serviceChargePercent: number;
+  readonly serviceChargeKobo: number;
+  readonly taxKobo: number;
+  readonly discountKobo: number;
   readonly totalKobo: number;
 }
 
@@ -15,16 +17,21 @@ export interface TableBillDialogData {
   imports: [UiButtonComponent, UiDialogComponent, MoneyComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Tab Closed">
+    <app-ui-dialog title="Bill ready">
       <div class="td-bill">
+        <span class="td-bill__note">The tab closes by itself once the bill is paid.</span>
         <p><strong>Subtotal:</strong> <app-money [kobo]="data.subtotalKobo" /></p>
-        <p><strong>Service Charge:</strong> {{ data.serviceChargePercent }}%</p>
+        <p><strong>Service charge:</strong> <app-money [kobo]="data.serviceChargeKobo" /></p>
+        <p><strong>VAT:</strong> <app-money [kobo]="data.taxKobo" /></p>
+        @if (data.discountKobo > 0) {
+          <p><strong>Discount:</strong> -<app-money [kobo]="data.discountKobo" /></p>
+        }
         <p><strong>Total:</strong> <app-money [kobo]="data.totalKobo" /></p>
       </div>
 
       <div dialog-actions>
         <app-ui-button variant="secondary" (click)="ref.close(false)">Close</app-ui-button>
-        <app-ui-button (click)="ref.close(true)">View Bills</app-ui-button>
+        <app-ui-button (click)="ref.close(true)">View Bill</app-ui-button>
       </div>
     </app-ui-dialog>
   `,
@@ -35,6 +42,10 @@ export interface TableBillDialogData {
       min-width: min(320px, 80vw);
       padding: 4px 0;
       font-size: var(--fs-sm);
+    }
+    .td-bill__note {
+      padding-bottom: 8px;
+      color: var(--muted);
     }
     p {
       display: flex;

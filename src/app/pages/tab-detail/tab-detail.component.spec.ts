@@ -31,6 +31,7 @@ import {
 } from './tab-add-items-dialog.component';
 import { TabChoiceDialogComponent } from './tab-choice-dialog.component';
 import { TabCloseDialogComponent } from './tab-close-dialog.component';
+import { TabOrderSummaryComponent } from './tab-order-summary.component';
 import { TabOrdersTableComponent } from './tab-orders-table.component';
 import { TabDetailComponent } from './tab-detail.component';
 
@@ -298,26 +299,94 @@ describe('TabDetailComponent', () => {
     const fixture = TestBed.createComponent(TabDetailComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.componentInstance.discountKobo.set(5000);
+    applySpy.mockReturnValue(of({ ...bill, discountKobo: 5000 }));
     fixture.componentInstance.discountReason.set('Manager approval');
     fixture.componentInstance.showDiscountInput.set(true);
-    fixture.componentInstance.applyDiscountToTab();
+    fixture.componentInstance.applyDiscountToTab(5000);
 
     expect(applySpy).toHaveBeenCalledWith('tab-1', {
       discountKobo: 5000,
       reason: 'Manager approval',
     });
-    expect(toastSpy).toHaveBeenCalledWith('Discount Applied');
+    expect(toastSpy).toHaveBeenCalledWith('Discount added');
     expect(fixture.componentInstance.showDiscountInput()).toBe(false);
     expect(getByTabSpy).toHaveBeenCalledTimes(2);
     expect(getTabSpy).toHaveBeenCalledTimes(2);
 
     fixture.componentInstance.discountReason.set('');
-    fixture.componentInstance.applyDiscountToTab();
+    fixture.componentInstance.applyDiscountToTab(5000);
     expect(applySpy).toHaveBeenLastCalledWith('tab-1', {
       discountKobo: 5000,
       reason: undefined,
     });
+  });
+
+  it('takes the discount in naira, not kobo', () => {
+    const fixture = TestBed.createComponent(TabOrderSummaryComponent);
+    const summary = fixture.componentInstance;
+    const sent: number[] = [];
+    summary.applyDiscount.subscribe((kobo) => sent.push(kobo));
+    fixture.detectChanges();
+
+    for (const bad of ['', '-5', 'abc', '0']) {
+      summary.amount.set(bad);
+      summary.apply();
+    }
+    expect(sent).toEqual([]);
+
+    summary.amount.set('500');
+    summary.apply();
+    expect(sent).toEqual([50000]);
+
+    // 0 is only useful when there is a discount to take off.
+    fixture.componentRef.setInput('discountKobo', 50000);
+    summary.amount.set('0');
+    summary.apply();
+    expect(sent).toEqual([50000, 0]);
+  });
+
+  it('holds a discount given before the bill exists and sends it when the bill is made', async () => {
+    stubLoaders();
+    const billsApi = TestBed.inject(BillsApiService);
+    vi.spyOn(billsApi, 'applyDiscount').mockReturnValue(throwError(() => ({ statusCode: 404 })));
+    const generateSpy = vi
+      .spyOn(billsApi, 'generate')
+      .mockReturnValue(of({ ...bill, discountKobo: 5000 }));
+    vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed: of(true) } as never);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
+
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    page.discountReason.set('Food came late');
+    page.applyDiscountToTab(5000);
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      'Discount saved. It will be on the bill when you make it.',
+    );
+    expect(page.grandTotal()).toBe(230000);
+
+    page.closeTab();
+    expect(generateSpy).toHaveBeenCalledWith(
+      'tab-1',
+      expect.objectContaining({ discountKobo: 5000, discountReason: 'Food came late' }),
+    );
+  });
+
+  it("uses the restaurant's own VAT rate and skips items that are not charged", async () => {
+    const { businessSpy, getByTabSpy } = stubLoaders();
+    businessSpy.mockReturnValue(of({ serviceChargePercent: 0, taxRate: 5 } as Business));
+    getByTabSpy.mockReturnValue(
+      of([order, { ...order, id: 'o-2', orderStatus: 'declined' } as OrderItem]),
+    );
+    const fixture = TestBed.createComponent(TabDetailComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.grandTotal()).toBe(210000);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Not charged');
   });
 
   it('subtracts the discount from the grand total and shows it in the close preview (defect #31)', async () => {
@@ -447,8 +516,7 @@ describe('TabDetailComponent', () => {
     page.mergeTab();
     page.closeTab();
     await page.voidTab();
-    page.discountKobo.set(5000);
-    page.applyDiscountToTab();
+    page.applyDiscountToTab(5000);
     expect(openSpy).not.toHaveBeenCalled();
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(transferSpy).toHaveBeenCalledTimes(1);
@@ -459,7 +527,7 @@ describe('TabDetailComponent', () => {
     fixture.detectChanges();
     const closeButton = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-ui-button'),
-    ).find((el) => (el.textContent ?? '').includes('Close Tab'));
+    ).find((el) => (el.textContent ?? '').includes('Make Bill'));
     expect(closeButton?.getAttribute('disabled')).not.toBeNull();
 
     transfer$.error({ serverMessage: 'Table 7 is already occupied' });
@@ -467,15 +535,16 @@ describe('TabDetailComponent', () => {
     expect(page.actionPending()).toBe(false);
   });
 
-  it('holds the close guard across generate and close, and releases it when generate fails (defect #32)', async () => {
+  it('makes the bill once, leaves closing to the payment, and recovers when it fails', async () => {
     const { tabsApi } = stubLoaders();
     const billsApi = TestBed.inject(BillsApiService);
-    const dialogs = TestBed.inject(DialogService);
     const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'toast');
-    vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(true) } as never);
-    const close$ = new Subject<Tab>();
-    const closeSpy = vi.spyOn(tabsApi, 'closeTab').mockReturnValue(close$);
-    const generateSpy = vi.spyOn(billsApi, 'generate').mockReturnValue(of(bill));
+    const open = vi
+      .spyOn(TestBed.inject(DialogService), 'open')
+      .mockReturnValue({ closed: of(true) } as never);
+    const closeSpy = vi.spyOn(tabsApi, 'closeTab');
+    const bill$ = new Subject<Bill>();
+    const generateSpy = vi.spyOn(billsApi, 'generate').mockReturnValue(bill$);
 
     const fixture = TestBed.createComponent(TabDetailComponent);
     fixture.detectChanges();
@@ -485,17 +554,18 @@ describe('TabDetailComponent', () => {
     page.closeTab();
     page.closeTab();
     expect(generateSpy).toHaveBeenCalledTimes(1);
-    expect(closeSpy).toHaveBeenCalledTimes(1);
     expect(page.actionPending()).toBe(true);
-    close$.error({ serverMessage: 'Tab has unpaid items' });
-    expect(toastSpy).toHaveBeenCalledWith('Tab has unpaid items', { warn: true });
+    bill$.next(bill);
+    bill$.complete();
     expect(page.actionPending()).toBe(false);
+    expect(open).toHaveBeenLastCalledWith(TabCloseDialogComponent, { kind: 'result', bill });
 
-    generateSpy.mockReturnValue(throwError(() => ({ serverMessage: 'Bill already generated' })));
+    generateSpy.mockReturnValue(throwError(() => ({ serverMessage: 'Order not approved yet' })));
     page.closeTab();
-    expect(toastSpy).toHaveBeenCalledWith('Bill already generated', { warn: true });
+    expect(toastSpy).toHaveBeenCalledWith('Order not approved yet', { warn: true });
     expect(page.actionPending()).toBe(false);
-    expect(closeSpy).toHaveBeenCalledTimes(1);
+    // The backend refuses to close an unpaid tab, so the page must not try.
+    expect(closeSpy).not.toHaveBeenCalled();
   });
 
   it('guards quantity changes and removal per order item (defect #32)', async () => {
@@ -559,12 +629,12 @@ describe('TabDetailComponent', () => {
     allowed.detectChanges();
     const allowedHost = allowed.nativeElement as HTMLElement;
     const mergeButton = Array.from(allowedHost.querySelectorAll('app-ui-button')).find(
-      (el) => (el.textContent ?? '').trim() === 'Merge',
+      (el) => (el.textContent ?? '').trim() === 'Join with another tab',
     );
     expect(allowed.componentInstance.canMerge()).toBe(true);
     expect(mergeButton?.getAttribute('disabled')).not.toBeNull();
     allowed.componentInstance.mergeTab();
-    expect(toastSpy).toHaveBeenCalledWith('No other open tabs to merge into');
+    expect(toastSpy).toHaveBeenCalledWith('There is no other open tab to join');
     expect(openSpy).not.toHaveBeenCalled();
 
     allowed.componentInstance.openTabs.set([otherTab as never]);
@@ -573,7 +643,7 @@ describe('TabDetailComponent', () => {
     expect(openSpy).toHaveBeenCalledWith(
       TabChoiceDialogComponent,
       expect.objectContaining({
-        title: 'Merge Into Tab',
+        title: 'Join with another tab',
         options: [{ value: 'tab-2', label: 'Table 2 — Tunde' }],
       }),
     );
@@ -588,7 +658,7 @@ describe('TabDetailComponent', () => {
     const deniedHost = denied.nativeElement as HTMLElement;
     expect(
       Array.from(deniedHost.querySelectorAll('app-ui-button')).some(
-        (el) => (el.textContent ?? '').trim() === 'Merge',
+        (el) => (el.textContent ?? '').trim() === 'Join with another tab',
       ),
     ).toBe(false);
     expect(TestBed.inject(Router)).toBeTruthy();

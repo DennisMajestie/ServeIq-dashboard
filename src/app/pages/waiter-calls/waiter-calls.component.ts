@@ -64,10 +64,12 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
 
     <section class="stat-row awc-summary" aria-label="Waiter call summary">
       <div class="stat">
-        <span class="stat__label">Active</span><strong class="stat__value">{{ active().length }}</strong>
+        <span class="stat__label">Active</span
+        ><strong class="stat__value">{{ active().length }}</strong>
       </div>
       <div class="stat">
-        <span class="stat__label">Queued</span><strong class="stat__value">{{ queue().length }}</strong>
+        <span class="stat__label">Queued</span
+        ><strong class="stat__value">{{ queue().length }}</strong>
       </div>
       <div class="stat">
         <span class="stat__label">Total</span><strong class="stat__value">{{ total() }}</strong>
@@ -85,69 +87,73 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
         <section class="card awc-card">
           <header class="section-head">
             <strong>Active Calls</strong>
-          <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
-        </header>
-        @for (call of active(); track call.id) {
-          <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
-            <span
-              ><strong>{{ tableLabel(call) }}</strong>
-              <span class="muted">{{ formatTime(call.createdAt) }}</span></span
-            >
-            <span>{{ waiterName(call) }}</span>
-            <app-ui-badge [tone]="call.status === 'resolved' ? 'good' : 'info'">{{
-              call.status
-            }}</app-ui-badge>
-            @if (isActionable(call.status)) {
-              <div class="row-actions awc-actions">
-                <app-ui-button
-                  size="sm"
-                  variant="success"
-                  icon="check"
-                  [disabled]="busyId() === call.id"
-                  [loading]="busyId() === call.id"
-                  (click)="resolveCall(call)"
-                  >Resolve</app-ui-button
-                >
-                <app-ui-button
-                  size="sm"
-                  variant="secondary"
-                  icon="user"
-                  [disabled]="busyId() === call.id"
-                  (click)="openReassign(call)"
-                  >Reassign</app-ui-button
-                >
-                <app-ui-button
-                  size="sm"
-                  variant="danger"
-                  icon="close"
-                  [disabled]="busyId() === call.id"
-                  [loading]="busyId() === call.id"
-                  (click)="cancelCall(call)"
-                  >Cancel</app-ui-button
-                >
-              </div>
-            }
-            @if (reassigningId() === call.id) {
-              <div class="awc-picker">
-                <app-ui-select
-                  [options]="waiterOptions()"
-                  [value]="selectedWaiterId()"
-                  (valueChange)="selectedWaiterId.set($event)"
-                />
-                <app-ui-button
-                  size="sm"
-                  icon="check"
-                  [disabled]="!selectedWaiterId() || busyId() === call.id"
-                  [loading]="busyId() === call.id"
-                  (click)="confirmReassign(call)"
-                  >Confirm</app-ui-button
-                >
-                <app-ui-button size="sm" variant="secondary" icon="close" (click)="reassigningId.set('')"
-                  >Close</app-ui-button
-                >
-              </div>
-            }
-          </div>
+            <app-ui-badge tone="good" [dot]="true">Live</app-ui-badge>
+          </header>
+          @for (call of active(); track call.id) {
+            <div class="awc-row" [class.awc-row--resolved]="!isActionable(call.status)">
+              <span
+                ><strong>{{ tableLabel(call) }}</strong>
+                <span class="muted">{{ formatTime(call.createdAt) }}</span></span
+              >
+              <span>{{ waiterName(call) }}</span>
+              <app-ui-badge [tone]="call.status === 'resolved' ? 'good' : 'info'">{{
+                call.status
+              }}</app-ui-badge>
+              @if (isActionable(call.status)) {
+                <div class="row-actions awc-actions">
+                  <app-ui-button
+                    size="sm"
+                    variant="success"
+                    icon="check"
+                    [disabled]="busyId() === call.id"
+                    [loading]="busyId() === call.id"
+                    (click)="resolveCall(call)"
+                    >Resolve</app-ui-button
+                  >
+                  <app-ui-button
+                    size="sm"
+                    variant="secondary"
+                    icon="user"
+                    [disabled]="busyId() === call.id"
+                    (click)="openReassign(call)"
+                    >Reassign</app-ui-button
+                  >
+                  <app-ui-button
+                    size="sm"
+                    variant="danger"
+                    icon="close"
+                    [disabled]="busyId() === call.id"
+                    [loading]="busyId() === call.id"
+                    (click)="cancelCall(call)"
+                    >Cancel</app-ui-button
+                  >
+                </div>
+              }
+              @if (reassigningId() === call.id) {
+                <div class="awc-picker">
+                  <app-ui-select
+                    [options]="waiterOptions()"
+                    [value]="selectedWaiterId()"
+                    (valueChange)="selectedWaiterId.set($event)"
+                  />
+                  <app-ui-button
+                    size="sm"
+                    icon="check"
+                    [disabled]="!selectedWaiterId() || busyId() === call.id"
+                    [loading]="busyId() === call.id"
+                    (click)="confirmReassign(call)"
+                    >Confirm</app-ui-button
+                  >
+                  <app-ui-button
+                    size="sm"
+                    variant="secondary"
+                    icon="close"
+                    (click)="reassigningId.set('')"
+                    >Close</app-ui-button
+                  >
+                </div>
+              }
+            </div>
           } @empty {
             <app-ui-empty-state title="No active calls" />
           }
@@ -155,54 +161,58 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
 
         <section class="card awc-card">
           <header class="section-head"><strong>Queue</strong></header>
-        @for (call of queue(); track call.id) {
-          <div class="awc-row">
-            <span
-              ><strong>{{ tableLabel(call) }}</strong>
-              <span class="muted">{{ formatTime(call.createdAt) }}</span></span
-            >
-            <app-ui-badge tone="warn">Queued</app-ui-badge>
-            <div class="row-actions awc-actions">
-              <app-ui-button
-                size="sm"
+          @for (call of queue(); track call.id) {
+            <div class="awc-row">
+              <span
+                ><strong>{{ tableLabel(call) }}</strong>
+                <span class="muted">{{ formatTime(call.createdAt) }}</span></span
+              >
+              <app-ui-badge tone="warn">Queued</app-ui-badge>
+              <div class="row-actions awc-actions">
+                <app-ui-button
+                  size="sm"
                   variant="secondary"
                   icon="user"
                   [disabled]="busyId() === call.id"
                   (click)="openReassign(call)"
                   >Assign to</app-ui-button
-              >
-              <app-ui-button
-                size="sm"
-                variant="ghost"
-                [disabled]="busyId() === call.id"
-                [loading]="busyId() === call.id"
-                (click)="cancelCall(call)"
-                >Cancel</app-ui-button
-              >
-            </div>
-            @if (reassigningId() === call.id) {
-              <div class="awc-picker">
-                <app-ui-select
-                  [options]="waiterOptions()"
-                  [value]="selectedWaiterId()"
-                  (valueChange)="selectedWaiterId.set($event)"
-                />
+                >
                 <app-ui-button
                   size="sm"
-                  icon="check"
-                  [disabled]="!selectedWaiterId() || busyId() === call.id"
+                  variant="ghost"
+                  [disabled]="busyId() === call.id"
                   [loading]="busyId() === call.id"
-                  (click)="confirmReassign(call)"
-                  >Confirm</app-ui-button
-                >
-                <app-ui-button size="sm" variant="secondary" icon="close" (click)="reassigningId.set('')"
-                  >Close</app-ui-button
+                  (click)="cancelCall(call)"
+                  >Cancel</app-ui-button
                 >
               </div>
-            }
-          </div>
+              @if (reassigningId() === call.id) {
+                <div class="awc-picker">
+                  <app-ui-select
+                    [options]="waiterOptions()"
+                    [value]="selectedWaiterId()"
+                    (valueChange)="selectedWaiterId.set($event)"
+                  />
+                  <app-ui-button
+                    size="sm"
+                    icon="check"
+                    [disabled]="!selectedWaiterId() || busyId() === call.id"
+                    [loading]="busyId() === call.id"
+                    (click)="confirmReassign(call)"
+                    >Confirm</app-ui-button
+                  >
+                  <app-ui-button
+                    size="sm"
+                    variant="secondary"
+                    icon="close"
+                    (click)="reassigningId.set('')"
+                    >Close</app-ui-button
+                  >
+                </div>
+              }
+            </div>
           } @empty {
-            <app-ui-empty-state title="Queue is empty" />
+            <app-ui-empty-state title="No one is waiting" />
           }
         </section>
       </div>
@@ -240,7 +250,9 @@ const CALL_EVENTS: readonly WaiterCallEvent[] = [
       border: 1px solid var(--line);
       border-radius: var(--r-sm);
       background: var(--well);
-      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+      transition:
+        border-color 0.2s var(--ease),
+        background 0.2s var(--ease);
     }
     .awc-row + .awc-row {
       margin-top: 8px;

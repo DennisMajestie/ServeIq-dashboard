@@ -198,7 +198,7 @@ describe('OrderQueueComponent', () => {
       'pending',
     );
     expect(fixture.componentInstance.activityAction({ action: 'order.approve' } as any)).toBe(
-      'Approved order',
+      'Approved an order',
     );
     fixture.destroy();
   });
@@ -360,6 +360,30 @@ describe('OrderQueueComponent', () => {
     expect(actions.isRemovingCash('tab-2')).toBe(false);
   });
 
+  it('shows what went wrong on the card and retries only the items left', async () => {
+    const api = stubApis();
+    const target: OrderGroup = {
+      ...group,
+      items: ['a', 'b'].map((id) => ({ ...group.items[0], id, _actionDone: false })),
+    };
+    api.approve
+      .mockReturnValueOnce(of(target.items[0] as any))
+      .mockReturnValueOnce(throwError(() => apiError('Suya is sold out')));
+    const actions = TestBed.inject(OrderQueueActionsService);
+    const body = () => ({ preparationTimeMinutes: 10 });
+
+    await actions.executeSequentially(target, 'approve', body);
+    expect(actions.progressFor(target)).toEqual(
+      expect.objectContaining({ failed: true, completed: 1, errorMessage: 'Suya is sold out' }),
+    );
+
+    api.approve.mockClear();
+    await actions.retryGroup(target);
+    expect(api.approve).toHaveBeenCalledTimes(1);
+    expect(api.approve).toHaveBeenCalledWith('b', { preparationTimeMinutes: 10 });
+    expect(actions.progressFor(target)).toBeNull();
+  });
+
   it('renders failed pickups on the card with a retry action', () => {
     const api = stubApis();
     const target = readyGroup('tab-7');
@@ -374,7 +398,7 @@ describe('OrderQueueComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Pickup not confirmed for 1 of 3 items');
     expect(host.textContent).toContain('Chapman — Waiter not on shift');
-    expect(host.textContent).toContain('Retry Failed Pickups');
+    expect(host.textContent).toContain('Try again');
     fixture.destroy();
   });
 

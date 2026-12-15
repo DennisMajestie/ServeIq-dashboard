@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { AdminApiService, AdminAuditLog, showApiErrorToast } from '@ombria/shared';
 import { ToastService } from '../../../core/toast.service';
 import { UiButtonComponent } from '../../../ui/button.component';
@@ -18,10 +19,12 @@ import { UiEmptyStateComponent } from '../../../ui/empty-state.component';
 import { UiFormFieldComponent } from '../../../ui/form-field.component';
 import { UiInputComponent } from '../../../ui/input.component';
 import { PaginationMeta, UiPaginationComponent } from '../../../ui/pagination.component';
+import { UiOption, UiSelectComponent } from '../../../ui/select.component';
 import { UiSkeletonComponent } from '../../../ui/skeleton.component';
 
 export interface AuditPayloadDialogData {
   readonly payload: unknown;
+  readonly title?: string;
 }
 
 @Component({
@@ -29,7 +32,7 @@ export interface AuditPayloadDialogData {
   imports: [UiDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Audit Payload">
+    <app-ui-dialog [title]="title">
       <pre class="payload-pre">{{ formatted }}</pre>
     </app-ui-dialog>
   `,
@@ -52,6 +55,7 @@ export interface AuditPayloadDialogData {
 })
 export class AuditPayloadDialogComponent {
   private readonly data = inject<AuditPayloadDialogData>(DIALOG_DATA);
+  readonly title = this.data.title ?? 'Audit Payload';
   readonly formatted = JSON.stringify(this.data.payload, null, 2);
 }
 
@@ -66,6 +70,7 @@ export class AuditPayloadDialogComponent {
     UiFormFieldComponent,
     UiInputComponent,
     UiPaginationComponent,
+    UiSelectComponent,
     UiSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,14 +79,32 @@ export class AuditPayloadDialogComponent {
       <div class="phead__text">
         <h1>Audit Logs</h1>
         <p>
-          Platform-wide audit trail of every logged action. Filter by entity type, action, or date
-          range.
+          Platform-wide audit trail of every logged action. Filter by business, person, action,
+          entity type, or date range.
         </p>
       </div>
     </div>
 
     <section class="card filter-bar">
+      @if (userId()) {
+        <p class="person">
+          Showing only what <strong>{{ userName() || 'one person' }}</strong> did.
+          <button type="button" class="linkbtn" (click)="onPersonChange('', '')">
+            Show everyone
+          </button>
+        </p>
+      }
       <div class="filter-row">
+        <app-ui-form-field label="Business" for="audit-business">
+          <app-ui-select
+            id="audit-business"
+            placeholder="All businesses"
+            [options]="businesses()"
+            [value]="businessId()"
+            (valueChange)="onBusinessChange($event)"
+          />
+        </app-ui-form-field>
+
         <app-ui-form-field label="Action" for="audit-action">
           <app-ui-input
             id="audit-action"
@@ -170,7 +193,18 @@ export class AuditPayloadDialogComponent {
                   <td>
                     @if (log.userName) {
                       <div class="cell-stack">
-                        <strong>{{ log.userName }}</strong>
+                        @if (log.userId && log.userId !== userId()) {
+                          <button
+                            type="button"
+                            class="linkbtn person-link"
+                            [attr.aria-label]="'Show only what ' + log.userName + ' did'"
+                            (click)="onPersonChange(log.userId, log.userName)"
+                          >
+                            {{ log.userName }}
+                          </button>
+                        } @else {
+                          <strong>{{ log.userName }}</strong>
+                        }
                         <small class="muted">{{ log.userRole }}</small>
                       </div>
                     } @else {
@@ -217,6 +251,12 @@ export class AuditPayloadDialogComponent {
       gap: 12px;
       align-items: end;
     }
+    .person {
+      margin: 0 0 14px;
+    }
+    .person-link {
+      text-align: left;
+    }
     .audit-loading {
       display: grid;
       gap: 10px;
@@ -261,12 +301,18 @@ export class AuditLogsComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly String = String;
   readonly logs = signal<AdminAuditLog[]>([]);
   readonly meta = signal({ total: 0, page: 1, limit: 50, totalPages: 0 });
   readonly isLoading = signal(false);
 
+  readonly businesses = signal<readonly UiOption[]>([]);
+  readonly businessId = signal('');
+  /** The Users page links here with one person already chosen. */
+  readonly userId = signal(this.route.snapshot.queryParamMap.get('user_id') ?? '');
+  readonly userName = signal(this.route.snapshot.queryParamMap.get('user_name') ?? '');
   readonly action = signal('');
   readonly entityType = signal('');
   readonly dateFrom = signal('');
@@ -285,6 +331,29 @@ export class AuditLogsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.adminApi.listAllBusinesses().subscribe({
+      next: (list) =>
+        this.businesses.set(
+          list
+            .map((b) => ({ value: b.id, label: b.name }))
+            .sort((a, b) => a.label.localeCompare(b.label)),
+        ),
+      error: (err) =>
+        this.toasts.toast(showApiErrorToast(err, 'Could not load business names.'), {
+          warn: true,
+        }),
+    });
+  }
+
+  onBusinessChange(value: string): void {
+    this.businessId.set(value);
+    this.apply();
+  }
+
+  onPersonChange(id: string, name: string): void {
+    this.userId.set(id);
+    this.userName.set(name);
+    this.apply();
   }
 
   hasKeys(obj: unknown): boolean {
@@ -329,6 +398,9 @@ export class AuditLogsComponent implements OnInit {
   }
 
   reset(): void {
+    this.businessId.set('');
+    this.userId.set('');
+    this.userName.set('');
     this.action.set('');
     this.entityType.set('');
     this.dateFrom.set('');
@@ -352,6 +424,8 @@ export class AuditLogsComponent implements OnInit {
       page: p,
       limit: this.limit(),
     };
+    if (this.businessId()) params['business_id'] = this.businessId();
+    if (this.userId()) params['user_id'] = this.userId();
     if (this.action()) params['action'] = this.action();
     if (this.entityType()) params['entity_type'] = this.entityType();
     if (this.dateFrom()) params['date_from'] = this.dateFrom();

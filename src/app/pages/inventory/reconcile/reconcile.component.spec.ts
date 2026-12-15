@@ -138,7 +138,7 @@ describe('ReconcileComponent', () => {
 
     fixture.componentInstance.submit();
 
-    expect(toast).toHaveBeenCalledWith('Could not reconcile stock', { warn: true });
+    expect(toast).toHaveBeenCalledWith('Could not save the stock count', { warn: true });
     expect(fixture.componentInstance.isSubmitting()).toBe(false);
   });
 });

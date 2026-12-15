@@ -5,13 +5,7 @@
 export type UiThemeVariant = 'current' | 'legacy';
 
 export type UserRole =
-  | 'owner'
-  | 'waiter'
-  | 'supervisor'
-  | 'chef'
-  | 'manager'
-  | 'super_admin'
-  | 'rider';
+  'owner' | 'waiter' | 'supervisor' | 'chef' | 'manager' | 'super_admin' | 'rider';
 
 export interface User {
   id: string;
@@ -123,12 +117,7 @@ export type TabStatus = 'open' | 'billed' | 'paid' | 'voided';
 export type PickupMode = 'self' | 'dispatch';
 
 export type DeliveryStatus =
-  | 'pending'
-  | 'accepted'
-  | 'out_for_delivery'
-  | 'handed_over'
-  | 'delivered'
-  | 'cancelled';
+  'pending' | 'accepted' | 'out_for_delivery' | 'handed_over' | 'delivered' | 'cancelled';
 
 export interface DeliveryDetails {
   full_name?: string;
@@ -481,6 +470,8 @@ export interface OrderItem {
   price_kobo?: number;
   unitPriceKobo?: number;
   unit_price_kobo?: number;
+  /** The saved line total, extras included. */
+  subtotalKobo?: number;
   quantity: number;
   qty?: number;
   notes?: string;
@@ -497,6 +488,7 @@ export interface Bill {
   serviceChargePercent: number;
   discountKobo: number;
   deliveryFeeKobo?: number;
+  taxKobo?: number;
   totalKobo: number;
   paymentAmountKobo?: number;
   paymentMethod?: string;
@@ -630,6 +622,7 @@ export interface AddOrderItemsRequest {
 export interface GenerateBillRequest {
   serviceChargePercent?: number;
   discountKobo?: number;
+  discountReason?: string;
 }
 
 export interface ApplyDiscountRequest {
@@ -736,9 +729,9 @@ export interface ShiftTemplate {
   name: string;
   type: ShiftType;
   scheduledStartTime: string; // HH:mm format (e.g., "07:00")
-  scheduledEndTime: string;   // HH:mm format (e.g., "15:00")
-  daysOfWeek: number[];       // 0=Sun, 1=Mon, ..., 6=Sat
-  color: string;              // Hex color for UI
+  scheduledEndTime: string; // HH:mm format (e.g., "15:00")
+  daysOfWeek: number[]; // 0=Sun, 1=Mon, ..., 6=Sat
+  color: string; // Hex color for UI
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -756,14 +749,14 @@ export interface CreateShiftTemplateRequest {
 export interface Shift {
   id: string;
   branchId: string;
-  templateId?: string;           // Reference to shift template
-  template?: ShiftTemplate;      // Populated template info
-  assignedStaffIds: string[];    // Staff assigned to this shift
+  templateId?: string; // Reference to shift template
+  template?: ShiftTemplate; // Populated template info
+  assignedStaffIds: string[]; // Staff assigned to this shift
   assignedStaff?: { id: string; fullName: string; role: string }[]; // Populated staff info
   openedAt: Date;
   closedAt?: Date;
-  scheduledStartTime: string;    // HH:mm
-  scheduledEndTime: string;      // HH:mm
+  scheduledStartTime: string; // HH:mm
+  scheduledEndTime: string; // HH:mm
   startingCashKobo: number;
   expectedCashKobo?: number;
   actualCashKobo?: number;
@@ -927,6 +920,8 @@ export interface SalesEntry {
   revenueKobo: number;
   orderCount: number;
   paymentMethod: string;
+  /** Sales split by how guests paid. */
+  methods?: readonly { readonly method: string; readonly revenueKobo: number }[];
 }
 
 export interface TopItemEntry {
@@ -1085,7 +1080,8 @@ export interface DeclineOrderRequest {
 }
 
 // ===== Notifications =====
-export type NotificationType = 'low_stock' | 'shift_reminder' | 'payment' | 'system' | 'order_ready' | 'order_approved';
+export type NotificationType =
+  'low_stock' | 'shift_reminder' | 'payment' | 'system' | 'order_ready' | 'order_approved';
 
 export interface Notification {
   id: string;
@@ -1135,27 +1131,87 @@ export const COUNTRIES: CountryInfo[] = [
   { code: 'NG', name: 'Nigeria', currency: 'NGN', currencySymbol: '₦', timezone: 'Africa/Lagos' },
   { code: 'GH', name: 'Ghana', currency: 'GHS', currencySymbol: 'GH₵', timezone: 'Africa/Accra' },
   { code: 'KE', name: 'Kenya', currency: 'KES', currencySymbol: 'KSh', timezone: 'Africa/Nairobi' },
-  { code: 'ZA', name: 'South Africa', currency: 'ZAR', currencySymbol: 'R', timezone: 'Africa/Johannesburg' },
+  {
+    code: 'ZA',
+    name: 'South Africa',
+    currency: 'ZAR',
+    currencySymbol: 'R',
+    timezone: 'Africa/Johannesburg',
+  },
   { code: 'EG', name: 'Egypt', currency: 'EGP', currencySymbol: 'E£', timezone: 'Africa/Cairo' },
-  { code: 'MA', name: 'Morocco', currency: 'MAD', currencySymbol: 'MAD', timezone: 'Africa/Casablanca' },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', currencySymbol: 'TSh', timezone: 'Africa/Dar_es_Salaam' },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', currencySymbol: 'USh', timezone: 'Africa/Kampala' },
-  { code: 'US', name: 'United States', currency: 'USD', currencySymbol: '$', timezone: 'America/New_York' },
-  { code: 'GB', name: 'United Kingdom', currency: 'GBP', currencySymbol: '£', timezone: 'Europe/London' },
+  {
+    code: 'MA',
+    name: 'Morocco',
+    currency: 'MAD',
+    currencySymbol: 'MAD',
+    timezone: 'Africa/Casablanca',
+  },
+  {
+    code: 'TZ',
+    name: 'Tanzania',
+    currency: 'TZS',
+    currencySymbol: 'TSh',
+    timezone: 'Africa/Dar_es_Salaam',
+  },
+  {
+    code: 'UG',
+    name: 'Uganda',
+    currency: 'UGX',
+    currencySymbol: 'USh',
+    timezone: 'Africa/Kampala',
+  },
+  {
+    code: 'US',
+    name: 'United States',
+    currency: 'USD',
+    currencySymbol: '$',
+    timezone: 'America/New_York',
+  },
+  {
+    code: 'GB',
+    name: 'United Kingdom',
+    currency: 'GBP',
+    currencySymbol: '£',
+    timezone: 'Europe/London',
+  },
   { code: 'DE', name: 'Germany', currency: 'EUR', currencySymbol: '€', timezone: 'Europe/Berlin' },
   { code: 'FR', name: 'France', currency: 'EUR', currencySymbol: '€', timezone: 'Europe/Paris' },
-  { code: 'CA', name: 'Canada', currency: 'CAD', currencySymbol: 'C$', timezone: 'America/Toronto' },
+  {
+    code: 'CA',
+    name: 'Canada',
+    currency: 'CAD',
+    currencySymbol: 'C$',
+    timezone: 'America/Toronto',
+  },
   { code: 'AE', name: 'UAE', currency: 'AED', currencySymbol: 'AED', timezone: 'Asia/Dubai' },
-  { code: 'SA', name: 'Saudi Arabia', currency: 'SAR', currencySymbol: 'SR', timezone: 'Asia/Riyadh' },
+  {
+    code: 'SA',
+    name: 'Saudi Arabia',
+    currency: 'SAR',
+    currencySymbol: 'SR',
+    timezone: 'Asia/Riyadh',
+  },
   { code: 'IN', name: 'India', currency: 'INR', currencySymbol: '₹', timezone: 'Asia/Kolkata' },
-  { code: 'BR', name: 'Brazil', currency: 'BRL', currencySymbol: 'R$', timezone: 'America/Sao_Paulo' },
-  { code: 'MX', name: 'Mexico', currency: 'MXN', currencySymbol: 'MX$', timezone: 'America/Mexico_City' },
+  {
+    code: 'BR',
+    name: 'Brazil',
+    currency: 'BRL',
+    currencySymbol: 'R$',
+    timezone: 'America/Sao_Paulo',
+  },
+  {
+    code: 'MX',
+    name: 'Mexico',
+    currency: 'MXN',
+    currencySymbol: 'MX$',
+    timezone: 'America/Mexico_City',
+  },
 ];
 
 export function getCountryByCode(code: string): CountryInfo | undefined {
-  return COUNTRIES.find(c => c.code === code);
+  return COUNTRIES.find((c) => c.code === code);
 }
 
 export function getCountryByCurrency(currency: string): CountryInfo | undefined {
-  return COUNTRIES.find(c => c.currency === currency);
+  return COUNTRIES.find((c) => c.currency === currency);
 }

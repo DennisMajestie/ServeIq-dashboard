@@ -78,7 +78,7 @@ export interface InventoryItemDialogData {
                 (valueChange)="qty.set($event)"
               />
             </app-ui-form-field>
-            <app-ui-form-field label="Reorder level" for="inv-reorder">
+            <app-ui-form-field label="Warn me when stock falls to" for="inv-reorder">
               <app-ui-input
                 id="inv-reorder"
                 type="number"
@@ -360,7 +360,10 @@ export class InventoryRestockDialogComponent {
     <app-ui-dialog [title]="'Stock movements — ' + data.item.name">
       @for (movement of movements(); track movement.id) {
         <div class="inv-move">
-          <span>{{ movement.type }} · {{ movement.notes || movement.id.slice(0, 8) }}</span>
+          <span
+            >{{ movementWord(movement.type)
+            }}{{ movement.notes ? ': ' + movement.notes : '' }}</span
+          >
           <span class="num">
             {{ movement.quantityChange > 0 ? '+' : '' }}{{ movement.quantityChange }}
             @if (movement.costAtPurchaseKobo) {
@@ -398,6 +401,18 @@ export class InventoryRestockDialogComponent {
   `,
 })
 export class InventoryMovementsDialogComponent {
+  movementWord(type: string): string {
+    const words: Record<string, string> = {
+      purchase: 'Restocked',
+      order_consumption: 'Sold',
+      waste: 'Wasted',
+      transfer: 'Moved',
+      void_reversal: 'Put back after a cancelled order',
+      manual_adjustment: 'Corrected',
+    };
+    return words[type] ?? type.replaceAll('_', ' ');
+  }
+
   readonly data = inject<{ item: MenuItem }>(DIALOG_DATA);
   private readonly ref = inject(DialogRef);
   private readonly api = inject(InventoryApiService);
@@ -433,7 +448,7 @@ export interface InventoryTrackingDialogData {
           (valueChange)="qty.set($event)"
         />
       </app-ui-form-field>
-      <app-ui-form-field label="Reorder level" for="track-reorder">
+      <app-ui-form-field label="Warn me when stock falls to" for="track-reorder">
         <app-ui-input
           id="track-reorder"
           type="number"
@@ -530,9 +545,11 @@ export class InventoryTrackingDialogComponent {
         <p>Track stock levels and movements.</p>
       </div>
       <div class="inv-head-actions">
-        <app-ui-button variant="secondary" (click)="goTo('/inventory/audit')">Audit</app-ui-button>
+        <app-ui-button variant="secondary" (click)="goTo('/inventory/audit')"
+          >Stock check</app-ui-button
+        >
         <app-ui-button variant="secondary" (click)="goTo('/inventory/reconcile')"
-          >Reconcile</app-ui-button
+          >Count stock</app-ui-button
         >
         <app-ui-button variant="secondary" (click)="goTo('/inventory/daily-tally')"
           >Daily Tally</app-ui-button

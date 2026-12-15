@@ -14,15 +14,15 @@ export interface TableChoiceDialogData {
   imports: [UiButtonComponent, UiDialogComponent, UiFormFieldComponent, UiSelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Merge Into Tab">
+    <app-ui-dialog title="Join with another tab">
       <div class="td-choice">
         <p>
-          All orders from this tab will move onto the selected tab, and this table will be released.
+          All orders from this tab will move onto the selected tab, and this table will be free.
         </p>
-        <app-ui-form-field label="Target tab" for="td-choice-target" [required]="true">
+        <app-ui-form-field label="Tab to join" for="td-choice-target" [required]="true">
           <app-ui-select
             id="td-choice-target"
-            placeholder="Select a target tab"
+            placeholder="Choose a tab"
             [options]="data.options"
             [value]="selected()"
             (valueChange)="selected.set($event)"

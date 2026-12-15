@@ -6,9 +6,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   Bill,
   BillsApiService,
+  Business,
+  BusinessApiService,
   MenuApiService,
   MenuItem,
   OrderItem,
@@ -17,11 +20,21 @@ import {
   SalesEntry,
   Tab,
   TabsApiService,
+  Table,
+  TablesApiService,
   User,
   UserApiService,
   showApiErrorToast,
 } from '@ombria/shared';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  BillRates,
+  billRates,
+  estimateBill,
+  itemUnitKobo,
+  tabDeliveryFeeKobo,
+} from '../../core/bill-estimate';
+import { shortCode } from '../../core/plain-words';
 import { ToastService } from '../../core/toast.service';
 import { UiBadgeComponent, BadgeTone } from '../../ui/badge.component';
 import { UiAlertComponent } from '../../ui/alert.component';
@@ -36,7 +49,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 import { BillReceiptDialogComponent, BillReceiptDialogData } from './bill-receipt-dialog.component';
 
 type StatusFilter = 'all' | 'paid' | 'pending';
-type SourceFilter = 'all' | 'receipt' | 'generated' | 'computed';
+type SourceFilter = 'all' | 'receipt' | 'computed';
 type SortField = 'total' | 'date' | 'items' | 'waiter';
 type SortDir = 'asc' | 'desc';
 type BillSource = 'receipt' | 'generated' | 'computed';
@@ -50,13 +63,12 @@ interface BillWithTab {
 const STATUS_OPTIONS: readonly UiOption[] = [
   { value: 'all', label: 'All Status' },
   { value: 'paid', label: 'Paid' },
-  { value: 'pending', label: 'Pending' },
+  { value: 'pending', label: 'Not paid' },
 ];
 
 const SOURCE_OPTIONS: readonly UiOption[] = [
-  { value: 'all', label: 'All Sources' },
-  { value: 'receipt', label: 'Receipt' },
-  { value: 'generated', label: 'Live' },
+  { value: 'all', label: 'All types' },
+  { value: 'receipt', label: 'Bill or receipt' },
   { value: 'computed', label: 'Estimate' },
 ];
 
@@ -106,10 +118,6 @@ const SORT_OPTIONS: readonly UiOption[] = [
         <span class="muted">Pending</span>
         <strong class="num">{{ filteredPendingCount() }}</strong>
       </div>
-      <div class="bills-summary__item">
-        <span class="muted">Loaded</span>
-        <strong class="num muted-text">{{ allBills().length }}</strong>
-      </div>
     </section>
 
     <div class="bills-toolbar">
@@ -118,7 +126,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
         <app-ui-input
           id="bills-search"
           type="search"
-          placeholder="Search by Tab ID, Table, or Bill..."
+          placeholder="Search by table, waiter or bill number..."
           [value]="search()"
           (valueChange)="onSearch($event)"
         />
@@ -145,7 +153,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
         />
         <app-ui-select
           id="bills-source"
-          aria-label="Source filter"
+          aria-label="Type filter"
           [options]="sourceOptions"
           [value]="source()"
           (valueChange)="onSource($event)"
@@ -192,7 +200,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
           <table>
             <thead>
               <tr>
-                <th>Tab / Table</th>
+                <th>Table</th>
                 <th class="sortable" (click)="setSort('waiter')">
                   Waiter
                   @if (sortField() === 'waiter') {
@@ -201,7 +209,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
                 </th>
                 <th>Items</th>
                 <th>Subtotal</th>
-                <th>Service Chg</th>
+                <th>Service charge</th>
                 <th class="sortable" (click)="setSort('total')">
                   Total
                   @if (sortField() === 'total') {
@@ -210,7 +218,7 @@ const SORT_OPTIONS: readonly UiOption[] = [
                 </th>
                 <th>Method</th>
                 <th>Status</th>
-                <th>Source</th>
+                <th>Type</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -218,13 +226,13 @@ const SORT_OPTIONS: readonly UiOption[] = [
               @for (entry of filteredSortedBills(); track entry.tab.id) {
                 <tr>
                   <td>
-                    <code>{{ tabShortId(entry.tab.id) }}</code>
-                    <span class="bills-table-label">T-{{ tableShortId(entry.tab.tableId) }}</span>
+                    <strong>{{ placeLabel(entry.tab) }}</strong>
+                    <span class="bills-table-label">{{ tabShortId(entry.tab.id) }}</span>
                   </td>
                   <td>{{ waiterMap()[entry.tab.waiterId || ''] || '—' }}</td>
                   <td class="num">{{ (entry.bill.orderItems || []).length }}</td>
                   <td class="num"><app-money [kobo]="entry.bill.subtotalKobo" /></td>
-                  <td class="num">{{ serviceChargePercent(entry.bill) }}%</td>
+                  <td class="num"><app-money [kobo]="entry.bill.serviceChargeKobo || 0" /></td>
                   <td class="num bills-total"><app-money [kobo]="entry.bill.totalKobo" /></td>
                   <td>
                     @if (entry.bill.paymentMethod) {
@@ -237,12 +245,12 @@ const SORT_OPTIONS: readonly UiOption[] = [
                   </td>
                   <td>
                     <app-ui-badge [tone]="statusTone(entry.bill)">
-                      {{ entry.bill.paidAt ? 'Paid' : 'Pending' }}
+                      {{ entry.bill.paidAt ? 'Paid' : 'Not paid' }}
                     </app-ui-badge>
                   </td>
                   <td>
-                    <app-ui-badge [tone]="sourceTone(entry.source)">
-                      {{ sourceLabel(entry.source) }}
+                    <app-ui-badge [tone]="sourceTone(entry)">
+                      {{ sourceLabel(entry) }}
                     </app-ui-badge>
                   </td>
                   <td>
@@ -418,6 +426,9 @@ export class BillsComponent implements OnInit {
   private readonly userApi = inject(UserApiService);
   private readonly reportsApi = inject(ReportsApiService);
   private readonly menuApi = inject(MenuApiService);
+  private readonly tablesApi = inject(TablesApiService);
+  private readonly businessApi = inject(BusinessApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
 
@@ -429,6 +440,8 @@ export class BillsComponent implements OnInit {
   readonly bills = this.allBills.asReadonly();
   readonly waiterMap = signal<Record<string, string>>({});
   readonly menuItems = signal<MenuItem[]>([]);
+  readonly tableNumbers = signal<Record<string, string>>({});
+  private readonly rates = signal<BillRates>(billRates(null));
   readonly reportTotalKobo = signal(0);
   readonly reportTransactionCount = signal(0);
   readonly isLoading = signal(true);
@@ -461,7 +474,8 @@ export class BillsComponent implements OnInit {
       list = list.filter(
         (e) =>
           e.tab.id.toLowerCase().includes(query) ||
-          (e.tab.tableId || '').toLowerCase().includes(query) ||
+          this.placeLabel(e.tab).toLowerCase().includes(query) ||
+          (this.waiterMap()[e.tab.waiterId || ''] || '').toLowerCase().includes(query) ||
           (e.bill.id || '').toLowerCase().includes(query),
       );
     }
@@ -512,6 +526,13 @@ export class BillsComponent implements OnInit {
     this.loadAllBills();
   }
 
+  /** Table and tab pages link here with the tab whose bill should open. */
+  private openRequestedBill(): void {
+    const tabId = this.route.snapshot.queryParamMap.get('tab');
+    const entry = tabId ? this.allBills().find((e) => e.tab.id === tabId) : undefined;
+    if (entry) this.viewReceipt(entry);
+  }
+
   private loadAllBills(): void {
     const failed: { part: string; err: unknown }[] = [];
     const orFallback = <T>(source: Observable<T>, part: string, fallback: T): Observable<T> =>
@@ -532,7 +553,15 @@ export class BillsComponent implements OnInit {
       ),
       sales: orFallback(this.reportsApi.getSales(), 'sales', [] as SalesEntry[]),
       menuItems: orFallback(this.menuApi.getAllItems(), 'menu items', [] as MenuItem[]),
-    }).subscribe(({ tabs, waiters, waiterList, sales, menuItems }) => {
+      tables: orFallback(this.tablesApi.getAllTables(), 'tables', [] as Table[]),
+      business: orFallback<Business | null>(
+        this.businessApi.getBusiness(),
+        'your VAT and service charge rates',
+        null,
+      ),
+    }).subscribe(({ tabs, waiters, waiterList, sales, menuItems, tables, business }) => {
+      this.rates.set(billRates(business));
+      this.tableNumbers.set(Object.fromEntries((tables ?? []).map((t) => [t.id, t.tableNumber])));
       const tabsFailure = failed.find((f) => f.part === 'tabs');
       if (tabsFailure) {
         this.loadError.set(showApiErrorToast(tabsFailure.err, 'The server did not respond.'));
@@ -571,7 +600,8 @@ export class BillsComponent implements OnInit {
       this.reportTotalKobo.set(totalKobo);
       this.reportTransactionCount.set(totalTx);
 
-      const tabList = (tabs ?? []) as Tab[];
+      // A cancelled tab is never billed.
+      const tabList = ((tabs ?? []) as Tab[]).filter((t) => t.status !== 'voided');
       if (!tabList.length) {
         this.isLoading.set(false);
         return;
@@ -581,6 +611,7 @@ export class BillsComponent implements OnInit {
       forkJoin(requests).subscribe((results) => {
         this.allBills.set(results.filter((r): r is BillWithTab => r !== null));
         this.isLoading.set(false);
+        this.openRequestedBill();
         if (lookupErrors.length) {
           const count = lookupErrors.length;
           this.toasts.toast(
@@ -633,33 +664,29 @@ export class BillsComponent implements OnInit {
       menuItemId: o.menuItemId ?? o.menu_item_id ?? '',
       menuItemName:
         o.menuItemName || o.menu_item_name || o.menuItem?.name || o.menu_item?.name || '',
-      priceKobo: o.priceKobo ?? o.price_kobo ?? o.unitPriceKobo ?? o.unit_price_kobo ?? 0,
+      priceKobo: itemUnitKobo(o),
       quantity: o.quantity ?? o.qty ?? 1,
     };
   }
 
   private wrapComputed(tab: Tab, items: OrderItem[]): BillWithTab {
-    return { bill: this.computeBillFromOrders(tab.id, items), tab, source: 'computed' };
+    return { bill: this.computeBillFromOrders(tab, items), tab, source: 'computed' };
   }
 
-  private computeBillFromOrders(tabId: string, items: OrderItem[]): Bill {
-    const subtotalKobo = items.reduce(
-      (sum, o) => sum + ((o as any).priceKobo || 0) * ((o as any).quantity || 1),
-      0,
-    );
-    const serviceChargeKobo = Math.round(subtotalKobo * 0.05);
-    const totalKobo = subtotalKobo + serviceChargeKobo;
+  private computeBillFromOrders(tab: Tab, items: OrderItem[]): Bill {
+    const { vatKobo, ...estimate } = estimateBill(items, this.rates(), {
+      deliveryFeeKobo: tabDeliveryFeeKobo(tab),
+    });
     return {
+      ...estimate,
+      taxKobo: vatKobo,
       id: '',
-      tabId,
+      tabId: tab.id,
       branchId: '',
-      subtotalKobo,
-      serviceChargeKobo,
-      serviceChargePercent: 5,
+      serviceChargePercent: this.rates().serviceChargePercent,
       discountKobo: 0,
-      totalKobo,
       createdAt: new Date(),
-      orderItems: items,
+      orderItems: items.map((o) => this.normalizeOrderItem(o)),
     };
   }
 
@@ -705,23 +732,23 @@ export class BillsComponent implements OnInit {
   }
 
   tabShortId(id: string): string {
-    return id.slice(0, 8) + '...';
+    return shortCode(id);
   }
 
-  tableShortId(id: string): string {
-    return (id || '').slice(0, 4);
+  placeLabel(tab: Tab): string {
+    if (tab.tabType === 'takeaway') return 'Takeaway';
+    const number = this.tableNumbers()[tab.tableId];
+    return number ? `Table ${number}` : 'Table';
   }
 
-  serviceChargePercent(bill: Bill): number {
-    return bill.serviceChargePercent || 5;
+  sourceLabel(entry: BillWithTab): string {
+    if (entry.source === 'computed') return 'Estimate';
+    return entry.bill.paidAt ? 'Receipt' : 'Bill';
   }
 
-  sourceLabel(source: BillSource): string {
-    return source === 'receipt' ? 'Receipt' : source === 'generated' ? 'Live' : 'Estimate';
-  }
-
-  sourceTone(source: BillSource): BadgeTone {
-    return source === 'receipt' ? 'good' : source === 'generated' ? 'info' : 'neutral';
+  sourceTone(entry: BillWithTab): BadgeTone {
+    if (entry.source === 'computed') return 'neutral';
+    return entry.bill.paidAt ? 'good' : 'info';
   }
 
   statusTone(bill: Bill): BadgeTone {
@@ -739,6 +766,7 @@ export class BillsComponent implements OnInit {
       source: entry.source,
       waiterName: this.waiterMap()[entry.tab.waiterId || ''] || '—',
       menuItems: this.menuItems(),
+      tableNumber: this.tableNumbers()[entry.tab.tableId],
     };
     this.dialogs.open(BillReceiptDialogComponent, data);
   }

@@ -22,6 +22,7 @@ import {
   showApiErrorToast,
 } from '@ombria/shared';
 import { Observable } from 'rxjs';
+import { activityWord } from '../../core/plain-words';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
 import { UiBadgeComponent } from '../../ui/badge.component';
@@ -73,8 +74,8 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
         ><strong class="stat__value">{{ ready().length }}</strong>
       </div>
       <div class="stat">
-        <span class="stat__label">Avg Approval</span
-        ><strong class="stat__value">{{ avgApprovalTime() }}</strong>
+        <span class="stat__label">Longest wait for approval</span
+        ><strong class="stat__value">{{ longestWait() }}</strong>
       </div>
       <div class="stat">
         <span class="stat__label">Cash at counter</span
@@ -85,7 +86,7 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     <div class="oq-widgets">
       <section class="card oq-widget">
         <header class="section-head">
-          <strong>Table Floor Map</strong> <span class="muted">{{ tables().length }} tables</span>
+          <strong>Tables</strong> <span class="muted">{{ tables().length }} tables</span>
         </header>
         <div class="oq-table-grid">
           @for (table of tables(); track table.id) {
@@ -103,7 +104,7 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       </section>
 
       <section class="card oq-widget">
-        <header class="section-head"><strong>Shift Snapshot</strong></header>
+        <header class="section-head"><strong>Current shift</strong></header>
         @if (currentShift(); as shift) {
           <div class="detail-row">
             <span>Opened</span><span>{{ shift.openedAt | date: 'short' }}</span>
@@ -134,11 +135,7 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
 
     <section class="card">
       <nav class="oq-tabs" aria-label="Order queue tabs">
-        <span
-          class="oq-tabs__thumb"
-          [style.left.%]="activeIndex() * 25"
-          aria-hidden="true"
-        ></span>
+        <span class="oq-tabs__thumb" [style.left.%]="activeIndex() * 25" aria-hidden="true"></span>
         @for (tab of tabs; track tab.id) {
           <button
             type="button"
@@ -217,7 +214,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
     .oq-stats .stat {
       background: var(--card-2);
       border-radius: var(--r-md);
-      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+      transition:
+        border-color 0.2s var(--ease),
+        box-shadow 0.2s var(--ease);
     }
     .oq-stats .stat:hover {
       border-color: var(--accent);
@@ -254,7 +253,9 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       background: var(--well);
       font-size: var(--fs-base);
       font-weight: 600;
-      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+      transition:
+        border-color 0.2s var(--ease),
+        background 0.2s var(--ease);
     }
     .oq-table-cell:hover {
       border-color: var(--accent);
@@ -319,7 +320,10 @@ import { OrderTimelineDialogComponent } from './order-timeline-dialog.component'
       cursor: pointer;
       font-size: var(--fs-md);
       font-weight: 600;
-      transition: color 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
+      transition:
+        color 0.2s var(--ease),
+        background 0.2s var(--ease),
+        border-color 0.2s var(--ease);
     }
     .oq-tabs button:hover {
       color: var(--ink);
@@ -379,11 +383,14 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     { id: 'pending', label: 'Pending' },
     { id: 'preparing', label: 'In Progress' },
     { id: 'ready', label: 'Ready to serve' },
-    { id: 'cash', label: 'Cash @ counter' },
+    { id: 'cash', label: 'Cash at counter' },
   ];
   readonly activeTab = signal<OrderQueueTab>('pending');
   readonly activeIndex = computed(() =>
-    Math.max(0, this.tabs.findIndex((tab) => tab.id === this.activeTab())),
+    Math.max(
+      0,
+      this.tabs.findIndex((tab) => tab.id === this.activeTab()),
+    ),
   );
   readonly pending = signal<readonly OrderGroup[]>([]);
   readonly preparing = signal<readonly OrderGroup[]>([]);
@@ -404,9 +411,14 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   readonly waiters = signal<readonly User[]>([]);
   readonly currentUser = signal<User | null>(null);
   readonly activityLogs = signal<readonly AuditLog[]>([]);
-  readonly avgApprovalTime = computed(() => {
-    const count = this.pending().length + this.preparing().length + this.ready().length;
-    return count === 0 ? '—' : '< 5m';
+  /** How long the oldest order still waiting for approval has been there. */
+  readonly longestWait = computed(() => {
+    const started = this.pending()
+      .map((group) => new Date(group.createdAt).getTime())
+      .filter((time) => Number.isFinite(time));
+    if (!started.length) return '—';
+    const minutes = Math.max(0, Math.floor((this.now() - Math.min(...started)) / 60000));
+    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   });
   readonly waitersOnDuty = computed(() => this.waiters().filter((user) => user.isActive !== false));
   private poll: ReturnType<typeof setInterval> | null = null;
@@ -622,13 +634,13 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     const match = groups.find(
       (group) => group.tableId === table.id || group.tableNumber === table.tableNumber,
     );
-    const status = match?.items[0]?.orderStatus;
+    const status = match?.items[0]?.orderStatus?.toUpperCase();
     if (!status) return null;
     if (status.includes('PENDING')) return 'pending';
     if (status.includes('PREPARING') || status.includes('APPROVED') || status.includes('ASSIGNED'))
       return 'preparing';
     if (status.includes('READY')) return 'ready';
-    return status.toLowerCase();
+    return status.toLowerCase().replaceAll('_', ' ');
   }
 
   statusTone(status: string): 'good' | 'bad' | 'info' | 'warn' | 'neutral' {
@@ -707,9 +719,9 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     if (this.actions.isProcessingAction() || this.actions.isProcessingGroup(group)) return;
     void this.dialogs
       .confirm({
-        title: 'Let this order go?',
+        title: 'Has the customer collected this order?',
         message: `Mark the self-service takeaway order for ${this.tableLabel(group)} as served/delivered?`,
-        confirmLabel: 'Yes, clear it',
+        confirmLabel: 'Yes, collected',
       })
       .then((confirmed) => {
         if (!confirmed) return;
@@ -733,8 +745,13 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   }
 
   retry(group: OrderGroup): void {
-    this.actions.retryGroup();
-    void group;
+    if (this.actions.isProcessingAction() || this.actions.isProcessingGroup(group)) return;
+    this.actions.isProcessingAction.set(true);
+    void this.actions.retryGroup(group).finally(() => {
+      this.actions.isProcessingAction.set(false);
+      this.loadPending();
+      this.loadReady();
+    });
   }
 
   viewTimeline(group: OrderGroup): void {
@@ -753,19 +770,7 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
   }
 
   activityAction(log: AuditLog): string {
-    const map: Record<string, string> = {
-      'order.approve': 'Approved order',
-      'order.decline': 'Declined order',
-      'order.deliver': 'Marked order delivered',
-      STAFF_PIN_RESET: 'Reset staff PIN',
-      WAITER_CREATED: 'Created waiter account',
-      SUPERVISOR_CREATED: 'Created supervisor account',
-      PROFILE_UPDATED: 'Updated profile',
-      USER_DEACTIVATED: 'Deactivated user',
-      USER_DELETED: 'Deleted user',
-      SUPERVISOR_DELETED: 'Deleted supervisor',
-    };
-    return map[log.action] || log.action.replaceAll('_', ' ');
+    return activityWord(log.action);
   }
 
   activityTime(value: string): string {

@@ -22,8 +22,8 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
   template: `
     <div class="phead">
       <div class="phead__text">
-        <h1>Inventory Audit</h1>
-        <p>Compare book balances with physical stock.</p>
+        <h1>Stock check</h1>
+        <p>Compare what you should have with what was counted.</p>
       </div>
       <div class="audit-actions">
         <app-ui-button variant="secondary" (click)="goTo('/inventory')"
@@ -40,7 +40,7 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
         }
       </section>
     } @else if (loadError(); as message) {
-      <app-ui-alert tone="bad" title="Could not load the audit">
+      <app-ui-alert tone="bad" title="Could not load the stock check">
         {{ message }}
         <app-ui-button
           alertAction
@@ -59,12 +59,12 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
             <thead>
               <tr>
                 <th>Item</th>
-                <th>Initial</th>
+                <th>Started with</th>
                 <th>Restocked</th>
                 <th>Sold</th>
-                <th>Book</th>
-                <th>Actual</th>
-                <th>Slippage</th>
+                <th>Should be</th>
+                <th>Counted</th>
+                <th>Missing or extra</th>
                 <th>Last restock</th>
                 <th>Status</th>
               </tr>
@@ -88,7 +88,7 @@ import { UiSkeletonComponent } from '../../../ui/skeleton.component';
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="9"><app-ui-empty-state title="No audit records" /></td>
+                  <td colspan="9"><app-ui-empty-state title="No stock to check yet" /></td>
                 </tr>
               }
             </tbody>

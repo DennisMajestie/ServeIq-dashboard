@@ -21,7 +21,8 @@ import {
   TabsApiService,
   showApiErrorToast,
 } from '@ombria/shared';
-import { EMPTY, Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, forkJoin, of, tap } from 'rxjs';
+import { BillRates, billRates, estimateBill, tabDeliveryFeeKobo } from '../../core/bill-estimate';
 import { PermissionService } from '../../core/permission.service';
 import { ToastService } from '../../core/toast.service';
 import { DialogService } from '../../ui/dialog.service';
@@ -40,6 +41,11 @@ interface OpenTabView extends Tab {
   waiter?: { fullName?: string; full_name?: string };
 }
 
+/** An updated order comes back without its dish name; keep the one already shown. */
+function withItemName(updated: OrderItem, previous: OrderItem): OrderItem {
+  return { ...updated, menuItemName: updated.menuItemName || previous.menuItemName };
+}
+
 @Component({
   selector: 'app-tab-detail',
   imports: [
@@ -52,7 +58,7 @@ interface OpenTabView extends Tab {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="td-page">
-      <app-tab-detail-header [tab]="tab()" (back)="goBack()" />
+      <app-tab-detail-header [tab]="tab()" [tableNumber]="tableNumber()" (back)="goBack()" />
 
       @if (isLoading()) {
         <section class="card td-loading" aria-busy="true">
@@ -77,15 +83,17 @@ interface OpenTabView extends Tab {
           <app-tab-order-summary
             [subtotalKobo]="subtotal()"
             [vatKobo]="vat()"
+            [vatPercent]="vatPercent()"
+            [deliveryFeeKobo]="deliveryFee()"
             [serviceChargePercent]="serviceChargePercent()"
             [serviceChargeKobo]="serviceCharge()"
             [totalKobo]="grandTotal()"
             [busy]="actionPending()"
             [discountPending]="applyingDiscount()"
-            [(discountKobo)]="discountKobo"
+            [discountKobo]="discountKobo()"
             [(discountReason)]="discountReason"
             [(showDiscountInput)]="showDiscountInput"
-            (applyDiscount)="applyDiscountToTab()"
+            (applyDiscount)="applyDiscountToTab($event)"
           />
 
           <app-tab-actions-bar
@@ -101,7 +109,7 @@ interface OpenTabView extends Tab {
             (merge)="mergeTab()"
             (voidTab)="voidTab()"
             (closeTab)="closeTab()"
-            (viewBill)="printBill()"
+            (viewBill)="viewBill()"
           />
         </div>
       }
@@ -140,6 +148,10 @@ export class TabDetailComponent implements OnInit {
   tabId = '';
   readonly tab = signal<Tab | null>(null);
   readonly orders = signal<readonly OrderItem[]>([]);
+  private readonly allTables = signal<readonly Table[]>([]);
+  readonly tableNumber = computed(
+    () => this.allTables().find((t) => t.id === this.tab()?.tableId)?.tableNumber ?? '',
+  );
   readonly availableTables = signal<readonly Table[]>([]);
   readonly openTabs = signal<readonly OpenTabView[]>([]);
   readonly isLoading = signal(true);
@@ -172,17 +184,19 @@ export class TabDetailComponent implements OnInit {
   readonly discountKobo = signal(0);
   readonly discountReason = signal('');
   readonly showDiscountInput = signal(false);
-  readonly serviceChargePercent = signal(10);
+  readonly rates = signal<BillRates>(billRates(null));
+  readonly serviceChargePercent = computed(() => this.rates().serviceChargePercent);
+  readonly vatPercent = computed(() => this.rates().vatPercent);
 
   readonly canMerge = computed(() => this.permissions.hasPermission('merge_tables'));
-  readonly subtotal = computed(() =>
-    this.orders().reduce((sum, item) => sum + (item.priceKobo || 0) * (item.quantity || 1), 0),
+  private readonly estimate = computed(() =>
+    estimateBill(this.orders(), this.rates(), { deliveryFeeKobo: tabDeliveryFeeKobo(this.tab()) }),
   );
-  readonly vat = computed(() => this.subtotal() * 0.075);
-  readonly serviceCharge = computed(() =>
-    Math.round(this.subtotal() * (this.serviceChargePercent() / 100)),
-  );
-  readonly total = computed(() => this.subtotal() + this.vat() + this.serviceCharge());
+  readonly subtotal = computed(() => this.estimate().subtotalKobo);
+  readonly vat = computed(() => this.estimate().vatKobo);
+  readonly serviceCharge = computed(() => this.estimate().serviceChargeKobo);
+  readonly deliveryFee = computed(() => this.estimate().deliveryFeeKobo);
+  readonly total = computed(() => this.estimate().totalKobo);
   // The displayed discount is the one sent to bills.generate(); subtract it so the
   // on-screen total matches the bill the backend produces (defect #31).
   readonly grandTotal = computed(() => Math.max(0, this.total() - this.discountKobo()));
@@ -208,9 +222,7 @@ export class TabDetailComponent implements OnInit {
         ),
       )
       .subscribe((business) => {
-        if (business?.serviceChargePercent != null) {
-          this.serviceChargePercent.set(business.serviceChargePercent);
-        }
+        this.rates.set(billRates(business));
       });
   }
 
@@ -218,9 +230,18 @@ export class TabDetailComponent implements OnInit {
     return this.tabsApi.getTab(this.tabId).pipe(
       catchError((err: unknown) => this.loadFailed(err, 'Could not load this tab', null)),
       tap((tab) => {
-        if (tab) this.tab.set(tab);
+        if (!tab) return;
+        this.tab.set(tab);
+        // A bill that already exists may carry a discount given earlier.
+        this.loadBillDiscount();
       }),
     );
+  }
+
+  private loadBillDiscount(): void {
+    this.billsApi.getByTab(this.tabId).subscribe((bill) => {
+      if (bill) this.discountKobo.set(Number(bill.discountKobo) || 0);
+    });
   }
 
   private loadOrders(): Observable<unknown> {
@@ -243,9 +264,10 @@ export class TabDetailComponent implements OnInit {
       .pipe(
         catchError((err: unknown) => this.loadFailed(err, 'Could not load tables', [] as Table[])),
       )
-      .subscribe((tables) =>
-        this.availableTables.set((tables ?? []).filter((t) => t.status === 'available')),
-      );
+      .subscribe((tables) => {
+        this.allTables.set(tables ?? []);
+        this.availableTables.set((tables ?? []).filter((t) => t.status === 'available'));
+      });
   }
 
   private loadOpenTabs(): void {
@@ -293,9 +315,13 @@ export class TabDetailComponent implements OnInit {
       .pipe(finalize(() => this.setQtyPending(item.id, false)))
       .subscribe({
         next: (updated) =>
-          this.orders.update((orders) => orders.map((o) => (o.id === item.id ? updated : o))),
+          this.orders.update((orders) =>
+            orders.map((o) => (o.id === item.id ? withItemName(updated, o) : o)),
+          ),
         error: (err: unknown) =>
-          this.toasts.toast(showApiErrorToast(err, 'Update Failed'), { warn: true }),
+          this.toasts.toast(showApiErrorToast(err, 'Could not change the quantity'), {
+            warn: true,
+          }),
       });
   }
 
@@ -347,7 +373,7 @@ export class TabDetailComponent implements OnInit {
       await navigator.clipboard.writeText(code);
       this.toasts.toast(`Tracking Code Copied: ${code}`);
     } catch {
-      this.toasts.toast('Copy Failed', { warn: true });
+      this.toasts.toast('Could not copy', { warn: true });
     }
   }
 
@@ -359,13 +385,13 @@ export class TabDetailComponent implements OnInit {
       return;
     }
     const ref = this.dialogs.open(TabChoiceDialogComponent, {
-      title: 'Transfer to Table',
+      title: 'Move to another table',
       options: tables.map((t) => ({
         value: t.id,
         label: t.label || t.tableNumber || `Table ${t.id.slice(0, 6)}`,
       })),
       placeholder: 'Select a table',
-      confirmLabel: 'Transfer',
+      confirmLabel: 'Move',
     });
     ref.closed.subscribe((value) => {
       const tableId = typeof value === 'string' ? value : '';
@@ -376,12 +402,12 @@ export class TabDetailComponent implements OnInit {
         .pipe(finalize(() => this.transferringTab.set(false)))
         .subscribe({
           next: () => {
-            this.toasts.toast('Tab Transferred');
+            this.toasts.toast('Tab moved');
             this.loadTab().subscribe();
             this.loadAvailableTables();
           },
           error: (err: unknown) =>
-            this.toasts.toast(showApiErrorToast(err, 'Transfer Failed'), { warn: true }),
+            this.toasts.toast(showApiErrorToast(err, 'Could not move the tab'), { warn: true }),
         });
     });
   }
@@ -390,7 +416,7 @@ export class TabDetailComponent implements OnInit {
     if (this.actionPending()) return;
     const tabs = this.openTabs();
     if (tabs.length === 0) {
-      this.toasts.toast('No other open tabs to merge into');
+      this.toasts.toast('There is no other open tab to join');
       return;
     }
     const options = tabs.map((t) => {
@@ -403,12 +429,12 @@ export class TabDetailComponent implements OnInit {
       };
     });
     const ref = this.dialogs.open(TabChoiceDialogComponent, {
-      title: 'Merge Into Tab',
+      title: 'Join with another tab',
       message:
-        'All orders from this tab will move onto the selected tab, and this table will be released.',
+        'All orders from this tab will move onto the selected tab, and this table will be free.',
       options,
-      placeholder: 'Select a target tab',
-      confirmLabel: 'Merge',
+      placeholder: 'Choose a tab',
+      confirmLabel: 'Join',
     });
     ref.closed.subscribe((value) => {
       const targetTabId = typeof value === 'string' ? value : '';
@@ -422,11 +448,11 @@ export class TabDetailComponent implements OnInit {
             const target = mergedTab as OpenTabView;
             const targetLabel =
               target?.table?.tableNumber || target?.table?.table_number || 'target';
-            this.toasts.toast(`Orders moved to Table ${targetLabel}. This table was released.`);
+            this.toasts.toast(`Orders moved to Table ${targetLabel}. This table is free.`);
             void this.router.navigate(['/tabs']);
           },
           error: (err: unknown) =>
-            this.toasts.toast(showApiErrorToast(err, 'Merge Failed'), { warn: true }),
+            this.toasts.toast(showApiErrorToast(err, 'Could not join the tabs'), { warn: true }),
         });
     });
   }
@@ -448,35 +474,49 @@ export class TabDetailComponent implements OnInit {
         next: () => {
           const successText =
             orderCount > 0
-              ? `Tab Voided — stock restored for ${orderCount} item${orderCount > 1 ? 's' : ''}`
-              : 'Tab Voided';
+              ? `Tab cancelled. Stock put back for ${orderCount} item${orderCount > 1 ? 's' : ''}`
+              : 'Tab cancelled';
           this.toasts.toast(successText);
           void this.router.navigate(['/tables']);
         },
         error: (err: unknown) =>
-          this.toasts.toast(showApiErrorToast(err, 'Void Failed'), { warn: true }),
+          this.toasts.toast(showApiErrorToast(err, 'Could not cancel the tab'), { warn: true }),
       });
   }
 
-  applyDiscountToTab(): void {
-    if (this.discountKobo() <= 0 || this.actionPending()) return;
+  applyDiscountToTab(amountKobo: number): void {
+    if (amountKobo < 0 || this.actionPending()) return;
+    if (amountKobo === 0 && this.discountKobo() === 0) return;
     const payload: ApplyDiscountRequest = {
-      discountKobo: this.discountKobo(),
-      reason: this.discountReason() || undefined,
+      discountKobo: amountKobo,
+      reason: this.discountReason().trim() || undefined,
     };
     this.applyingDiscount.set(true);
     this.billsApi
       .applyDiscount(this.tabId, payload)
       .pipe(finalize(() => this.applyingDiscount.set(false)))
       .subscribe({
-        next: () => {
-          this.toasts.toast('Discount Applied');
+        next: (bill) => {
+          this.discountKobo.set(Number(bill?.discountKobo ?? amountKobo));
+          this.toasts.toast(amountKobo > 0 ? 'Discount added' : 'Discount removed');
           this.showDiscountInput.set(false);
           this.loadTab().subscribe();
           this.loadOrders().subscribe();
         },
-        error: (err: unknown) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to apply discount'), { warn: true }),
+        error: (err: unknown) => {
+          // No bill yet: hold the discount here and send it when the bill is made.
+          if ((err as { statusCode?: number } | null)?.statusCode === 404) {
+            this.discountKobo.set(amountKobo);
+            this.showDiscountInput.set(false);
+            this.toasts.toast(
+              amountKobo > 0
+                ? 'Discount saved. It will be on the bill when you make it.'
+                : 'Discount removed',
+            );
+            return;
+          }
+          this.toasts.toast(showApiErrorToast(err, 'Could not add the discount'), { warn: true });
+        },
       });
   }
 
@@ -486,6 +526,8 @@ export class TabDetailComponent implements OnInit {
       kind: 'preview',
       subtotalKobo: this.subtotal(),
       vatKobo: this.vat(),
+      vatPercent: this.vatPercent(),
+      deliveryFeeKobo: this.deliveryFee(),
       serviceChargePercent: this.serviceChargePercent(),
       serviceChargeKobo: this.serviceCharge(),
       discountKobo: this.discountKobo(),
@@ -493,40 +535,44 @@ export class TabDetailComponent implements OnInit {
     });
     ref.closed.subscribe((confirmed) => {
       if (confirmed !== true || this.actionPending()) return;
-      // The guard spans generate + close and is released when the chain settles, whichever
-      // step fails (the two calls stay separate and non-atomic, as before).
+      // Only the bill is made here. Recording the payment closes the tab and frees the table.
       this.closingTab.set(true);
       this.billsApi
-        .generate(this.tabId, { discountKobo: this.discountKobo() || undefined })
+        .generate(this.tabId, {
+          discountKobo: this.discountKobo() || undefined,
+          discountReason: this.discountKobo()
+            ? this.discountReason().trim() || undefined
+            : undefined,
+        })
         .pipe(
           catchError((err: unknown) => {
-            this.toasts.toast(showApiErrorToast(err, 'Failed to Generate Bill'), { warn: true });
+            this.toasts.toast(showApiErrorToast(err, 'Could not make the bill'), { warn: true });
             return EMPTY;
           }),
-          switchMap((bill: Bill) =>
-            this.tabsApi.closeTab(this.tabId).pipe(
-              catchError((err: unknown) => {
-                this.toasts.toast(showApiErrorToast(err, 'Failed to Close Tab'), { warn: true });
-                return EMPTY;
-              }),
-              map(() => bill),
-            ),
-          ),
           finalize(() => this.closingTab.set(false)),
         )
         .subscribe((bill: Bill) => {
+          if (Number(bill?.discountKobo || 0) < this.discountKobo()) {
+            this.toasts.toast(
+              'The discount was not added. Ask a manager or supervisor to give it.',
+              {
+                warn: true,
+              },
+            );
+          }
           const resultRef = this.dialogs.open(TabCloseDialogComponent, {
             kind: 'result',
             bill,
           });
           resultRef.closed.subscribe((choice) => {
-            if (choice === 'view') void this.router.navigate(['/bills']);
+            if (choice === 'view') this.viewBill();
+            else this.loadTab().subscribe();
           });
         });
     });
   }
 
-  printBill(): void {
-    void this.router.navigate(['/bills']);
+  viewBill(): void {
+    void this.router.navigate(['/bills'], { queryParams: { tab: this.tabId } });
   }
 }

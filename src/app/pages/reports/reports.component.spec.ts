@@ -8,7 +8,7 @@ import {
   RouterStateSnapshot,
   provideRouter,
 } from '@angular/router';
-import { Branch, BranchesApiService, ENVIRONMENT_CONFIG, ReportsApiService } from '@ombria/shared';
+import { ENVIRONMENT_CONFIG, ReportsApiService } from '@ombria/shared';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
@@ -18,23 +18,6 @@ import { ToastService } from '../../core/toast.service';
 import { ReportsComponent } from './reports.component';
 
 describe('ReportsComponent', () => {
-  const sampleBranches: Branch[] = [
-    {
-      id: 'br-1',
-      businessId: 'biz-1',
-      name: 'Main',
-      address: '1 Road',
-      phoneNumber: '+2348011111111',
-    },
-    {
-      id: 'br-2',
-      businessId: 'biz-1',
-      name: 'Annex',
-      address: '2 Road',
-      phoneNumber: '+2348022222222',
-    },
-  ];
-
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReportsComponent],
@@ -47,16 +30,23 @@ describe('ReportsComponent', () => {
     }).compileComponents();
   });
 
-  it('switches across all 5 tabs, keeps exact branch param convention, charts peak hours, and displays money via <app-money>', () => {
+  it('switches across all 5 tabs, charts peak hours, and displays money via <app-money>', () => {
     const reportsApi = TestBed.inject(ReportsApiService);
-    const branchesApi = TestBed.inject(BranchesApiService);
 
-    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
-    const salesSpy = vi
-      .spyOn(reportsApi, 'getSales')
-      .mockReturnValue(
-        of([{ date: '2026-03-01', revenueKobo: 250000, orderCount: 5, paymentMethod: 'card' }]),
-      );
+    const salesSpy = vi.spyOn(reportsApi, 'getSales').mockReturnValue(
+      of([
+        {
+          date: '2026-03-01',
+          revenueKobo: 250000,
+          orderCount: 5,
+          paymentMethod: 'card,pos',
+          methods: [
+            { method: 'card', revenueKobo: 150000 },
+            { method: 'pos', revenueKobo: 100000 },
+          ],
+        },
+      ]),
+    );
     const peakSpy = vi
       .spyOn(reportsApi, 'getPeakHours')
       .mockReturnValue(of([{ hour: 13, orderCount: 7, revenueKobo: 300000 }]));
@@ -87,14 +77,11 @@ describe('ReportsComponent', () => {
     const dt = fixture.componentInstance.dateTo();
     expect(salesSpy).toHaveBeenCalledWith(df, dt);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('2,500.00');
-
-    // Select specific branch
-    fixture.componentInstance.onBranchChange('br-2');
-    expect(salesSpy).toHaveBeenLastCalledWith(df, dt); // still unscoped per old screen
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Card machine');
 
     fixture.componentInstance.switchTab('peak-hours');
     fixture.detectChanges();
-    expect(peakSpy).toHaveBeenLastCalledWith('br-2', df, dt);
+    expect(peakSpy).toHaveBeenLastCalledWith(undefined, df, dt);
     expect(fixture.nativeElement.querySelector('app-ui-chart canvas')).toBeTruthy();
 
     fixture.componentInstance.switchTab('top-items');
@@ -104,7 +91,7 @@ describe('ReportsComponent', () => {
 
     fixture.componentInstance.switchTab('table-velocity');
     fixture.detectChanges();
-    expect(velSpy).toHaveBeenLastCalledWith('br-2', df, dt);
+    expect(velSpy).toHaveBeenLastCalledWith(undefined, df, dt);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('T4');
 
     fixture.componentInstance.switchTab('peak-efficiency');
@@ -115,17 +102,14 @@ describe('ReportsComponent', () => {
 
   it('handles load errors cleanly and enforces view_reports guard', async () => {
     const reportsApi = TestBed.inject(ReportsApiService);
-    const branchesApi = TestBed.inject(BranchesApiService);
     const permissions = TestBed.inject(PermissionService);
     const router = TestBed.inject(Router);
 
-    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => new Error('500')));
     vi.spyOn(reportsApi, 'getSales').mockReturnValue(throwError(() => new Error('500')));
 
     const fixture = TestBed.createComponent(ReportsComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.loading()).toBe(false);
-    expect(fixture.componentInstance.branches()).toEqual([]);
 
     vi.spyOn(permissions, 'loadPermissions').mockReturnValue(of({ permissions: [] }));
     vi.spyOn(permissions, 'hasPermission').mockImplementation((c) => c === 'view_reports');
@@ -150,10 +134,8 @@ describe('ReportsComponent', () => {
 
   it('toasts the backend message when a report fails instead of looking empty (#25)', () => {
     const reportsApi = TestBed.inject(ReportsApiService);
-    const branchesApi = TestBed.inject(BranchesApiService);
     const toasts = TestBed.inject(ToastService);
     const toast = vi.spyOn(toasts, 'toast');
-    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
     vi.spyOn(reportsApi, 'getSales').mockReturnValue(
       throwError(() => ({ serverMessage: 'Report service down' })),
     );
@@ -165,24 +147,12 @@ describe('ReportsComponent', () => {
     expect(toast).toHaveBeenCalledWith('Report service down', { warn: true });
   });
 
-  it('notes that the branch filter does not apply to Sales, Top Items and Peak Efficiency', () => {
-    const reportsApi = TestBed.inject(ReportsApiService);
-    const branchesApi = TestBed.inject(BranchesApiService);
-    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
-    vi.spyOn(reportsApi, 'getSales').mockReturnValue(of([]));
-    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of([]));
-
+  it('always says which branch the figures are for', () => {
+    vi.spyOn(TestBed.inject(ReportsApiService), 'getSales').mockReturnValue(of([]));
     const fixture = TestBed.createComponent(ReportsComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.rep-scope-note')).toBeNull();
-
-    fixture.componentInstance.onBranchChange('br-2');
-    fixture.detectChanges();
-    expect(host.querySelector('.rep-scope-note')?.textContent).toContain('covers all branches');
-
-    fixture.componentInstance.switchTab('peak-hours');
-    fixture.detectChanges();
-    expect(host.querySelector('.rep-scope-note')).toBeNull();
+    expect(host.querySelector('.rep-scope-note')?.textContent).toContain('branch');
+    expect(host.querySelector('app-ui-select')).toBeNull();
   });
 });

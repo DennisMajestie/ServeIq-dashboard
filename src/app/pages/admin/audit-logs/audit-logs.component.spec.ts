@@ -10,7 +10,7 @@ import {
   RouterStateSnapshot,
   provideRouter,
 } from '@angular/router';
-import { AdminApiService, AdminAuditLog, ENVIRONMENT_CONFIG } from '@ombria/shared';
+import { AdminApiService, AdminAuditLog, AdminBusiness, ENVIRONMENT_CONFIG } from '@ombria/shared';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
@@ -46,6 +46,9 @@ describe('AuditLogsComponent', () => {
         { provide: ENVIRONMENT_CONFIG, useValue: environment },
       ],
     }).compileComponents();
+    vi.spyOn(TestBed.inject(AdminApiService), 'listAllBusinesses').mockReturnValue(
+      of([{ id: 'b-1', name: 'Bistro' } as AdminBusiness]),
+    );
     tick = () => TestBed.inject(ApplicationRef).tick();
   });
 
@@ -102,6 +105,31 @@ describe('AuditLogsComponent', () => {
     const dialog = document.querySelector('.ui-dialog[role="dialog"]');
     expect(dialog?.textContent).toContain('Audit Payload');
     expect(dialog?.textContent).toContain('"total": 5000');
+  });
+
+  it('filters by business and by a person clicked in the list, and clears both', () => {
+    const logsSpy = vi.spyOn(TestBed.inject(AdminApiService), 'getAdminAuditLogs').mockReturnValue(
+      of({
+        data: [{ ...sampleLog, userId: 'u-1' }],
+        meta: { total: 1, page: 1, limit: 50, totalPages: 1 },
+      }),
+    );
+    const fixture = TestBed.createComponent(AuditLogsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onBusinessChange('b-1');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.person-link')?.click();
+    expect(logsSpy).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 50,
+      business_id: 'b-1',
+      user_id: 'u-1',
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Showing only what Ada Owner did.',
+    );
+    fixture.componentInstance.reset();
+    expect(logsSpy).toHaveBeenLastCalledWith({ page: 1, limit: 50 });
   });
 
   it('surfaces a toast when the audit logs fail to load', async () => {

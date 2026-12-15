@@ -72,12 +72,12 @@ export function varianceExplanation(
   const fe = currency.formatKobo(expectedKobo);
   const fa = currency.formatKobo(actualKobo);
   if (varianceKobo === 0) {
-    return `Started with ${fs}. Expected ${fe}. Actual matched exactly.`;
+    return `Started with ${fs}. There should be ${fe}. You counted the same.`;
   }
   if (varianceKobo > 0) {
-    return `Started with ${fs}. Expected ${fe}. Actual ${fa} — ${currency.formatKobo(varianceKobo)} over.`;
+    return `Started with ${fs}. There should be ${fe}. You counted ${fa}: ${currency.formatKobo(varianceKobo)} too much.`;
   }
-  return `Started with ${fs}. Expected ${fe}. Actual ${fa} — ${currency.formatKobo(Math.abs(varianceKobo))} short.`;
+  return `Started with ${fs}. There should be ${fe}. You counted ${fa}: ${currency.formatKobo(Math.abs(varianceKobo))} missing.`;
 }
 
 @Component({
@@ -286,11 +286,11 @@ export class ShiftOpenDialogComponent {
           <strong><app-money [kobo]="data.shift.startingCashKobo || 0" /></strong>
         </div>
         <div class="highlight">
-          <span>Expected Cash</span>
+          <span>Cash there should be</span>
           <strong><app-money [kobo]="data.shift.expectedCashKobo || 0" /></strong>
         </div>
       </div>
-      <app-ui-form-field label="Actual Cash (₦)" for="shf-actual" [required]="true">
+      <app-ui-form-field label="Cash you counted (₦)" for="shf-actual" [required]="true">
         <app-ui-input
           id="shf-actual"
           type="number"
@@ -407,7 +407,7 @@ export class ShiftCloseDialogComponent {
         <div>
           <span>Orders</span><span class="num">{{ data.report.totalOrders }}</span>
         </div>
-        <div><span>Avg Ticket</span><app-money [kobo]="data.report.avgTicket" /></div>
+        <div><span>Average bill</span><app-money [kobo]="data.report.avgTicket" /></div>
         @for (entry of breakdown(); track entry[0]) {
           <div>
             <span>{{ entry[0] }}</span><app-money [kobo]="entry[1]" />
@@ -659,7 +659,7 @@ export class ShiftTemplateDialogComponent {
             ><span class="stat__value"><app-money [kobo]="shift.startingCashKobo" /></span>
           </div>
           <div class="stat">
-            <span class="stat__label">Expected</span
+            <span class="stat__label">Cash there should be</span
             ><span class="stat__value"><app-money [kobo]="shift.expectedCashKobo ?? 0" /></span>
           </div>
           <div class="stat">
@@ -714,8 +714,8 @@ export class ShiftTemplateDialogComponent {
               <th>Time</th>
               <th>Starting</th>
               <th>Expected</th>
-              <th>Actual</th>
-              <th>Variance</th>
+              <th>Counted</th>
+              <th>Difference</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -969,7 +969,7 @@ export class ShiftsComponent implements OnInit {
       if (variance !== 0) {
         void this.dialogs
           .confirm({
-            title: 'Cash variance detected!',
+            title: 'The cash does not match',
             message: `${this.varianceExplanationFor(shift, payload.actual_cash_kobo)} Continue closing?`,
             confirmLabel: 'Yes, close shift',
           })
@@ -992,7 +992,7 @@ export class ShiftsComponent implements OnInit {
         this.toasts.toast(
           variance === 0
             ? 'Shift Closed'
-            : `Shift Closed with Variance — ${this.varianceExplanationFor(shift, payload.actual_cash_kobo)}`,
+            : `Shift closed. The cash did not match. ${this.varianceExplanationFor(shift, payload.actual_cash_kobo)}`,
         );
         this.loadShifts();
         this.loadCurrentShift();

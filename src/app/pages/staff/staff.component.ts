@@ -47,7 +47,7 @@ export interface StaffDialogData {
 
 const ROLE_OPTIONS: readonly UiOption[] = [
   { value: 'waiter', label: 'Waiter' },
-  { value: 'supervisor', label: 'Supervisor (Business Manager)' },
+  { value: 'supervisor', label: 'Supervisor' },
   { value: 'manager', label: 'Manager' },
   { value: 'chef', label: 'Chef' },
   { value: 'rider', label: 'Rider' },
@@ -156,7 +156,9 @@ const ROLE_OPTIONS: readonly UiOption[] = [
       max-height: 96px;
       object-fit: cover;
       border-radius: var(--r-full);
-      box-shadow: 0 0 0 3px var(--card), var(--shadow);
+      box-shadow:
+        0 0 0 3px var(--card),
+        var(--shadow);
     }
     .stf-actions {
       display: flex;
@@ -355,10 +357,10 @@ export class StaffPinDialogComponent {
       <div class="stf-main">
         <section class="card stf-block">
           <header class="section-head">
-            <h2>Role Arenas</h2>
+            <h2>Today's leaders</h2>
             <app-ui-badge tone="info" [dot]="true">Today</app-ui-badge>
           </header>
-          <div class="seg seg--accent arena-tabs" role="group" aria-label="Staff arena">
+          <div class="seg seg--accent arena-tabs" role="group" aria-label="Choose a role">
             @for (arena of arenaTabs; track arena.id) {
               <button
                 type="button"
@@ -407,16 +409,14 @@ export class StaffPinDialogComponent {
                   }
                   <span class="meter"
                     ><i
-                      [style.width.%]="
-                        (entry.value / (competition.entries()[0]?.value || 1)) * 100
-                      "
+                      [style.width.%]="(entry.value / (competition.entries()[0]?.value || 1)) * 100"
                     ></i
                   ></span>
                 </article>
               } @empty {
                 <app-ui-empty-state
                   title="No results yet"
-                  message="No activity has been recorded in this arena today."
+                  message="Nothing recorded for this role today."
                 />
               }
             </div>
@@ -427,7 +427,9 @@ export class StaffPinDialogComponent {
                     <span class="arena-rest__rank">#{{ entry.rank }}</span>
                     <span class="arena-rest__name">{{ entry.name }}</span>
                     <span class="muted">{{ entry.detail }}</span>
-                    <strong>{{ entry.value }}{{ competition.role() === 'waiter' ? '%' : '' }}</strong>
+                    <strong
+                      >{{ entry.value }}{{ competition.role() === 'waiter' ? '%' : '' }}</strong
+                    >
                   </div>
                 }
               </div>
@@ -436,7 +438,7 @@ export class StaffPinDialogComponent {
         </section>
 
         <section class="card stf-block">
-          <header class="section-head"><h2>Personnel Roster</h2></header>
+          <header class="section-head"><h2>Staff list</h2></header>
           <div class="table-wrap">
             <table class="table">
               <thead>
@@ -537,7 +539,7 @@ export class StaffPinDialogComponent {
       <aside class="stf-side">
         <section class="card stf-block">
           <header class="section-head">
-            <h2>Duty State</h2>
+            <h2>Staff accounts</h2>
             <app-ui-badge tone="good" [dot]="true">{{ activeCount() }} Active</app-ui-badge>
           </header>
           @for (user of dutyStaff(); track user.id) {
@@ -553,12 +555,12 @@ export class StaffPinDialogComponent {
             </div>
           }
           <app-ui-button variant="secondary" size="sm" (click)="showAllDuty.set(!showAllDuty())">
-            {{ showAllDuty() ? 'Show Active Only' : 'View All Statuses' }}
+            {{ showAllDuty() ? 'Show active only' : 'Show everyone' }}
           </app-ui-button>
         </section>
 
         <section class="card stf-block">
-          <header class="section-head"><h2>Shift Load</h2></header>
+          <header class="section-head"><h2>Staff by role</h2></header>
           @if (roleLabels().length) {
             <app-ui-chart
               type="bar"
@@ -570,8 +572,8 @@ export class StaffPinDialogComponent {
             />
           }
           <div class="stf-shift-foot">
-            <span>Onsite Staffing</span>
-            <strong>{{ activeCount() }} Active</strong>
+            <span>Active accounts</span>
+            <strong>{{ activeCount() }}</strong>
           </div>
         </section>
       </aside>
@@ -637,7 +639,9 @@ export class StaffPinDialogComponent {
       border-radius: var(--r-lg);
       background: var(--card);
       box-shadow: var(--shadow-sm);
-      transition: box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+      transition:
+        box-shadow 0.18s var(--ease),
+        transform 0.18s var(--ease);
     }
     .arena-podium__card:hover {
       box-shadow: var(--shadow);
@@ -645,7 +649,9 @@ export class StaffPinDialogComponent {
     }
     .arena-podium__card--first {
       border-color: var(--accent);
-      box-shadow: 0 8px 20px -14px var(--accent), var(--shadow-sm);
+      box-shadow:
+        0 8px 20px -14px var(--accent),
+        var(--shadow-sm);
     }
     .arena-podium__mark {
       display: grid;

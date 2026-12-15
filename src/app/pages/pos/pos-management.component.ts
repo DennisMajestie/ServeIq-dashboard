@@ -59,7 +59,7 @@ export interface PosTerminalDialogData {
         <app-ui-form-field
           label="Serial Number"
           for="pos-serial"
-          hint="Required for Moniepoint push"
+          hint="On the back of the machine. Needed to send amounts to a Moniepoint machine."
         >
           <app-ui-input
             id="pos-serial"
@@ -169,8 +169,8 @@ export class PosTerminalDialogComponent {
   template: `
     <div class="phead">
       <div class="phead__text">
-        <h1>POS Management</h1>
-        <p>Terminals, payment providers and takeaway payment policy.</p>
+        <h1>Payments and card machines</h1>
+        <p>Card machines, bank transfer accounts and when takeaway guests pay.</p>
       </div>
     </div>
 
@@ -268,7 +268,7 @@ export class PosTerminalDialogComponent {
           }
         }
         @case ('payment-webhooks') {
-          <header><strong>Payment Providers &amp; Webhooks</strong></header>
+          <header><strong>Bank transfer alerts</strong></header>
           @if (!canEditPayments()) {
             <p class="pos-readonly" role="note">
               Only owners and managers can change payment settings.
@@ -286,14 +286,14 @@ export class PosTerminalDialogComponent {
               @if (provider.verificationMethod === 'hmac-sha512') {
                 <app-ui-input
                   type="password"
-                  placeholder="Webhook secret"
+                  placeholder="Webhook secret (from your provider's dashboard)"
                   [disabled]="!canEditPayments()"
                   [value]="providerConfig(provider.name)['webhook_secret'] || ''"
                   (valueChange)="setProviderField(provider.name, 'webhook_secret', $event)"
                 />
               } @else if (provider.verificationMethod === 'rsa') {
                 <app-ui-input
-                  placeholder="Public key"
+                  placeholder="Public key (from your provider's dashboard)"
                   [disabled]="!canEditPayments()"
                   [value]="providerConfig(provider.name)['public_key'] || ''"
                   (valueChange)="setProviderField(provider.name, 'public_key', $event)"
@@ -311,9 +311,9 @@ export class PosTerminalDialogComponent {
           }
           <div class="pos-readiness">
             <app-ui-badge [tone]="ready() ? 'good' : 'warn'">{{
-              ready() ? 'Ready' : 'Incomplete'
+              ready() ? 'Ready' : 'Not finished'
             }}</app-ui-badge>
-            <span class="muted">{{ readyCount() }} transfer account(s) configured</span>
+            <span class="muted">{{ readyCount() }} account(s) ready for transfers</span>
           </div>
           @if (canEditPayments()) {
             <app-ui-button
@@ -325,7 +325,7 @@ export class PosTerminalDialogComponent {
           }
         }
         @case ('takeaway-policy') {
-          <header><strong>Takeaway Payment Policy</strong></header>
+          <header><strong>When do takeaway guests pay?</strong></header>
           <app-ui-select
             [options]="policyOptions"
             [value]="takeawayPolicy()"
@@ -337,7 +337,7 @@ export class PosTerminalDialogComponent {
               [disabled]="isSavingPayment()"
               [loading]="isSavingPayment()"
               (click)="savePaymentSettings()"
-              >Save Policy</app-ui-button
+              >Save</app-ui-button
             >
           } @else {
             <p class="pos-readonly" role="note">
@@ -425,8 +425,8 @@ export class PosManagementComponent implements OnInit {
   readonly sections: readonly UiTabItem[] = [
     { id: 'terminals', label: 'Terminals' },
     { id: 'online-payments', label: 'Online Payments' },
-    { id: 'payment-webhooks', label: 'Payment & Webhooks' },
-    { id: 'takeaway-policy', label: 'Takeaway Policy' },
+    { id: 'payment-webhooks', label: 'Bank transfer alerts' },
+    { id: 'takeaway-policy', label: 'Takeaway payment' },
   ];
   readonly activeSection = signal('terminals');
   readonly terminals = signal<readonly PosTerminal[]>([]);
@@ -441,7 +441,7 @@ export class PosManagementComponent implements OnInit {
   readonly isCreatingTerminal = signal(false);
   readonly busyTerminalIds = signal<ReadonlySet<string>>(new Set());
   readonly policyOptions: readonly UiOption[] = [
-    { value: 'prepay', label: 'Prepay' },
+    { value: 'prepay', label: 'Before the order is made' },
     { value: 'pay_on_pickup', label: 'Pay on pickup' },
   ];
   readonly branchOptions = computed<readonly UiOption[]>(() =>

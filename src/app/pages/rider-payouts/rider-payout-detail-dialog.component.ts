@@ -54,7 +54,7 @@ export interface RiderPayoutDetailDialogData {
                 </span>
               </div>
             } @empty {
-              <p>No ledger entries.</p>
+              <p>Nothing here yet.</p>
             }
           </div>
         } @else if (activeTab() === 'batches') {
@@ -84,7 +84,7 @@ export interface RiderPayoutDetailDialogData {
                 }
               </div>
             } @empty {
-              <p>No payout batches.</p>
+              <p>No payouts yet.</p>
             }
           </div>
         } @else {
@@ -166,8 +166,8 @@ export class RiderPayoutDetailDialogComponent implements OnInit {
   private readonly toasts = inject(ToastService);
 
   readonly tabs: readonly UiTabItem[] = [
-    { id: 'ledger', label: 'Ledger' },
-    { id: 'batches', label: 'Payout Batches' },
+    { id: 'ledger', label: 'Payment history' },
+    { id: 'batches', label: 'Payouts' },
     { id: 'pending', label: 'Pending Deliveries' },
   ];
   readonly activeTab = signal('ledger');
@@ -200,12 +200,12 @@ export class RiderPayoutDetailDialogComponent implements OnInit {
         'pending deliveries',
         null,
       ),
-      ledger: orFallback(this.api.getRiderLedger(id, 50), 'ledger', [] as RiderLedgerEntry[]),
-      batches: orFallback(
-        this.api.getRiderPayoutBatches(id, 20),
-        'payout batches',
-        [] as PayoutBatch[],
+      ledger: orFallback(
+        this.api.getRiderLedger(id, 50),
+        'payment history',
+        [] as RiderLedgerEntry[],
       ),
+      batches: orFallback(this.api.getRiderPayoutBatches(id, 20), 'payouts', [] as PayoutBatch[]),
     }).subscribe(({ detail, ledger, batches }) => {
       if (failed.length) {
         this.toasts.toast(

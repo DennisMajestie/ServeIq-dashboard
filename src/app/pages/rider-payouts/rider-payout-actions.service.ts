@@ -65,11 +65,11 @@ export class RiderPayoutActionsService {
         .pipe(finalize(() => this.setCompleting(batch.id, false)))
         .subscribe({
           next: () => {
-            this.toasts.toast('Payout batch marked completed');
+            this.toasts.toast('Payout marked as paid');
             onDone();
           },
           error: (err: unknown) =>
-            this.toasts.toast(showApiErrorToast(err, 'Failed to complete payout batch'), {
+            this.toasts.toast(showApiErrorToast(err, 'Could not mark this payout as paid'), {
               warn: true,
             }),
         });

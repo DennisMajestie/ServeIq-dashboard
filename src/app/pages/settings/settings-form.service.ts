@@ -331,46 +331,6 @@ export class SettingsFormService {
       });
   }
 
-  sendCode(done: () => void): void {
-    if (this.sendingCode()) return;
-    this.sendingCode.set(true);
-    this.auth
-      .sendVerification()
-      .pipe(finalize(() => this.sendingCode.set(false)))
-      .subscribe({
-        next: () => {
-          done();
-          this.toasts.toast('Verification code sent');
-        },
-        error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Could not send code'), { warn: true }),
-      });
-  }
-
-  sendVerification(): void {
-    this.auth.sendVerification().subscribe({
-      next: () => this.toasts.toast('Verification code sent'),
-      error: (err) =>
-        this.toasts.toast(showApiErrorToast(err, 'Could not send code'), { warn: true }),
-    });
-  }
-
-  verifyEmail(otp: string, done: () => void): void {
-    if (this.verifying()) return;
-    this.verifying.set(true);
-    this.auth
-      .verifyEmail({ otp })
-      .pipe(finalize(() => this.verifying.set(false)))
-      .subscribe({
-        next: () => {
-          this.toasts.toast('Email verified');
-          done();
-        },
-        error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Could not verify email'), { warn: true }),
-      });
-  }
-
   private warn(err: unknown, fallback: string): void {
     this.toasts.toast(showApiErrorToast(err, fallback), { warn: true });
   }

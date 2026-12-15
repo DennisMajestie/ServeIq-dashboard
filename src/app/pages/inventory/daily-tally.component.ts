@@ -29,8 +29,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 
     <div class="phead">
       <div class="phead__text">
-        <h1>Daily Tally</h1>
-        <p>Opening/closing stock reconciliation for a given date</p>
+        <h1>Daily stock count</h1>
+        <p>Stock at the start and end of a day</p>
       </div>
       <div class="phead__actions">
         <div class="tally-date">
@@ -60,7 +60,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           <strong class="kpi__value num">{{ current.summary.date || '—' }}</strong>
         </article>
         <article class="kpi kpi--1">
-          <span class="kpi__label">Opening Value</span>
+          <span class="kpi__label">Stock value at start</span>
           <strong class="kpi__value num">
             <app-money [kobo]="current.summary.totalOpeningValue" />
           </strong>
@@ -72,7 +72,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           </strong>
         </article>
         <article class="kpi kpi--3">
-          <span class="kpi__label">Closing Value</span>
+          <span class="kpi__label">Stock value at end</span>
           <strong class="kpi__value num">
             <app-money [kobo]="current.summary.totalClosingValue" />
           </strong>
@@ -86,7 +86,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
           <strong class="kpi__value num">{{ current.summary.totalItemsRestocked ?? '—' }}</strong>
         </article>
         <article class="kpi">
-          <span class="kpi__label">All Balanced</span>
+          <span class="kpi__label">Everything adds up</span>
           <strong class="kpi__value">
             <app-ui-badge [tone]="current.summary.isAllBalanced ? 'good' : 'bad'">
               {{ current.summary.isAllBalanced ? 'Yes' : 'No' }}
@@ -110,7 +110,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
                   <th>Closing</th>
                   <th>Revenue</th>
                   <th>Unit Price</th>
-                  <th>Tally</th>
+                  <th>Adds up?</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,7 +131,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
                     </td>
                     <td>
                       <app-ui-badge [tone]="item.isTallyValid ? 'good' : 'bad'">
-                        {{ item.isTallyValid ? 'Valid' : 'Invalid' }}
+                        {{ item.isTallyValid ? 'Yes' : 'No' }}
                       </app-ui-badge>
                     </td>
                   </tr>
@@ -142,7 +142,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         }
       </section>
     } @else if (loadError(); as message) {
-      <app-ui-alert tone="bad" title="Could not load the tally for this date">
+      <app-ui-alert tone="bad" title="Could not load the count for this date">
         {{ message }}
         <app-ui-button
           alertAction

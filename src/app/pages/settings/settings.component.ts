@@ -8,7 +8,6 @@ import { SettingsReservationsComponent } from './settings-reservations.component
 import { SettingsRewardsComponent } from './settings-rewards.component';
 import { SettingsSecurityComponent } from './settings-security.component';
 import { SettingsStaffComponent } from './settings-staff.component';
-import { SettingsVerificationComponent } from './settings-verification.component';
 
 @Component({
   selector: 'app-settings',
@@ -21,7 +20,6 @@ import { SettingsVerificationComponent } from './settings-verification.component
     SettingsBrandingComponent,
     SettingsStaffComponent,
     SettingsSecurityComponent,
-    SettingsVerificationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -55,9 +53,6 @@ import { SettingsVerificationComponent } from './settings-verification.component
         @case ('security') {
           <app-settings-security />
         }
-        @case ('verification') {
-          <app-settings-verification />
-        }
       }
     </section>
   `,
@@ -85,14 +80,13 @@ import { SettingsVerificationComponent } from './settings-verification.component
 export class SettingsComponent implements OnInit {
   readonly settings = inject(SettingsFormService);
   readonly sections: readonly UiTabItem[] = [
-    { id: 'branch-setup', label: 'Branch Setup' },
+    { id: 'branch-setup', label: 'Business and branches' },
     { id: 'delivery', label: 'Delivery' },
     { id: 'reservations', label: 'Reservations' },
     { id: 'rewards', label: 'Rewards' },
     { id: 'branding', label: 'Branding' },
     { id: 'staff', label: 'Staff' },
     { id: 'security', label: 'Security' },
-    { id: 'verification', label: 'Verification' },
   ];
   readonly active = signal('branch-setup');
 

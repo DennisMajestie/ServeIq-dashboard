@@ -48,24 +48,25 @@ import { SettingsFormService } from './settings-form.service';
           >
         </div>
         <div class="set-inline">
-          <span class="set-code-label">Waiter App URL</span>
+          <span class="set-code-label">Waiter app link</span>
           <app-ui-input id="set-waiter-url" [value]="WAITER_URL" readonly />
           <app-ui-button variant="secondary" size="sm" icon="card" (click)="copyWaiterUrl()"
             >Copy</app-ui-button
           >
         </div>
         <app-ui-alert tone="info" compact
-          >Share the code and this URL with your staff so they can log in to the waiter app.</app-ui-alert
+          >Share the code and this link with your staff so they can log in to the waiter
+          app.</app-ui-alert
         >
       </div>
 
       <div class="set-card">
         <header class="set-card__head">
           <span class="set-card__icon"><app-ui-icon name="user" [size]="16" /></span>
-          <strong>Branch Global Identity</strong>
+          <strong>Your profile</strong>
         </header>
         <div class="set-grid">
-          <app-ui-form-field label="Profile Name" for="set-profile-name">
+          <app-ui-form-field label="Your name" for="set-profile-name">
             <app-ui-input
               id="set-profile-name"
               [value]="profileName()"
@@ -88,7 +89,7 @@ import { SettingsFormService } from './settings-form.service';
       <div class="set-card">
         <header class="set-card__head">
           <span class="set-card__icon"><app-ui-icon name="grid" [size]="16" /></span>
-          <strong>Active Branch</strong>
+          <strong>Branch to work in</strong>
         </header>
         <app-ui-form-field label="Current Branch" for="set-active-branch">
           <app-ui-select
@@ -98,10 +99,7 @@ import { SettingsFormService } from './settings-form.service';
             (valueChange)="activeBranch.set($event)"
           />
         </app-ui-form-field>
-        <app-ui-button variant="brand" (click)="setActiveBranch()">Set Active Branch</app-ui-button>
-        <app-ui-alert tone="info" compact icon="clock"
-          >Global identity changes take up to 5 minutes to propagate.</app-ui-alert
-        >
+        <app-ui-button variant="brand" (click)="setActiveBranch()">Switch branch</app-ui-button>
       </div>
 
       <div class="set-card">
@@ -110,8 +108,8 @@ import { SettingsFormService } from './settings-form.service';
           <strong>Kitchen Display</strong>
         </header>
         <p class="set-help">
-          Show orders on the Kitchen Display board for a branch. When off, orders flow through the
-          standard supervisor-approved flow.
+          Show orders on a screen in the kitchen. When this is off, a supervisor approves each order
+          and passes it on.
         </p>
         <div class="set-row">
           <app-ui-select
@@ -143,8 +141,8 @@ import { SettingsFormService } from './settings-form.service';
             >
           </div>
           <p class="set-help">
-            Self-service orders (no waiter and without a put-away station route) default to
-            &ldquo;Unassigned&rdquo;.
+            Orders guests place themselves go to &ldquo;Unassigned&rdquo; when no department is set
+            for the dish.
           </p>
         }
       </div>
@@ -186,10 +184,10 @@ import { SettingsFormService } from './settings-form.service';
       <div class="set-card">
         <header class="set-card__head">
           <span class="set-card__icon"><app-ui-icon name="info" [size]="16" /></span>
-          <strong>Global Branch Configurations</strong>
+          <strong>Tax, charges and currency</strong>
         </header>
         <div class="set-grid">
-          <app-ui-form-field label="Tax rate (%)" for="set-tax">
+          <app-ui-form-field label="VAT (%)" for="set-tax">
             <app-ui-input
               id="set-tax"
               type="number"
@@ -197,7 +195,7 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="taxRate.set($event)"
             />
           </app-ui-form-field>
-          <app-ui-form-field label="VIP Price Adjustment (%)" for="set-vip">
+          <app-ui-form-field label="Extra charge on VIP tables (%)" for="set-vip">
             <app-ui-input
               id="set-vip"
               type="number"
@@ -205,9 +203,7 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="vip.set($event)"
             />
           </app-ui-form-field>
-          <p class="set-help">
-            Items on the VIP menu are charged this % higher than their regular price.
-          </p>
+          <p class="set-help">Prices go up by this much at VIP tables.</p>
           <app-ui-form-field label="Service Charge (%)" for="set-service">
             <app-ui-input
               id="set-service"
@@ -216,8 +212,8 @@ import { SettingsFormService } from './settings-form.service';
               (valueChange)="service.set($event)"
             />
           </app-ui-form-field>
-          <p class="set-help">Added to every sale as a service charge.</p>
-          <app-ui-form-field label="Discount (%)" for="set-discount">
+          <p class="set-help">Added to every bill.</p>
+          <app-ui-form-field label="Discount for big orders (%)" for="set-discount">
             <app-ui-input
               id="set-discount"
               type="number"
@@ -226,7 +222,7 @@ import { SettingsFormService } from './settings-form.service';
             />
           </app-ui-form-field>
           <app-ui-form-field
-            [label]="'Discount Minimum Order (' + currency() + ')'"
+            [label]="'Smallest order for the discount (' + currency() + ')'"
             for="set-discount-min"
           >
             <app-ui-input
@@ -237,7 +233,8 @@ import { SettingsFormService } from './settings-form.service';
             />
           </app-ui-form-field>
           <p class="set-help">
-            Percentage taken off the original order minimum. Leave 0 to disable.
+            Guests who spend at least this amount get the discount. Set the discount to 0 to turn it
+            off.
           </p>
           <app-ui-form-field label="Country" for="set-country">
             <app-ui-select
@@ -263,13 +260,13 @@ import { SettingsFormService } from './settings-form.service';
           </app-ui-form-field>
         </div>
         <div class="set-footer">
-          <app-ui-button variant="secondary" (click)="discard()">Discard Changes</app-ui-button>
+          <app-ui-button variant="secondary" (click)="discard()">Undo changes</app-ui-button>
           <app-ui-button
             variant="brand"
             [disabled]="kds.saving()"
             [loading]="kds.saving()"
             (click)="saveSettings()"
-            >Synchronize Branch</app-ui-button
+            >Save changes</app-ui-button
           >
         </div>
       </div>

@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import { CurrencyContextService } from '../../core/currency-context.service';
 import { UiButtonComponent } from '../../ui/button.component';
 import { MoneyComponent } from '../../ui/money.component';
 
@@ -13,13 +23,19 @@ import { MoneyComponent } from '../../ui/money.component';
         <span class="num"><app-money [kobo]="subtotalKobo()" /></span>
       </div>
       <div class="td-summary__row">
-        <span>VAT (7.5%)</span>
+        <span>VAT ({{ vatPercent() }}%)</span>
         <span class="num"><app-money [kobo]="vatKobo()" /></span>
       </div>
       <div class="td-summary__row">
         <span>Service Charge ({{ serviceChargePercent() }}%)</span>
         <span class="num"><app-money [kobo]="serviceChargeKobo()" /></span>
       </div>
+      @if (deliveryFeeKobo() > 0) {
+        <div class="td-summary__row">
+          <span>Delivery</span>
+          <span class="num"><app-money [kobo]="deliveryFeeKobo()" /></span>
+        </div>
+      }
       @if (discountKobo() > 0) {
         <div class="td-summary__row td-summary__discount">
           <span>Discount</span>
@@ -31,8 +47,14 @@ import { MoneyComponent } from '../../ui/money.component';
         <span class="num"><app-money [kobo]="totalKobo()" /></span>
       </div>
 
-      <button type="button" class="td-link" (click)="showDiscountInput.set(!showDiscountInput())">
-        {{ showDiscountInput() ? 'Cancel' : 'Apply Discount' }}
+      <button type="button" class="td-link" (click)="toggleForm()">
+        {{
+          showDiscountInput()
+            ? 'Cancel'
+            : discountKobo() > 0
+              ? 'Change discount'
+              : 'Give a discount'
+        }}
       </button>
 
       @if (showDiscountInput()) {
@@ -41,26 +63,36 @@ import { MoneyComponent } from '../../ui/money.component';
             class="td-input"
             type="number"
             min="0"
-            placeholder="Discount in kobo"
-            [value]="discountKobo()"
-            (input)="onKoboInput($event)"
+            step="any"
+            inputmode="decimal"
+            [attr.aria-label]="amountLabel()"
+            [placeholder]="amountLabel()"
+            [value]="amount()"
+            (input)="amount.set($any($event.target).value)"
           />
           <input
             class="td-input"
             type="text"
+            maxlength="200"
+            aria-label="Reason for the discount"
             placeholder="Reason (optional)"
             [value]="discountReason()"
             (input)="discountReason.set($any($event.target).value)"
           />
           <app-ui-button
             size="sm"
-            [disabled]="busy() || discountKobo() <= 0"
+            [disabled]="busy() || !canApply()"
             [loading]="discountPending()"
-            (click)="applyDiscount.emit()"
+            (click)="apply()"
           >
-            Apply
+            {{ amountKobo() === 0 && discountKobo() > 0 ? 'Remove' : 'Apply' }}
           </app-ui-button>
         </div>
+        @if (amountKobo(); as kobo) {
+          <p class="td-discount-hint"><app-money [kobo]="kobo" /> will come off this bill.</p>
+        } @else if (discountKobo() > 0) {
+          <p class="td-discount-hint">Enter 0 to remove the discount.</p>
+        }
       }
     </section>
   `,
@@ -114,6 +146,11 @@ import { MoneyComponent } from '../../ui/money.component';
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       gap: 8px;
     }
+    .td-discount-hint {
+      margin: 0;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
     .td-input {
       width: 100%;
       height: 40px;
@@ -136,8 +173,12 @@ import { MoneyComponent } from '../../ui/money.component';
   `,
 })
 export class TabOrderSummaryComponent {
+  private readonly currency = inject(CurrencyContextService);
+
   readonly subtotalKobo = input(0);
   readonly vatKobo = input(0);
+  readonly vatPercent = input(7.5);
+  readonly deliveryFeeKobo = input(0);
   readonly serviceChargePercent = input(10);
   readonly serviceChargeKobo = input(0);
   readonly totalKobo = input(0);
@@ -145,13 +186,36 @@ export class TabOrderSummaryComponent {
   readonly busy = input(false);
   readonly discountPending = input(false);
 
-  readonly discountKobo = model(0);
+  /** The discount in force on this bill, not the amount being typed. */
+  readonly discountKobo = input(0);
   readonly discountReason = model('');
   readonly showDiscountInput = model(false);
 
-  readonly applyDiscount = output<void>();
+  /** The new discount in kobo; 0 removes it. */
+  readonly applyDiscount = output<number>();
 
-  onKoboInput(event: Event): void {
-    this.discountKobo.set((event.target as HTMLInputElement).valueAsNumber || 0);
+  /** What was typed, in the main currency unit (₦500 is "500"). */
+  readonly amount = signal('');
+  readonly amountLabel = computed(() => `Discount amount (${this.currency.currency().symbol})`);
+  readonly amountKobo = computed(() => {
+    const typed = this.amount().trim();
+    const value = Number(typed);
+    return typed !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
+  });
+  readonly canApply = computed(() => {
+    const kobo = this.amountKobo();
+    return kobo !== null && (kobo > 0 || this.discountKobo() > 0);
+  });
+
+  toggleForm(): void {
+    const open = !this.showDiscountInput();
+    if (open) this.amount.set(this.discountKobo() > 0 ? String(this.discountKobo() / 100) : '');
+    this.showDiscountInput.set(open);
+  }
+
+  apply(): void {
+    const kobo = this.amountKobo();
+    if (kobo === null || this.busy() || !this.canApply()) return;
+    this.applyDiscount.emit(kobo);
   }
 }

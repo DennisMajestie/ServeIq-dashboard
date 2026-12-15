@@ -158,7 +158,7 @@ describe('DashboardComponent', () => {
     expect(text).toContain('8,500.00');
     expect(text).toContain('Jollof Rice');
     expect(text).toContain('42m');
-    expect(text).toContain('Peak 7PM');
+    expect(text).toContain('Busiest at 7PM');
   });
 
   it('polls every 30 seconds and surfaces 401/general errors on stats', async () => {
@@ -174,7 +174,7 @@ describe('DashboardComponent', () => {
     statsSpy.mockReturnValueOnce(throwError(() => ({ status: 401 })));
     await vi.advanceTimersByTimeAsync(30000);
     fixture.detectChanges();
-    expect(fixture.componentInstance.errorMessage()).toBe('Unauthorized. Please login again.');
+    expect(fixture.componentInstance.errorMessage()).toBe('Please sign in again.');
   });
 
   it('does not re-show the skeleton on background poll ticks', async () => {
@@ -239,8 +239,8 @@ describe('DashboardComponent', () => {
 
     expect(toastSpy).toHaveBeenCalledTimes(3);
     const messages = toastSpy.mock.calls.map((call) => call[0]);
-    expect(messages).toContain('Failed to load peak hours.');
-    expect(messages).toContain('Failed to load table velocity.');
-    expect(messages).toContain('Failed to load peak efficiency.');
+    expect(messages).toContain('Could not load busy hours.');
+    expect(messages).toContain('Could not load time per table.');
+    expect(messages).toContain('Could not load guests by hour.');
   });
 });

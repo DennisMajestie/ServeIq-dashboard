@@ -377,7 +377,7 @@ export class RiderEditDialogComponent {
     <div class="phead">
       <div class="phead__text">
         <h1>Delivery Riders</h1>
-        <p>Manage dispatch riders who deliver takeaway orders.</p>
+        <p>The riders who deliver your orders.</p>
       </div>
       <div class="phead__actions">
         <app-ui-badge tone="neutral">{{ riders().length }} riders</app-ui-badge>
@@ -412,7 +412,7 @@ export class RiderEditDialogComponent {
       <section class="card">
         <app-ui-empty-state
           title="No riders yet"
-          message="Add riders so dispatch orders can be delivered to your customers."
+          message="Add riders so orders can be delivered to your customers."
         >
           <app-ui-button (click)="openAddModal()">Add your first rider</app-ui-button>
         </app-ui-empty-state>
@@ -508,7 +508,9 @@ export class RiderEditDialogComponent {
       gap: 14px;
       align-content: start;
       box-shadow: var(--shadow-sm);
-      transition: box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+      transition:
+        box-shadow 0.18s var(--ease),
+        transform 0.18s var(--ease);
     }
     .rider-card:hover {
       box-shadow: var(--shadow);

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Tab } from '@ombria/shared';
+import { tabStatusWord } from '../../core/plain-words';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiButtonComponent } from '../../ui/button.component';
 import { UiIconComponent } from '../../ui/icon.component';
@@ -15,12 +16,12 @@ import { UiIconComponent } from '../../ui/icon.component';
       </app-ui-button>
       <div class="td-header__text">
         <h1>
-          Tab <code>{{ shortId() }}...</code>
+          {{ heading() }}
         </h1>
         @if (tab(); as current) {
           <p>
-            Table: {{ current.tableId || '—' }} | Status:
-            <app-ui-badge [tone]="statusTone()">{{ current.status }}</app-ui-badge>
+            Tab {{ shortId() }}
+            <app-ui-badge [tone]="statusTone()">{{ statusWord() }}</app-ui-badge>
           </p>
         }
       </div>
@@ -65,9 +66,15 @@ import { UiIconComponent } from '../../ui/icon.component';
 })
 export class TabDetailHeaderComponent {
   readonly tab = input<Tab | null>(null);
+  readonly tableNumber = input('');
   readonly back = output<void>();
 
   readonly shortId = computed(() => this.tab()?.id?.slice(0, 8) ?? '');
+  readonly heading = computed(() => {
+    if (this.tab()?.tabType === 'takeaway') return 'Takeaway order';
+    return this.tableNumber() ? `Table ${this.tableNumber()}` : 'Tab';
+  });
+  readonly statusWord = computed(() => tabStatusWord(this.tab()?.status));
 
   statusTone(): BadgeTone {
     switch (this.tab()?.status) {

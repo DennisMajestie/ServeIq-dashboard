@@ -16,7 +16,7 @@ export interface RiderPayoutCompleteDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-ui-dialog title="Mark payout completed">
-      <app-ui-form-field label="Provider transfer reference" for="rp-complete-ref">
+      <app-ui-form-field label="Bank transfer reference" for="rp-complete-ref">
         <app-ui-input
           id="rp-complete-ref"
           [value]="reference()"

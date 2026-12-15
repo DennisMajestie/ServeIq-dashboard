@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   BranchesApiService,
   DashboardStats,
@@ -20,6 +21,8 @@ import {
 } from '@ombria/shared';
 import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { finalize } from 'rxjs/operators';
+import { isCharged, itemTotalKobo } from '../../core/bill-estimate';
+import { shortCode, tabStatusWord } from '../../core/plain-words';
 import { ToastService } from '../../core/toast.service';
 import { BadgeTone, UiBadgeComponent } from '../../ui/badge.component';
 import { UiAlertComponent } from '../../ui/alert.component';
@@ -32,7 +35,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
 export interface PremiumEventItem {
   readonly id: string;
   readonly tx: string;
-  readonly status: 'Paid' | 'Void' | 'Pending';
+  readonly status: string;
   readonly tone: BadgeTone;
   readonly tableLabel: string;
   readonly totalKobo: number;
@@ -64,20 +67,22 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       <div class="phead">
         <div class="phead__text">
           <h1>{{ businessName() }} Admin</h1>
-          <p>Visionary Hospitality Management &amp; Analytics</p>
+          <p>Today's sales and the last 30 days at a glance</p>
         </div>
         <div class="phead__actions">
           <div class="status-badge">
-            <span class="status-dot" [class.is-active]="systemTag() === 'SYSTEM_ACTIVE'"></span>
-            <span>{{ systemStatus() }}</span>
+            <span class="status-dot" [class.is-active]="shiftOpen()"></span>
+            <span>{{ shiftText() }}</span>
           </div>
-          <app-ui-button variant="primary" type="button">New Order</app-ui-button>
+          <app-ui-button variant="primary" type="button" (click)="go('/tables')"
+            >New Order</app-ui-button
+          >
         </div>
       </div>
 
       @if (dataUnavailable()) {
-        <app-ui-alert tone="bad" title="Live metrics are unavailable">
-          The dashboard could not load its figures. Check your connection and try again.
+        <app-ui-alert tone="bad" title="We could not load your figures">
+          Check your connection and try again.
           <app-ui-button
             alertAction
             variant="secondary"
@@ -102,12 +107,11 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
         <section class="bento-grid">
           <article class="card bento-card card-revenue">
             <div class="card-top">
-              <span class="card-label">Total Revenue</span>
+              <span class="card-label">Today's sales</span>
               <div class="revenue-row">
                 <strong class="revenue-amount num">
                   <app-money [kobo]="totalRevenueKobo()" />
                 </strong>
-                <span class="revenue-growth">{{ revenueGrowth() }}</span>
               </div>
             </div>
             @if (peakHours().length > 0) {
@@ -115,7 +119,7 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
                 <app-ui-chart
                   type="line"
                   height="72px"
-                  ariaLabel="Order volume trend"
+                  ariaLabel="Orders by hour"
                   [showAxes]="false"
                   [labels]="chartLabels()"
                   [datasets]="sparklineDataset()"
@@ -125,67 +129,38 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
           </article>
 
           <article class="card bento-card card-staff">
-            <span class="card-label">Staff Online</span>
+            <span class="card-label">Staff</span>
             <div class="staff-ring">
               <span class="staff-count num">{{ staffOnline() }}</span>
             </div>
-            <p class="card-subtext muted">Active Floor Crew</p>
+            <p class="card-subtext muted">Closed a table today</p>
           </article>
 
           <article class="card bento-card card-turnaround">
-            <span class="card-label">Avg Turnaround</span>
-            <div class="turnaround-ring">
-              <svg viewBox="0 0 96 96" class="ring-svg" aria-hidden="true">
-                <circle
-                  cx="48"
-                  cy="48"
-                  r="40"
-                  fill="transparent"
-                  stroke="var(--line)"
-                  stroke-width="8"
-                />
-                <circle
-                  cx="48"
-                  cy="48"
-                  r="40"
-                  fill="transparent"
-                  stroke="var(--accent)"
-                  stroke-width="8"
-                  stroke-dasharray="251.2"
-                  [attr.stroke-dashoffset]="251.2 - (251.2 * turnaroundPercent()) / 100"
-                  class="ring-progress"
-                />
-              </svg>
-              <div class="ring-center">
-                <span class="turnaround-value num">{{ avgTurnaround() }}m</span>
-              </div>
-            </div>
-            <p class="card-subtext muted">Target: {{ targetTurnaround() }}m</p>
+            <span class="card-label">Time per table</span>
+            <strong class="turnaround-value num">{{ avgTurnaround() || '—' }} min</strong>
+            <p class="card-subtext muted">From opening a tab to paying</p>
           </article>
 
           <article class="card bento-card card-health">
             <div class="health-header">
               <div>
-                <h2>Operational Health</h2>
-                <p class="muted">Real-time load and service efficiency metrics across all zones.</p>
-              </div>
-              <div class="health-tags">
-                <app-ui-badge tone="info">{{ zoneTag() }}</app-ui-badge>
-                <app-ui-badge tone="neutral">{{ systemTag() }}</app-ui-badge>
+                <h2>Busy hours</h2>
+                <p class="muted">Orders at each hour over the last 30 days.</p>
               </div>
             </div>
 
             @if (peakHours().length === 0) {
               <app-ui-empty-state
                 icon="clock"
-                title="No telemetry points"
-                message="Peak hour telemetry will appear once orders are recorded."
+                title="No orders yet"
+                message="Your busy hours will show here once tabs are paid."
               />
             } @else {
               <app-ui-chart
                 type="line"
                 height="240px"
-                ariaLabel="Operational health metrics"
+                ariaLabel="Orders by hour"
                 [showLegend]="true"
                 [labels]="chartLabels()"
                 [datasets]="healthDatasets()"
@@ -194,11 +169,11 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
           </article>
 
           <article class="card bento-card card-events">
-            <h2>Recent Events</h2>
+            <h2>Recent tabs</h2>
             @if (recentEvents().length === 0) {
               <app-ui-empty-state
-                title="No recent events"
-                message="Recent tab activity will appear here."
+                title="No recent tabs"
+                message="Your latest tabs will show here."
               />
             } @else {
               <div class="events-list">
@@ -209,14 +184,16 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
                       <app-ui-badge [tone]="evt.tone">{{ evt.status }}</app-ui-badge>
                     </div>
                     <p class="event-desc">
-                      {{ evt.tableLabel }} - <app-money [kobo]="evt.totalKobo" />
+                      {{ evt.tableLabel }}: <app-money [kobo]="evt.totalKobo" />
                     </p>
                     <p class="event-time num">{{ evt.time }}</p>
                   </div>
                 }
               </div>
             }
-            <app-ui-button variant="secondary" type="button">View All History</app-ui-button>
+            <app-ui-button variant="secondary" type="button" (click)="go('/tabs')"
+              >View all tabs</app-ui-button
+            >
           </article>
         </section>
 
@@ -234,13 +211,14 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
               }
             </div>
             <div class="staff-info">
-              <strong>Premium Support</strong>
-              <span class="muted">Concierge line available 24/7</span>
+              <strong>Staff with sales today</strong>
+              <span class="muted">{{ staffOnline() }} in total</span>
             </div>
           </div>
           <div class="staff-actions">
-            <app-ui-button variant="secondary" type="button">Get Help</app-ui-button>
-            <app-ui-button variant="primary" type="button">Export Report</app-ui-button>
+            <app-ui-button variant="primary" type="button" (click)="go('/reports')"
+              >View reports</app-ui-button
+            >
           </div>
         </section>
       }
@@ -323,11 +301,6 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       font-size: var(--fs-2xl);
       font-weight: 700;
     }
-    .revenue-growth {
-      font-size: var(--fs-md);
-      font-weight: 700;
-      color: var(--accent);
-    }
     .card-staff,
     .card-turnaround {
       align-items: center;
@@ -347,25 +320,6 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       font-size: var(--fs-2xl);
       font-weight: 700;
       color: var(--accent);
-    }
-    .turnaround-ring {
-      position: relative;
-      width: 88px;
-      height: 88px;
-    }
-    .ring-svg {
-      width: 100%;
-      height: 100%;
-      transform: rotate(-90deg);
-    }
-    .ring-progress {
-      stroke-linecap: round;
-    }
-    .ring-center {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
     }
     .turnaround-value {
       font-size: var(--fs-lg);
@@ -395,11 +349,6 @@ const AVATAR_TOKENS = ['--accent', '--c2', '--c3', '--c4', '--c5'] as const;
       align-items: flex-start;
       flex-wrap: wrap;
       gap: 12px;
-    }
-    .health-tags {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
     }
     .events-list {
       flex: 1;
@@ -485,17 +434,14 @@ export class PremiumDashboardComponent implements OnInit {
   private readonly tabsApi = inject(TabsApiService);
   private readonly shiftsApi = inject(ShiftsApiService);
   private readonly toasts = inject(ToastService);
+  private readonly router = inject(Router);
 
   readonly businessName = signal('ServeIQ');
   readonly totalRevenueKobo = signal(0);
-  readonly revenueGrowth = signal('—');
   readonly staffOnline = signal(0);
   readonly avgTurnaround = signal(0);
-  readonly targetTurnaround = signal(45);
-  readonly turnaroundPercent = signal(0);
-  readonly systemStatus = signal('Offline');
-  readonly zoneTag = signal('SYSTEM_IDLE');
-  readonly systemTag = signal('LOADING');
+  readonly shiftOpen = signal(false);
+  readonly shiftText = signal('No shift open');
   readonly recentEvents = signal<PremiumEventItem[]>([]);
   readonly staffAvatars = signal<StaffAvatarItem[]>([]);
   readonly peakHours = signal<PeakHoursEntry[]>([]);
@@ -516,15 +462,8 @@ export class PremiumDashboardComponent implements OnInit {
 
   readonly healthDatasets = computed<readonly UiChartDataset[]>(() => [
     {
-      label: 'Revenue Load',
-      data: this.peakHours().map((d) => Math.round(d.revenueKobo / 100000)),
-      colorToken: '--accent',
-      fill: true,
-      tension: 0.35,
-    },
-    {
-      label: 'Order Load',
-      data: this.peakHours().map((d) => d.orderCount * 5),
+      label: 'Orders',
+      data: this.peakHours().map((d) => d.orderCount),
       colorToken: '--c2',
       fill: true,
       tension: 0.35,
@@ -597,7 +536,7 @@ export class PremiumDashboardComponent implements OnInit {
   private updateFromStats(stats: DashboardStats): void {
     this.totalRevenueKobo.set(stats.dailyRevenue || 0);
 
-    const staff = stats.waiterPerformance || [];
+    const staff = (stats.waiterPerformance || []).filter((entry) => entry.tabsCount > 0);
     this.staffOnline.set(staff.length);
 
     const baseAvatars: StaffAvatarItem[] = staff.slice(0, 5).map((w: WaiterPerformance, idx) => ({
@@ -619,7 +558,6 @@ export class PremiumDashboardComponent implements OnInit {
 
   private updateFromPeakHours(data: PeakHoursEntry[]): void {
     this.peakHours.set(data);
-    this.zoneTag.set(data.some((d) => d.orderCount > 5) ? 'ZONE_ALPHA' : 'ZONE_BETA');
   }
 
   private updateFromEfficiency(
@@ -629,8 +567,6 @@ export class PremiumDashboardComponent implements OnInit {
     if (!valid.length) return;
     const avg = Math.round(valid.reduce((s, d) => s + d.avgDurationMinutes, 0) / valid.length);
     this.avgTurnaround.set(avg);
-    const target = this.targetTurnaround();
-    this.turnaroundPercent.set(target > 0 ? Math.min(Math.round((avg / target) * 100), 100) : 100);
   }
 
   private updateFromTabs(tabs: Tab[]): void {
@@ -646,17 +582,17 @@ export class PremiumDashboardComponent implements OnInit {
     this.recentEvents.set(
       recent.map((t) => {
         const paid = t.status === 'paid';
-        const voided = t.status === 'voided';
         return {
           id: t.id,
-          tx: `#${t.id.slice(0, 8).toUpperCase()}`,
-          status: paid ? 'Paid' : voided ? 'Void' : 'Pending',
-          tone: paid ? 'good' : voided ? 'bad' : 'warn',
-          tableLabel: `Table ${t.tableId?.slice(0, 4) || '??'}`,
+          tx: `#${shortCode(t.id)}`,
+          status: tabStatusWord(t.status),
+          tone: paid ? 'good' : 'warn',
+          tableLabel: this.placeLabel(t),
           totalKobo: this.calculateTabTotal(t),
-          time:
-            new Date(t.closedAt || t.openedAt).toISOString().replace('T', ' ').slice(0, 19) +
-            ' UTC',
+          time: new Date(t.closedAt || t.openedAt).toLocaleString(undefined, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+          }),
         };
       }),
     );
@@ -667,16 +603,26 @@ export class PremiumDashboardComponent implements OnInit {
       const start = new Date(shift.openedAt);
       const h = start.getHours().toString().padStart(2, '0');
       const m = start.getMinutes().toString().padStart(2, '0');
-      this.systemStatus.set(`Shift Open (${h}:${m} UTC)`);
-      this.systemTag.set('SYSTEM_ACTIVE');
+      this.shiftOpen.set(true);
+      this.shiftText.set(`Shift open since ${h}:${m}`);
     } else {
-      this.systemStatus.set('Offline');
-      this.systemTag.set('SYSTEM_IDLE');
+      this.shiftOpen.set(false);
+      this.shiftText.set('No shift open');
     }
   }
 
-  private calculateTabTotal(tab: Tab): number {
-    const items = tab.orderItems || [];
-    return items.reduce((s, i) => s + (i.priceKobo || 0) * (i.quantity || 0), 0);
+  go(path: string): void {
+    void this.router.navigate([path]);
+  }
+
+  private placeLabel(tab: Tab & { table?: { tableNumber?: string } | null }): string {
+    if (tab.tabType === 'takeaway') return 'Takeaway';
+    return tab.table?.tableNumber ? `Table ${tab.table.tableNumber}` : 'Table';
+  }
+
+  /** Items only, before VAT and service charge. */
+  private calculateTabTotal(tab: Tab & { totalKobo?: number }): number {
+    if (tab.totalKobo !== undefined) return Number(tab.totalKobo) || 0;
+    return (tab.orderItems || []).filter(isCharged).reduce((s, i) => s + itemTotalKobo(i), 0);
   }
 }

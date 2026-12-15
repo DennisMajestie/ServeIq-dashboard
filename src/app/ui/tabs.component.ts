@@ -87,6 +87,25 @@ export interface UiTabItem {
       transition: transform 0.28s var(--ease);
       pointer-events: none;
     }
+    /* On a phone the row scrolls, so the sliding marker gives way to one on the tab. */
+    @media (max-width: 720px) {
+      .ui-tabs {
+        grid-auto-columns: minmax(max-content, 1fr);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .ui-tabs__tab {
+        padding-inline: 14px;
+        white-space: nowrap;
+      }
+      .ui-tabs__indicator {
+        display: none;
+      }
+      .ui-tabs__tab[aria-current='page'],
+      .ui-tabs__tab[aria-selected='true'] {
+        box-shadow: inset 0 -2px 0 var(--accent);
+      }
+    }
   `,
 })
 export class UiTabsComponent {

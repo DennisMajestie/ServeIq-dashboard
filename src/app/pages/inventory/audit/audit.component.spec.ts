@@ -66,7 +66,7 @@ describe('AuditComponent', () => {
     expect(fixture.componentInstance.entries()).toEqual([]);
     expect(fixture.componentInstance.loadError()).toBe('Audit down.');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Could not load the audit');
+    expect(text).toContain('Could not load the stock check');
     expect(text).not.toContain('No audit records');
   });
 

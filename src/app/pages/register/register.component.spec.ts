@@ -7,8 +7,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../core/toast.service';
-import { DialogService } from '../../ui/dialog.service';
-import { RegisterComponent, RegisterDemoDialogComponent } from './register.component';
+import { RegisterComponent } from './register.component';
 
 describe('RegisterComponent', () => {
   beforeEach(async () => {
@@ -28,9 +27,7 @@ describe('RegisterComponent', () => {
     vi.useRealTimers();
   });
 
-  it('validates step progression, password toggle, and opens the CDK demo dialog', () => {
-    const dialogs = TestBed.inject(DialogService);
-    const openSpy = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as any);
+  it('validates step progression, and the password toggle', () => {
     const fixture = TestBed.createComponent(RegisterComponent);
     fixture.detectChanges();
     const comp = fixture.componentInstance;
@@ -42,9 +39,6 @@ describe('RegisterComponent', () => {
 
     comp.showPassword.set(true);
     expect(comp.showPassword()).toBe(true);
-
-    comp.playDemo();
-    expect(openSpy).toHaveBeenCalledWith(RegisterDemoDialogComponent, {}, 'ui-dialog-panel');
 
     comp.nextStep();
     expect(comp.step()).toBe(2);

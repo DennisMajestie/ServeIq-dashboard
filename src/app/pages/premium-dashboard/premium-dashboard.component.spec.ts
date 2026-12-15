@@ -37,8 +37,16 @@ describe('PremiumDashboardComponent', () => {
     dailyRevenue: 450000,
     todayTabsCount: 6,
     waiterPerformance: [
-      { waiter: { id: 'w-1', fullName: 'Ada Obi', email: 'ada@bistro.ng' }, tabsCount: 4, revenueKobo: 250000 },
-      { waiter: { id: 'w-2', fullName: 'Bola Taiwo', email: 'bola@bistro.ng' }, tabsCount: 2, revenueKobo: 200000 },
+      {
+        waiter: { id: 'w-1', fullName: 'Ada Obi', email: 'ada@bistro.ng' },
+        tabsCount: 4,
+        revenueKobo: 250000,
+      },
+      {
+        waiter: { id: 'w-2', fullName: 'Bola Taiwo', email: 'bola@bistro.ng' },
+        tabsCount: 2,
+        revenueKobo: 200000,
+      },
     ],
     recentOrders: [],
   };
@@ -125,9 +133,8 @@ describe('PremiumDashboardComponent', () => {
     expect(comp.totalRevenueKobo()).toBe(450000);
     expect(comp.staffOnline()).toBe(2);
     expect(comp.avgTurnaround()).toBe(30);
-    expect(comp.turnaroundPercent()).toBe(67);
-    expect(comp.zoneTag()).toBe('ZONE_ALPHA');
-    expect(comp.systemTag()).toBe('SYSTEM_ACTIVE');
+    expect(comp.shiftOpen()).toBe(true);
+    expect(comp.shiftText()).toContain('Shift open since');
     expect(comp.recentEvents().length).toBe(1);
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -157,7 +164,7 @@ describe('PremiumDashboardComponent', () => {
 
     expect(fixture.componentInstance.dataUnavailable()).toBe(true);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Live metrics are unavailable');
+    expect(text).toContain('We could not load your figures');
     expect(text).not.toContain('₦1.2M');
     expect(text).not.toContain('#TX_8829');
 
@@ -236,5 +243,28 @@ describe('PremiumDashboardComponent', () => {
     fixture.detectChanges();
 
     expect(toastSpy).not.toHaveBeenCalled();
+  });
+
+  it('opens the page each button names', () => {
+    vi.spyOn(TestBed.inject(BranchesApiService), 'getStats').mockReturnValue(of(sampleStats));
+    vi.spyOn(TestBed.inject(ReportsApiService), 'getPeakHours').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(ReportsApiService), 'getPeakEfficiency').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(TabsApiService), 'getAllTabsUnpaginated').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(ShiftsApiService), 'getCurrent').mockReturnValue(of(sampleShift));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PremiumDashboardComponent);
+    fixture.detectChanges();
+
+    for (const [label, path] of [
+      ['New Order', '/tables'],
+      ['View all tabs', '/tabs'],
+      ['View reports', '/reports'],
+    ]) {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-ui-button'),
+      ).find((el) => el.textContent?.includes(label));
+      button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(navigate).toHaveBeenLastCalledWith([path]);
+    }
   });
 });

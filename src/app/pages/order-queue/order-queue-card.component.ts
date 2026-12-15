@@ -55,14 +55,14 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
         <div class="oq-progress" [class.oq-progress--error]="value.failed">
           <span>
             @if (value.failed) {
-              Failed at {{ value.completed + 1 }} of {{ value.total }} — {{ value.errorMessage }}
+              {{ value.completed }} of {{ value.total }} items done. {{ value.errorMessage }}
             } @else {
-              Processing {{ value.completed + 1 }} of {{ value.total }}...
+              Item {{ value.completed + 1 }} of {{ value.total }}...
             }
           </span>
           @if (value.failed) {
             <app-ui-button size="sm" variant="secondary" icon="refresh" (click)="retry.emit()"
-              >Retry Remaining</app-ui-button
+              >Try the rest again</app-ui-button
             >
           }
         </div>
@@ -115,7 +115,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
                 [loading]="processingGroup()"
                 (click)="letGo.emit()"
               >
-                {{ processingGroup() ? 'Clearing...' : 'Let it go' }}
+                {{ processingGroup() ? 'Clearing...' : 'Mark as collected' }}
               </app-ui-button>
               <app-ui-badge tone="info">Self-service</app-ui-badge>
             } @else {
@@ -130,7 +130,7 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
                   pickingUp()
                     ? 'Confirming...'
                     : pickupFailures().length > 0
-                      ? 'Retry Failed Pickups'
+                      ? 'Try again'
                       : 'Confirm Pickup'
                 }}
               </app-ui-button>
@@ -173,7 +173,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
       border-radius: var(--r-lg);
       background: var(--card);
       box-shadow: var(--shadow-sm);
-      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+      transition:
+        border-color 0.2s var(--ease),
+        box-shadow 0.2s var(--ease);
     }
     .oq-card:hover {
       border-color: var(--line-2);
@@ -209,7 +211,9 @@ export type OrderQueueTab = 'pending' | 'preparing' | 'ready' | 'cash';
       font-family: var(--font-mono, monospace);
       font-variant-numeric: tabular-nums;
       font-weight: 700;
-      transition: background 0.2s var(--ease), color 0.2s var(--ease);
+      transition:
+        background 0.2s var(--ease),
+        color 0.2s var(--ease);
     }
     .oq-countdown--urgent {
       color: var(--bad);

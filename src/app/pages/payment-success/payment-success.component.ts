@@ -29,7 +29,7 @@ import { UiButtonComponent } from '../../ui/button.component';
         }
         @if (redirecting()) {
           <p class="muted">
-            Redirecting to dashboard in <strong>{{ seconds() }}</strong> seconds...
+            Going to your dashboard in <strong>{{ seconds() }}</strong> seconds...
           </p>
         }
         <app-ui-button (click)="goToDashboard()">Go to Dashboard</app-ui-button>

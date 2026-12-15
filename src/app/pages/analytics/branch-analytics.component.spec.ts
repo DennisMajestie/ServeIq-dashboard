@@ -8,54 +8,43 @@ import {
   RouterStateSnapshot,
   provideRouter,
 } from '@angular/router';
-import {
-  Branch,
-  BranchesApiService,
-  DashboardStats,
-  ENVIRONMENT_CONFIG,
-  ReportsApiService,
-  SalesEntry,
-} from '@ombria/shared';
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { BranchKPI, BranchesApiService, BusinessKPIs, ENVIRONMENT_CONFIG } from '@ombria/shared';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { permissionGuard } from '../../core/permission.guard';
 import { PermissionService } from '../../core/permission.service';
-import { ToastService } from '../../core/toast.service';
 import { BranchAnalyticsComponent } from './branch-analytics.component';
 
 describe('BranchAnalyticsComponent', () => {
-  const sampleBranches: Branch[] = [
-    {
-      id: 'br-1',
-      businessId: 'biz-1',
-      name: 'Victoria Island',
-      address: '10 Adeola Odeku',
-      phoneNumber: '+2348011111111',
-    },
-    {
-      id: 'br-2',
-      businessId: 'biz-1',
-      name: 'Lekki Phase 1',
-      address: '22 Admiralty Way',
-      phoneNumber: '+2348022222222',
-    },
-  ];
-
-  const sampleStats: DashboardStats = {
-    realTimeSales: 500000,
+  const kpi = (over: Partial<BranchKPI>): BranchKPI => ({
+    branchId: 'br-1',
+    branchName: 'Victoria Island',
+    totalRevenue: 500000,
+    totalOrders: 4,
+    avgTicket: 125000,
+    tableVelocity: 35,
     activeTables: 5,
-    totalTables: 10,
     openTabs: 3,
-    dailyRevenue: 500000,
-    todayTabsCount: 4,
-    waiterPerformance: [],
-    recentOrders: [],
-  };
-
-  const sampleSales: SalesEntry[] = [
-    { date: '2026-03-01', revenueKobo: 500000, orderCount: 4, paymentMethod: 'card' },
-  ];
+    rank: 1,
+    ...over,
+  });
+  // The quieter branch comes first, so the page has to do the ranking.
+  const sampleKpis = {
+    branchComparison: [
+      kpi({ branchId: 'br-2', branchName: 'Lekki Phase 1', totalRevenue: 200000, totalOrders: 1 }),
+      kpi({}),
+    ],
+    trends: [
+      {
+        date: '2026-03-01',
+        branches: [
+          { branchId: 'br-1', revenue: 500000 },
+          { branchId: 'br-2', revenue: 200000 },
+        ],
+      },
+    ],
+  } as unknown as BusinessKPIs;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -69,44 +58,26 @@ describe('BranchAnalyticsComponent', () => {
     }).compileComponents();
   });
 
-  it('keeps exact branch params (peakHours/velocity scoped, stats/sales unscoped), charts trends, and exports CSV', async () => {
-    const branchesApi = TestBed.inject(BranchesApiService);
-    const reportsApi = TestBed.inject(ReportsApiService);
-
-    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
-    const statsSpy = vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
-    const salesSpy = vi.spyOn(reportsApi, 'getSales').mockReturnValue(of(sampleSales));
-    const peakSpy = vi
-      .spyOn(reportsApi, 'getPeakHours')
-      .mockReturnValue(of([{ hour: 12, orderCount: 3, revenueKobo: 200000 }]));
-    const velocitySpy = vi.spyOn(reportsApi, 'getTableVelocity').mockImplementation((branchId) =>
-      of([
-        {
-          tableId: 't-1',
-          tableNumber: '1',
-          avgDurationMinutes: branchId === 'br-1' ? 35 : 50,
-          totalCovers: 12,
-        },
-      ]),
-    );
+  it("shows each branch's own sales, adds them up once, and exports them", async () => {
+    const kpisSpy = vi
+      .spyOn(TestBed.inject(BranchesApiService), 'getBusinessKPIs')
+      .mockReturnValue(of(sampleKpis));
 
     const fixture = TestBed.createComponent(BranchAnalyticsComponent);
     fixture.detectChanges();
+    const page = fixture.componentInstance;
 
-    const df = fixture.componentInstance.dateFrom();
-    const dt = fixture.componentInstance.dateTo();
-    expect(statsSpy).toHaveBeenCalledTimes(2);
-    expect(salesSpy).toHaveBeenCalledWith(df, dt);
-    expect(peakSpy).toHaveBeenCalledWith('br-1', df, dt);
-    expect(peakSpy).toHaveBeenCalledWith('br-2', df, dt);
-    expect(velocitySpy).toHaveBeenCalledWith('br-1', df, dt);
-    expect(velocitySpy).toHaveBeenCalledWith('br-2', df, dt);
+    expect(kpisSpy).toHaveBeenCalledWith(page.dateFrom(), page.dateTo());
+    expect(page.branchKPIs().map((k) => [k.branchId, k.totalRevenue, k.rank])).toEqual([
+      ['br-1', 500000, 1],
+      ['br-2', 200000, 2],
+    ]);
+    expect(page.totalRevenueAll()).toBe(700000);
+    expect(page.trendDatasets().map((d) => d.data)).toEqual([[5000], [2000]]);
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Victoria Island');
+    expect(text).toContain('7,000.00');
     expect(text).toContain('Lekki Phase 1');
-    expect(text).toContain('10,000.00');
-    expect(text).toContain('35 min');
     expect(fixture.nativeElement.querySelector('app-ui-chart canvas')).toBeTruthy();
 
     let capturedBlob: Blob | undefined;
@@ -120,7 +91,7 @@ describe('BranchAnalyticsComponent', () => {
     fixture.componentInstance.exportComparison();
     const csvText = await capturedBlob!.text();
     expect(csvText).toContain(
-      'Branch,Revenue,Orders,Avg Ticket,Table Turnover (min),Active Tables,Open Tabs',
+      'Branch,Sales,Paid bills,Average bill,Minutes per table,Tables in use now,Open tabs now',
     );
     expect(csvText).toContain('Victoria Island');
     expect(csvText).toContain('5,000.00');
@@ -128,18 +99,21 @@ describe('BranchAnalyticsComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('handles branch list errors gracefully and enforces view_branch_analytics guard', async () => {
+  it('says when the figures could not load, and enforces view_branch_analytics guard', async () => {
     const branchesApi = TestBed.inject(BranchesApiService);
     const permissions = TestBed.inject(PermissionService);
     const router = TestBed.inject(Router);
 
-    vi.spyOn(branchesApi, 'list').mockReturnValue(throwError(() => new Error('500')));
+    vi.spyOn(branchesApi, 'getBusinessKPIs').mockReturnValue(
+      throwError(() => ({ serverMessage: 'Figures are down' })),
+    );
 
     const fixture = TestBed.createComponent(BranchAnalyticsComponent);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.isLoading()).toBe(false);
     expect(fixture.componentInstance.branchKPIs()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Figures are down');
 
     vi.spyOn(permissions, 'loadPermissions').mockReturnValue(of({ permissions: [] }));
     vi.spyOn(permissions, 'hasPermission').mockImplementation((c) => c === 'view_branch_analytics');
@@ -162,25 +136,19 @@ describe('BranchAnalyticsComponent', () => {
     ).toEqual(router.createUrlTree(['/login']));
   });
 
-  it('labels business-wide figures and reports failed parts per branch (#22)', () => {
-    const reportsApi = TestBed.inject(ReportsApiService);
-    const branchesApi = TestBed.inject(BranchesApiService);
-    const toast = vi.spyOn(TestBed.inject(ToastService), 'toast');
-    vi.spyOn(branchesApi, 'list').mockReturnValue(of(sampleBranches));
-    vi.spyOn(branchesApi, 'getStats').mockReturnValue(of(sampleStats));
-    vi.spyOn(reportsApi, 'getSales').mockReturnValue(of(sampleSales));
-    vi.spyOn(reportsApi, 'getPeakHours').mockReturnValue(of([]));
-    vi.spyOn(reportsApi, 'getTableVelocity').mockImplementation((branchId) =>
-      branchId === 'br-2' ? throwError(() => ({ serverMessage: 'Velocity down' })) : of([]),
-    );
-
+  it('ignores a slow answer for dates that are no longer selected', () => {
+    const first$ = new Subject<BusinessKPIs>();
+    const second$ = new Subject<BusinessKPIs>();
+    vi.spyOn(TestBed.inject(BranchesApiService), 'getBusinessKPIs')
+      .mockReturnValueOnce(first$)
+      .mockReturnValueOnce(second$);
     const fixture = TestBed.createComponent(BranchAnalyticsComponent);
     fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setRange('weekly');
 
-    expect(fixture.componentInstance.failedParts()).toEqual(['table turnover (Lekki Phase 1)']);
-    expect(toast).toHaveBeenCalledWith('Velocity down', { warn: true });
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('business-wide totals');
-    expect(text).toContain('Only table turnover is measured');
+    second$.next({ ...sampleKpis, branchComparison: [kpi({})] });
+    first$.next(sampleKpis);
+    expect(page.branchKPIs()).toHaveLength(1);
   });
 });

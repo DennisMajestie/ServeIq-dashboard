@@ -3,16 +3,20 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import {
   Bill,
   BillsApiService,
+  Business,
+  BusinessApiService,
   ENVIRONMENT_CONFIG,
   MenuApiService,
   OrdersApiService,
   ReportsApiService,
   SalesEntry,
   Tab,
+  Table,
+  TablesApiService,
   TabsApiService,
   User,
   UserApiService,
@@ -48,8 +52,10 @@ describe('BillsComponent', () => {
   } as Bill;
 
   let tick: () => void;
+  let queryParams: Record<string, string>;
 
   beforeEach(async () => {
+    queryParams = {};
     await TestBed.configureTestingModule({
       imports: [BillsComponent],
       providers: [
@@ -57,6 +63,10 @@ describe('BillsComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ENVIRONMENT_CONFIG, useValue: environment },
+        {
+          provide: ActivatedRoute,
+          useFactory: () => ({ snapshot: { queryParamMap: convertToParamMap(queryParams) } }),
+        },
       ],
     }).compileComponents();
     tick = () => TestBed.inject(ApplicationRef).tick();
@@ -73,6 +83,12 @@ describe('BillsComponent', () => {
     const menu = TestBed.inject(MenuApiService);
     const bills = TestBed.inject(BillsApiService);
     const orders = TestBed.inject(OrdersApiService);
+    vi.spyOn(TestBed.inject(TablesApiService), 'getAllTables').mockReturnValue(
+      of([{ id: 'tbl-1', tableNumber: '7' }] as Table[]),
+    );
+    vi.spyOn(TestBed.inject(BusinessApiService), 'getBusiness').mockReturnValue(
+      of({ serviceChargePercent: 5, taxRate: 7.5 } as Business),
+    );
     const allTabs = vi.spyOn(tabs, 'getAllTabsUnpaginated').mockReturnValue(of([tab] as Tab[]));
     const waiters = vi
       .spyOn(users, 'listWaiters')
@@ -109,7 +125,7 @@ describe('BillsComponent', () => {
     return fixture;
   }
 
-  it('fires all five unscoped loaders and renders receipts through app-money', async () => {
+  it('fires the unscoped loaders and renders receipts through app-money', async () => {
     const api = stubApis();
     const fixture = await settle();
 
@@ -137,7 +153,9 @@ describe('BillsComponent', () => {
     expect(entry.source).toBe('computed');
     expect(entry.bill.subtotalKobo).toBe(100000);
     expect(entry.bill.serviceChargeKobo).toBe(5000);
-    expect(entry.bill.totalKobo).toBe(105000);
+    expect(entry.bill.taxKobo).toBe(7500);
+    expect(entry.bill.totalKobo).toBe(112500);
+    expect(fixture.componentInstance.sourceLabel(entry)).toBe('Estimate');
     expect(generate).not.toHaveBeenCalled();
   });
 
@@ -212,6 +230,22 @@ describe('BillsComponent', () => {
     expect(toastSpy).toHaveBeenCalledWith(
       'Could not load orders for 1 tab. Some bills may be missing or incomplete.',
       { warn: true },
+    );
+  });
+
+  it('shows table numbers, skips cancelled tabs and opens the bill named in the link', async () => {
+    queryParams = { tab: 'tab-1' };
+    const api = stubApis();
+    api.allTabs.mockReturnValue(of([tab, { ...tab, id: 'tab-2', status: 'voided' }] as Tab[]));
+    const open = vi.spyOn(TestBed.inject(DialogService), 'open');
+    const fixture = await settle();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.allBills().map((e) => e.tab.id)).toEqual(['tab-1']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Table 7');
+    expect(open).toHaveBeenCalledWith(
+      BillReceiptDialogComponent,
+      expect.objectContaining({ tableNumber: '7' }),
     );
   });
 });

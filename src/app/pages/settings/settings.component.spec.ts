@@ -3,7 +3,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import {
-  AuthService,
   BranchesApiService,
   BusinessApiService,
   DepartmentsApiService,
@@ -21,7 +20,6 @@ import { PinResultDialogComponent } from './pin-result-dialog.component';
 import { SettingsBranchSetupComponent } from './settings-branch-setup.component';
 import { SettingsFormService } from './settings-form.service';
 import { SettingsStaffComponent } from './settings-staff.component';
-import { SettingsVerificationComponent } from './settings-verification.component';
 import { SettingsComponent } from './settings.component';
 
 describe('SettingsComponent', () => {
@@ -79,12 +77,12 @@ describe('SettingsComponent', () => {
     return vi.spyOn(TestBed.inject(ToastService), 'toast').mockReturnValue(1);
   }
 
-  it('loads shared settings and renders all eight section tabs', () => {
+  it('loads shared settings and renders all seven section tabs', () => {
     stubApis();
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sections.length).toBe(8);
+    expect(fixture.componentInstance.sections.length).toBe(7);
     expect(fixture.componentInstance.settings.business()?.name).toBe('Demo');
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Branch Settings');
@@ -296,32 +294,6 @@ describe('SettingsComponent', () => {
 
     pending.complete();
     expect(form.deletingBranchIds().has('br-1')).toBe(false);
-  });
-
-  it('guards email verification and clears the sending state when sending fails', () => {
-    stubApis();
-    const toast = toastSpy();
-    const auth = TestBed.inject(AuthService);
-    vi.spyOn(auth, 'sendVerification').mockReturnValue(apiError('Too many requests'));
-    const pending = new Subject<void>();
-    const verify = vi.spyOn(auth, 'verifyEmail').mockReturnValue(pending);
-    const fixture = TestBed.createComponent(SettingsVerificationComponent);
-    fixture.detectChanges();
-    const screen = fixture.componentInstance;
-
-    screen.send();
-    expect(screen.sending()).toBe(false);
-    expect(screen.sent()).toBe(false);
-    expect(toast).toHaveBeenCalledWith('Too many requests', { warn: true });
-
-    screen.code.set('123456');
-    screen.verify();
-    screen.verify();
-    expect(verify).toHaveBeenCalledTimes(1);
-    pending.next();
-    pending.complete();
-    expect(screen.verified()).toBe(true);
-    expect(TestBed.inject(SettingsFormService).verifying()).toBe(false);
   });
 
   it('reads the active branch from the shared branch context', () => {

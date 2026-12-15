@@ -6,81 +6,26 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@ombria/shared';
 import { ToastService } from '../../core/toast.service';
 import { UiButtonComponent } from '../../ui/button.component';
-import { UiDialogComponent } from '../../ui/dialog.component';
-import { DialogService } from '../../ui/dialog.service';
 import { UiFormFieldComponent } from '../../ui/form-field.component';
 import { UiIconComponent } from '../../ui/icon.component';
 import { UiInputComponent } from '../../ui/input.component';
+import { UiOption, UiSelectComponent } from '../../ui/select.component';
 
-const DEMO_VIDEO_URL = 'https://www.youtube.com/embed/dQw4w9WgXcQ';
 /** Same minimum the field hint states and Reset Password enforces (#56). */
 const MIN_PASSWORD_LENGTH = 8;
 
-@Component({
-  selector: 'app-register-demo-dialog',
-  imports: [UiDialogComponent, UiButtonComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-ui-dialog title="ServeIQ — At a Glance">
-      <div class="demo-frame">
-        <iframe
-          [src]="videoUrl"
-          title="ServeIQ platform demo"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowfullscreen
-        ></iframe>
-      </div>
-      <p class="demo-copy">
-        AI-powered order management, real-time tracking, POS integration, and intelligent analytics
-        — all in one platform.
-      </p>
-      <div dialog-actions>
-        <app-ui-button (click)="close()">Close</app-ui-button>
-      </div>
-    </app-ui-dialog>
-  `,
-  styles: `
-    .demo-frame {
-      position: relative;
-      padding-bottom: 56.25%;
-      height: 0;
-      overflow: hidden;
-      border-radius: var(--r-md);
-      margin-bottom: 14px;
-      background: var(--well);
-      border: 1px solid var(--line);
-    }
-    .demo-frame iframe {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      border-radius: var(--r-md);
-    }
-    .demo-copy {
-      margin: 0;
-      font-size: var(--fs-md);
-      line-height: 1.5;
-      color: var(--muted);
-    }
-  `,
-})
-export class RegisterDemoDialogComponent {
-  private readonly sanitizer = inject(DomSanitizer);
-  private readonly dialogs = inject(UiDialogComponent, { optional: true });
-  readonly videoUrl: SafeResourceUrl =
-    this.sanitizer.bypassSecurityTrustResourceUrl(DEMO_VIDEO_URL);
-
-  close(): void {
-    this.dialogs?.close();
-  }
-}
+/** The types the server accepts. */
+const BUSINESS_TYPES: readonly UiOption[] = [
+  { value: 'restaurant', label: 'Restaurant' },
+  { value: 'bar', label: 'Bar' },
+  { value: 'lounge', label: 'Lounge' },
+  { value: 'club', label: 'Club' },
+  { value: 'cafe', label: 'Café' },
+];
 
 @Component({
   selector: 'app-register',
@@ -90,6 +35,7 @@ export class RegisterDemoDialogComponent {
     UiFormFieldComponent,
     UiIconComponent,
     UiInputComponent,
+    UiSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -98,7 +44,7 @@ export class RegisterDemoDialogComponent {
         <div class="reg-head">
           <img class="reg-logo" src="/ServeIQ.png" alt="ServeIQ" />
           <h1>Create your account</h1>
-          <p class="muted">Step {{ step() }}/2 — {{ stepTitle() }}</p>
+          <p class="muted">Step {{ step() }} of 2: {{ stepTitle() }}</p>
         </div>
 
         <div
@@ -113,20 +59,28 @@ export class RegisterDemoDialogComponent {
 
         @if (step() === 1) {
           <section class="reg-step">
-            <h2>Business Profile</h2>
-            <p class="muted">Establish your organizational footprint.</p>
+            <h2>Your business</h2>
+            <p class="muted">Tell us about your place.</p>
             <app-ui-form-field label="Business Name" for="reg-business" [required]="true">
               <app-ui-input
                 id="reg-business"
-                placeholder="e.g. Lumina Grand Resorts"
+                placeholder="e.g. Mama Put Kitchen"
                 [value]="businessName()"
                 (valueChange)="businessName.set($event)"
               />
             </app-ui-form-field>
+            <app-ui-form-field label="Type of business" for="reg-type" [required]="true">
+              <app-ui-select
+                id="reg-type"
+                [options]="businessTypes"
+                [value]="businessType()"
+                (valueChange)="businessType.set($event)"
+              />
+            </app-ui-form-field>
             <app-ui-form-field
-              label="Admin Password"
+              label="Password"
               for="reg-password"
-              hint="At least 8 characters. Used for account authentication."
+              hint="At least 8 characters. You will use it to sign in."
               [required]="true"
             >
               <div class="password">
@@ -150,12 +104,12 @@ export class RegisterDemoDialogComponent {
           </section>
         } @else {
           <section class="reg-step">
-            <h2>Administrator</h2>
-            <p class="muted">Assign the primary platform custodian.</p>
-            <app-ui-form-field label="Legal Name" for="reg-name" [required]="true">
+            <h2>Your details</h2>
+            <p class="muted">Who owns this account?</p>
+            <app-ui-form-field label="Full name" for="reg-name" [required]="true">
               <app-ui-input
                 id="reg-name"
-                placeholder="Alex Chen"
+                placeholder="e.g. Ada Okafor"
                 [value]="fullName()"
                 (valueChange)="fullName.set($event)"
               />
@@ -164,18 +118,13 @@ export class RegisterDemoDialogComponent {
               <app-ui-input
                 id="reg-email"
                 type="email"
-                placeholder="alex@serveiq.com"
+                placeholder="you@example.com"
                 [value]="email()"
                 (valueChange)="email.set($event)"
               />
             </app-ui-form-field>
           </section>
         }
-
-        <button type="button" class="demo-btn" (click)="playDemo()">
-          <span>View Demo — See ServeIQ in action</span>
-          <span aria-hidden="true">→</span>
-        </button>
 
         <div class="reg-actions">
           @if (step() === 2) {
@@ -186,17 +135,18 @@ export class RegisterDemoDialogComponent {
             [loading]="isLoading()"
             (click)="step() === 1 ? nextStep() : onSubmit()"
           >
-            {{ step() === 1 ? 'Continue' : isLoading() ? 'Synthesizing...' : 'Initiate Platform' }}
+            {{
+              step() === 1
+                ? 'Continue'
+                : isLoading()
+                  ? 'Creating your account...'
+                  : 'Create account'
+            }}
           </app-ui-button>
         </div>
 
         <p class="reg-login muted">Already registered? <a routerLink="/login">Sign in</a></p>
       </form>
-
-      <footer class="reg-foot">
-        <span class="status"><i class="dot"></i> SYSTEM OPERATIONAL</span>
-        <span class="ver">v2.4.0-ADMIN</span>
-      </footer>
     </main>
   `,
   styles: `
@@ -300,28 +250,6 @@ export class RegisterDemoDialogComponent {
     .reveal:hover {
       opacity: 1;
     }
-    .demo-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      background: var(--card-2);
-      color: var(--ink);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background var(--ease) 0.18s;
-    }
-    .demo-btn:hover {
-      background: var(--login-accent-soft);
-      border-color: var(--brand);
-    }
-    .demo-btn:focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 2px;
-    }
     .reg-actions {
       display: flex;
       justify-content: flex-end;
@@ -377,38 +305,6 @@ export class RegisterDemoDialogComponent {
       color: var(--brand);
       border-bottom-color: var(--brand);
     }
-    .reg-foot {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      font-size: var(--fs-xs);
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--good);
-      box-shadow: 0 0 0 3px var(--good-soft);
-      animation: reg-breathe 2s ease-in-out infinite;
-    }
-    @keyframes reg-breathe {
-      0%,
-      100% {
-        opacity: 0.5;
-      }
-      50% {
-        opacity: 1;
-      }
-    }
     @media (max-width: 480px) {
       .reg {
         padding: 20px 14px 16px;
@@ -421,16 +317,9 @@ export class RegisterDemoDialogComponent {
       .reg-logo {
         height: 88px;
       }
-      .reg-foot {
-        font-size: var(--fs-2xs);
-      }
     }
     @media (prefers-reduced-motion: reduce) {
-      .dot {
-        animation: none;
-      }
-      app-ui-button,
-      .demo-btn {
+      app-ui-button {
         transition: none;
       }
     }
@@ -440,19 +329,18 @@ export class RegisterComponent implements OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
-  private readonly dialogs = inject(DialogService);
 
   readonly step = signal(1);
+  readonly businessTypes = BUSINESS_TYPES;
   readonly businessName = signal('');
+  readonly businessType = signal('restaurant');
   readonly fullName = signal('');
   readonly email = signal('');
   readonly password = signal('');
   readonly showPassword = signal(false);
   readonly isLoading = signal(false);
 
-  readonly stepTitle = computed(() =>
-    this.step() === 1 ? 'Business Profile' : 'Administrator',
-  );
+  readonly stepTitle = computed(() => (this.step() === 1 ? 'Your business' : 'Your details'));
   readonly canProceed = computed(() =>
     this.step() === 1
       ? !!this.businessName() && this.password().length >= MIN_PASSWORD_LENGTH
@@ -471,10 +359,6 @@ export class RegisterComponent implements OnDestroy {
 
   prevStep(): void {
     if (this.step() > 1) this.step.set(1);
-  }
-
-  playDemo(): void {
-    this.dialogs.open(RegisterDemoDialogComponent, {}, 'ui-dialog-panel');
   }
 
   onFormSubmit(event: Event): void {
@@ -499,11 +383,11 @@ export class RegisterComponent implements OnDestroy {
         email: this.email(),
         password: this.password(),
         businessName: this.businessName(),
-        businessType: 'restaurant',
+        businessType: this.businessType(),
       })
       .subscribe({
         next: () => {
-          this.toasts.toast('Platform Initialized! Welcome to ServeIQ.');
+          this.toasts.toast('Account created. Welcome to ServeIQ.');
           this.auth.login(this.email(), this.password()).subscribe({
             // isLoading stays true through the 1 s delay so the form cannot re-register,
             // and is released as the page navigates away (#56).
@@ -528,9 +412,9 @@ export class RegisterComponent implements OnDestroy {
                 err?.message ||
                 'This email is already registered'
               : err?.status === 400
-                ? err?.error?.message || 'Invalid registration data'
+                ? err?.error?.message || 'Check the details you entered and try again.'
                 : err?.error?.message ||
-                  'Registration failed. Check your connection and try again.';
+                  'We could not create your account. Check your connection and try again.';
           this.toasts.toast(message, { warn: true });
         },
       });

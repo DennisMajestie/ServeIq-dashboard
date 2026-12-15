@@ -56,14 +56,13 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
   template: `
     <div class="phead">
       <div class="phead__text">
-        <h1>Executive Control</h1>
+        <h1>Dashboard</h1>
         <p class="dash-greeting">
-          Welcome back, <b class="dash-name">{{ greetingName() }}</b
-          >!
+          Welcome back, <b class="dash-name">{{ greetingName() }}</b>!
           <span class="dash-role">{{ roleLabel() }}</span>
         </p>
         <p>
-          Real-time performance metrics for
+          Today at
           <strong>{{ branchName() || 'Dashboard' }}</strong>
         </p>
       </div>
@@ -163,8 +162,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         <section class="card">
           <div class="chead">
             <div class="chead__text">
-              <h2>Revenue Pulse</h2>
-              <p>Live sales &amp; hourly volume</p>
+              <h2>Today's sales</h2>
+              <p>Sales so far and orders by hour</p>
             </div>
             @if (stats().realTimeSales > 0) {
               <app-ui-badge tone="good">Today</app-ui-badge>
@@ -188,11 +187,13 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         <section class="card">
           <div class="chead">
             <div class="chead__text">
-              <h2>Table Velocity</h2>
-              <p>Average dining duration</p>
+              <h2>Time per table</h2>
+              <p>How long guests usually stay</p>
             </div>
             <app-ui-badge tone="info" [dot]="true">
-              {{ peakEfficiencyLabel() ? 'Peak ' + peakEfficiencyLabel() : 'Peak Efficiency' }}
+              {{
+                peakEfficiencyLabel() ? 'Busiest at ' + peakEfficiencyLabel() : 'No busy hour yet'
+              }}
             </app-ui-badge>
           </div>
           <div class="metric-big num">
@@ -204,8 +205,8 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
         <section class="card">
           <div class="chead">
             <div class="chead__text">
-              <h2>Staff on Duty</h2>
-              <p>Active waiters this shift</p>
+              <h2>Staff with sales</h2>
+              <p>Waiters who closed a table today</p>
             </div>
           </div>
           <div class="staff-row">
@@ -226,7 +227,6 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             </div>
           </div>
         </section>
-
       </div>
 
       <div class="dash-grid">
@@ -235,32 +235,32 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             <div class="chead">
               <div class="chead__text">
                 <h2>Peak Hours</h2>
-              <p>Hourly order volume from completed tabs</p>
+                <p>Orders by hour, from finished tabs</p>
+              </div>
+              <a class="linkbtn" routerLink="/reports">Full report</a>
             </div>
-            <a class="linkbtn" routerLink="/reports">Full report</a>
-          </div>
-          @if (peakHours().length > 0) {
-            <app-ui-chart
-              type="bar"
-              [labels]="peakHourLabels()"
-              [datasets]="peakHourDatasets()"
-              height="260px"
-              ariaLabel="Peak hours order volume chart"
-            />
-          } @else {
-            <app-ui-empty-state
-              icon="clock"
-              title="No peak hours data yet"
-              message="Hourly order volume will appear once tabs are completed."
-            />
-          }
+            @if (peakHours().length > 0) {
+              <app-ui-chart
+                type="bar"
+                [labels]="peakHourLabels()"
+                [datasets]="peakHourDatasets()"
+                height="260px"
+                ariaLabel="Peak hours order volume chart"
+              />
+            } @else {
+              <app-ui-empty-state
+                icon="clock"
+                title="No busy hours yet"
+                message="Orders by hour show here once tabs are paid."
+              />
+            }
           </section>
 
           <section class="card">
             <div class="chead">
               <div class="chead__text">
-                <h2>Waiter Arena</h2>
-                <p>Today's revenue share leaders</p>
+                <h2>Top waiters</h2>
+                <p>Who sold the most today</p>
               </div>
             </div>
             <div class="dash-leaders">
@@ -316,7 +316,7 @@ import { UiSkeletonComponent } from '../../ui/skeleton.component';
             <div class="chead">
               <div class="chead__text">
                 <h2>Needs Attention</h2>
-                <p>Live operational items</p>
+                <p>Things to look at now</p>
               </div>
             </div>
             @if (needsAttention().length > 0) {
@@ -574,9 +574,8 @@ export class DashboardComponent implements OnInit {
     () => this.currentUser()?.fullName?.trim().split(/\s+/)[0] || 'there',
   );
   readonly roleLabel = computed(() =>
-    formatRoleLabel(
-      this.permissions.getRole() || this.currentUser()?.role || '',
-      (code) => this.permissions.hasPermission(code),
+    formatRoleLabel(this.permissions.getRole() || this.currentUser()?.role || '', (code) =>
+      this.permissions.hasPermission(code),
     ),
   );
   readonly peakHours = signal<PeakHoursEntry[]>([]);
@@ -610,7 +609,9 @@ export class DashboardComponent implements OnInit {
   readonly totalTables = computed(() =>
     this.tablesLoaded() ? this.tables().length : this.stats().totalTables,
   );
-  readonly staffCount = computed(() => (this.stats().waiterPerformance || []).length);
+  readonly staffCount = computed(
+    () => (this.stats().waiterPerformance || []).filter((entry) => entry.tabsCount > 0).length,
+  );
   readonly staffOnDuty = computed(() => this.staffCount());
 
   readonly occupancyPercent = computed(() => {
@@ -647,7 +648,7 @@ export class DashboardComponent implements OnInit {
 
   readonly sparklineDatasets = computed<readonly UiChartDataset[]>(() => [
     {
-      label: 'Volume',
+      label: 'Orders',
       data: this.peakHours().map((entry) => entry.orderCount),
       colorToken: '--c4',
       fill: true,
@@ -660,7 +661,7 @@ export class DashboardComponent implements OnInit {
     if (s.openTabs > 0) {
       items.push({
         label: `${s.openTabs} open tab${s.openTabs === 1 ? '' : 's'}`,
-        sub: 'need service',
+        sub: 'not paid yet',
         route: '/tabs',
         icon: 'card',
       });
@@ -675,8 +676,8 @@ export class DashboardComponent implements OnInit {
     }
     if (this.staffOnDuty() === 0) {
       items.push({
-        label: 'No staff on duty',
-        sub: 'shift may be empty',
+        label: 'No staff sales yet today',
+        sub: 'check that a shift is open',
         route: '/shifts',
         icon: 'user',
       });
@@ -779,9 +780,7 @@ export class DashboardComponent implements OnInit {
           this.isLoading.set(false);
           const status = error?.status ?? error?.statusCode;
           this.errorMessage.set(
-            status === 401
-              ? 'Unauthorized. Please login again.'
-              : 'Failed to load dashboard stats.',
+            status === 401 ? 'Please sign in again.' : 'Could not load your figures.',
           );
         },
       });
@@ -809,7 +808,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (entries) => this.peakHours.set(entries || []),
         error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak hours.'), { warn: true }),
+          this.toasts.toast(showApiErrorToast(err, 'Could not load busy hours.'), { warn: true }),
       });
   }
 
@@ -822,7 +821,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (entries) => this.tableVelocity.set(entries || []),
         error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to load table velocity.'), {
+          this.toasts.toast(showApiErrorToast(err, 'Could not load time per table.'), {
             warn: true,
           }),
       });
@@ -835,7 +834,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (entries) => this.peakEfficiency.set(entries || []),
         error: (err) =>
-          this.toasts.toast(showApiErrorToast(err, 'Failed to load peak efficiency.'), {
+          this.toasts.toast(showApiErrorToast(err, 'Could not load guests by hour.'), {
             warn: true,
           }),
       });

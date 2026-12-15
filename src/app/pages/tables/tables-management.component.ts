@@ -208,13 +208,13 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
   template: `
     <div class="phead">
       <div class="phead__text">
-        <h1>Floor Management</h1>
-        <p>Manage your floor plan and table assignments</p>
+        <h1>Tables</h1>
+        <p>See which tables are free and add or change tables</p>
       </div>
       <div class="phead__actions">
         <div class="tbl-eff card">
-          <span class="muted">Total Efficiency</span>
-          <strong class="num">{{ totalEfficiency() }}%</strong>
+          <span class="muted">Tables in use</span>
+          <strong class="num">{{ tablesInUsePercent() }}%</strong>
         </div>
         @if (tables().length) {
           <app-ui-button variant="secondary" icon="grid" (click)="showQrCodes(tables())"
@@ -255,19 +255,15 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
       <div class="tbl-overview">
         <section class="card tbl-hall">
           <div class="tbl-hall__head">
-            <h2>Main Dining Hall</h2>
+            <h2>All tables</h2>
             <app-ui-badge tone="info">Live</app-ui-badge>
           </div>
           <div class="tbl-hall__stats">
             <div>
-              <span class="kpi__label">Active Covers</span>
+              <span class="kpi__label">Seats in use</span>
               <strong class="kpi__value num">
                 {{ activeCovers() }} <span class="muted">/ {{ totalCovers() }}</span>
               </strong>
-            </div>
-            <div>
-              <span class="kpi__label">Est. Wait Time</span>
-              <strong class="kpi__value num">{{ estimatedWaitTime() }} min</strong>
             </div>
           </div>
           <div class="summary-strip">
@@ -281,7 +277,7 @@ type TableFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'inactive' | 
         </section>
 
         <section class="card tbl-activity">
-          <h2>Real-time Activity</h2>
+          <h2>Tables at a glance</h2>
           @if (recentActivity().length === 0) {
             <app-ui-empty-state icon="grid" title="No tables configured yet" />
           } @else {
@@ -655,7 +651,7 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
       { label: 'Reserved', value: `${reserved} Tables` },
       { label: 'Out of Service', value: `${inactive} Tables` },
       { label: 'VIP', value: `${vip} Tables` },
-      { label: 'Total Capacity', value: `${totalSeats} Seats` },
+      { label: 'Total seats', value: `${totalSeats} Seats` },
     ];
   });
 
@@ -670,11 +666,11 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
     return this.tables().filter((t) => t.status === f);
   });
 
-  readonly totalEfficiency = computed(() => {
-    const t = this.tables();
-    if (!t.length) return 0;
-    const occupied = t.filter((x) => x.status === 'occupied').length;
-    return Math.min(100, Math.round((occupied / t.length) * 85 + 15));
+  readonly tablesInUsePercent = computed(() => {
+    const inService = this.tables().filter((x) => x.status !== 'inactive');
+    if (!inService.length) return 0;
+    const occupied = inService.filter((x) => x.status === 'occupied').length;
+    return Math.round((occupied / inService.length) * 100);
   });
 
   readonly activeCovers = computed(() =>
@@ -684,12 +680,6 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
   );
 
   readonly totalCovers = computed(() => this.tables().reduce((s, t) => s + (t.capacity || 0), 0));
-
-  readonly estimatedWaitTime = computed(() => {
-    const occupied = this.tables().filter((t) => t.status === 'occupied').length;
-    if (occupied === 0) return 0;
-    return Math.max(5, Math.round(occupied * 3.5));
-  });
 
   readonly recentActivity = computed(() => this.tables().slice(0, 3));
 
@@ -705,7 +695,11 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
 
     forkJoin({
       tables: orFallback(this.tableService.getAllTables(), 'tables', [] as Table[]),
-      tabs: orFallback(this.tabsApi.getAllTabs({ status: 'open' }), 'open tabs', [] as Tab[]),
+      tabs: orFallback(
+        this.tabsApi.getAllTabs({ status: 'open,billed' }),
+        'open tabs',
+        [] as Tab[],
+      ),
       waiters: orFallback(this.userApi.listWaiters(), 'waiters', [] as User[]),
     }).subscribe(({ tables, tabs, waiters }) => {
       const tablesFailure = failed.find((f) => f.part === 'tables');
@@ -732,7 +726,7 @@ export class TablesManagementComponent implements OnInit, OnDestroy {
       this.waiterMap.set(wm);
 
       const tabMap = new Map<string, Tab>();
-      const openTabs = (tabs as Tab[]).filter((t) => t.status === 'open');
+      const openTabs = (tabs as Tab[]).filter((t) => t.status === 'open' || t.status === 'billed');
       openTabs.forEach((t) => tabMap.set(t.tableId, t));
       this.activeTabs.set(tabMap);
 

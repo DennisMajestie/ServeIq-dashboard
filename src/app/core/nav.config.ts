@@ -94,6 +94,28 @@ export const NAV_ITEMS: readonly NavItem[] = [
     migrated: true,
   },
   {
+    id: 'admin-users',
+    label: 'Users',
+    path: '/admin/users',
+    icon: ICONS.customers,
+    group: 'system',
+    tabbar: false,
+    roles: ['super_admin'],
+    inSidebar: true,
+    migrated: true,
+  },
+  {
+    id: 'admin-payment-notifications',
+    label: 'Payment Notifications',
+    path: '/admin/payment-notifications',
+    icon: ICONS.bell,
+    group: 'system',
+    tabbar: false,
+    roles: ['super_admin'],
+    inSidebar: true,
+    migrated: true,
+  },
+  {
     id: 'admin-payment-providers',
     label: 'Payment Providers',
     path: '/admin/payment-providers',
@@ -424,7 +446,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: 'inventory-audit',
-    label: 'Audit',
+    label: 'Stock check',
     path: '/inventory/audit',
     icon: ICONS.checkList,
     group: 'operations',
@@ -437,7 +459,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: 'inventory-reconcile',
-    label: 'Reconcile',
+    label: 'Count stock',
     path: '/inventory/reconcile',
     icon: ICONS.scale,
     group: 'operations',
@@ -450,7 +472,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: 'daily-tally',
-    label: 'Daily Tally',
+    label: 'Daily stock count',
     path: '/inventory/daily-tally',
     icon: ICONS.receipt,
     group: 'operations',
@@ -463,7 +485,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: 'pos',
-    label: 'POS',
+    label: 'Payments and card machines',
     path: '/pos',
     icon: ICONS.pos,
     group: 'operations',
@@ -530,7 +552,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Supervisor (requires view_dashboard && approve_orders && role !== super_admin)
   {
     id: 'order-queue',
-    label: 'Orders Queue',
+    label: 'Order queue',
     tabbarLabel: 'Orders',
     path: '/order-queue',
     icon: ICONS.checkList,

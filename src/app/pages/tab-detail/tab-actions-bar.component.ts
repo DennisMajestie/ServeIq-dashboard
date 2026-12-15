@@ -15,7 +15,7 @@ import { UiIconComponent } from '../../ui/icon.component';
         (click)="transfer.emit()"
       >
         <app-ui-icon name="arrowUp" [size]="14" />
-        Transfer
+        Move to another table
       </app-ui-button>
       @if (canMerge()) {
         <app-ui-button
@@ -25,7 +25,7 @@ import { UiIconComponent } from '../../ui/icon.component';
           (click)="merge.emit()"
         >
           <app-ui-icon name="grid" [size]="14" />
-          Merge
+          Join with another tab
         </app-ui-button>
       }
       <app-ui-button
@@ -35,11 +35,11 @@ import { UiIconComponent } from '../../ui/icon.component';
         (click)="voidTab.emit()"
       >
         <app-ui-icon name="alert" [size]="14" />
-        Void
+        Cancel tab
       </app-ui-button>
       <app-ui-button [disabled]="busy()" [loading]="closePending()" (click)="closeTab.emit()">
         <app-ui-icon name="check" [size]="14" />
-        Close Tab
+        Make Bill
       </app-ui-button>
       <app-ui-button variant="secondary" (click)="viewBill.emit()">
         <app-ui-icon name="info" [size]="14" />

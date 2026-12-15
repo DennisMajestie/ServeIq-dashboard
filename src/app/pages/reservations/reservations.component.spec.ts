@@ -229,7 +229,7 @@ describe('ReservationsComponent', () => {
     ).toEqual(router.createUrlTree(['/login']));
   });
 
-  it('surfaces the branches load error and guards repeated status/reminder actions', async () => {
+  it('surfaces the branches load error and guards repeated status changes', async () => {
     const api = TestBed.inject(ReservationsApiService);
     const branchesApi = TestBed.inject(BranchesApiService);
     const dialogs = TestBed.inject(DialogService);
@@ -263,14 +263,5 @@ describe('ReservationsComponent', () => {
     update$.next({ ...sampleReservation, status: ReservationStatus.CONFIRMED });
     update$.complete();
     await Promise.all([first, second]);
-
-    // sendReminders is guarded against a double send.
-    const reminders$ = new Subject<{ sent: number }>();
-    const remindersSpy = vi.spyOn(api, 'sendReminders').mockReturnValue(reminders$);
-    void cmp.sendReminders();
-    void cmp.sendReminders();
-    expect(remindersSpy).toHaveBeenCalledTimes(1);
-    reminders$.next({ sent: 2 });
-    reminders$.complete();
   });
 });

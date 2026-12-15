@@ -11,27 +11,22 @@ export interface TabVoidDialogData {
 
 @Component({
   selector: 'app-tab-void-dialog',
-  imports: [
-    UiButtonComponent,
-    UiDialogComponent,
-    UiFormFieldComponent,
-    UiTextareaComponent,
-  ],
+  imports: [UiButtonComponent, UiDialogComponent, UiFormFieldComponent, UiTextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-dialog title="Void Tab?" [centered]="true">
+    <app-ui-dialog title="Cancel this tab?" [centered]="true">
       <p class="void-warning">
         @if (data.orderCount > 0) {
-          This will void the tab, release the table, and restore stock for
+          This cancels the tab, frees the table and puts back the stock for
           {{ data.orderCount }} ordered item{{ data.orderCount === 1 ? '' : 's' }}. Cannot be
           undone.
         } @else {
-          This will void the tab and release the table. Cannot be undone.
+          This cancels the tab and frees the table. You cannot undo it.
         }
       </p>
       <form (submit)="submit($event)">
         <app-ui-form-field
-          label="Reason for voiding"
+          label="Why are you cancelling it?"
           for="void-reason"
           [required]="true"
           [error]="error()"
@@ -47,7 +42,7 @@ export interface TabVoidDialogData {
         <div dialog-actions class="void-actions">
           <app-ui-button variant="secondary" (click)="close(undefined)">Cancel</app-ui-button>
           <app-ui-button variant="danger" type="submit" [disabled]="!reason().trim()"
-            >Void Tab</app-ui-button
+            >Cancel tab</app-ui-button
           >
         </div>
       </form>
@@ -79,7 +74,7 @@ export class TabVoidDialogComponent {
     event.preventDefault();
     const reason = this.reason().trim();
     if (!reason) {
-      this.error.set('Please give a reason for voiding this tab.');
+      this.error.set('Please give a reason for cancelling this tab.');
       return;
     }
     this.close(reason);

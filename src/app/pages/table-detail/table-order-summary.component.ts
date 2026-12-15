@@ -18,13 +18,19 @@ import { MoneyComponent } from '../../ui/money.component';
           <dd><app-money [kobo]="subtotal()" /></dd>
         </div>
         <div>
-          <dt>VAT (7.5%)</dt>
+          <dt>VAT ({{ vatPercent() }}%)</dt>
           <dd><app-money [kobo]="vat()" /></dd>
         </div>
         <div>
           <dt>Service Charge ({{ serviceChargePercent() }}%)</dt>
           <dd><app-money [kobo]="serviceCharge()" /></dd>
         </div>
+        @if (discountKobo() > 0) {
+          <div>
+            <dt>Discount</dt>
+            <dd>-<app-money [kobo]="discountKobo()" /></dd>
+          </div>
+        }
         <div class="td-summary__total">
           <dt>Total Amount</dt>
           <dd><app-money [kobo]="total()" /></dd>
@@ -37,16 +43,16 @@ import { MoneyComponent } from '../../ui/money.component';
           (click)="closeTab.emit()"
           (submit)="closeTab.emit()"
         >
-          Close Tab
+          Make Bill
         </app-ui-button>
         <app-ui-button variant="secondary" (click)="printBill.emit()" (submit)="printBill.emit()">
-          Print Bill
+          View and print bill
         </app-ui-button>
       </div>
 
       <div class="td-summary__secondary">
         <app-ui-button variant="danger" [loading]="voidPending()" (click)="voidTab.emit()"
-          >Void Order</app-ui-button
+          >Cancel tab</app-ui-button
         >
         @if (canMerge() && hasTab()) {
           <app-ui-button
@@ -55,7 +61,7 @@ import { MoneyComponent } from '../../ui/money.component';
             [loading]="mergePending()"
             (click)="mergeTab.emit()"
           >
-            Merge Tables
+            Join with another tab
           </app-ui-button>
         }
       </div>
@@ -126,9 +132,11 @@ import { MoneyComponent } from '../../ui/money.component';
 export class TableOrderSummaryComponent {
   readonly subtotal = input.required<number>();
   readonly vat = input.required<number>();
+  readonly vatPercent = input(7.5);
   readonly serviceCharge = input.required<number>();
   readonly serviceChargePercent = input.required<number>();
   readonly total = input.required<number>();
+  readonly discountKobo = input(0);
   readonly canMerge = input(false);
   readonly hasTab = input(false);
   readonly openTabsCount = input(0);

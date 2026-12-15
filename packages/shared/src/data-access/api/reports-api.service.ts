@@ -5,14 +5,17 @@ import { map } from 'rxjs/operators';
 import { BaseApiService } from './base-api.service';
 import { API_CONFIG, buildUrl } from './api.config';
 import { ENVIRONMENT_CONFIG, EnvironmentConfig } from './environment.token';
-import { PeakHoursEntry, TableVelocityEntry, PeakEfficiencyEntry, SalesEntry, TopItemEntry } from '../../models';
+import {
+  PeakHoursEntry,
+  TableVelocityEntry,
+  PeakEfficiencyEntry,
+  SalesEntry,
+  TopItemEntry,
+} from '../../models';
 
 @Injectable({ providedIn: 'root' })
 export class ReportsApiService extends BaseApiService {
-  constructor(
-    http: HttpClient,
-    @Inject(ENVIRONMENT_CONFIG) env: EnvironmentConfig
-  ) {
+  constructor(http: HttpClient, @Inject(ENVIRONMENT_CONFIG) env: EnvironmentConfig) {
     super(http, env);
   }
 
@@ -31,27 +34,33 @@ export class ReportsApiService extends BaseApiService {
         }
 
         if (res && typeof res === 'object') {
-          const totalRevenue = (res.totalRevenueKobo ?? res.total_revenue_kobo) as number | undefined;
-          const transactionCount = (res.transactionCount ?? res.transaction_count) as number | undefined;
+          const totalRevenue = (res.totalRevenueKobo ?? res.total_revenue_kobo) as
+            number | undefined;
+          const transactionCount = (res.transactionCount ?? res.transaction_count) as
+            number | undefined;
           const avgBill = (res.averageBillKobo ?? res.average_bill_kobo) as number | undefined;
-          const breakdown = (res.breakdownByMethod ?? res.breakdown_by_method) as Record<string, number> | undefined;
+          const breakdown = (res.breakdownByMethod ?? res.breakdown_by_method) as
+            Record<string, number> | undefined;
 
           // Use a single ISO date string so Angular's DatePipe can parse it.
           // Prefer `dateFrom` when available, otherwise `dateTo`, otherwise today.
-          const isoDate = (dateFrom ?? dateTo) ?? new Date().toISOString();
+          const isoDate = dateFrom ?? dateTo ?? new Date().toISOString();
 
           const entry: SalesEntry = {
             date: isoDate,
             revenueKobo: totalRevenue ?? 0,
             orderCount: transactionCount ?? 0,
             paymentMethod: breakdown ? Object.keys(breakdown).join(',') : (paymentMethod ?? 'all'),
+            methods: Object.entries(breakdown ?? {})
+              .map(([method, revenueKobo]) => ({ method, revenueKobo: Number(revenueKobo) || 0 }))
+              .sort((a, b) => b.revenueKobo - a.revenueKobo),
           };
 
           return [entry];
         }
 
         return [] as SalesEntry[];
-      })
+      }),
     );
   }
 
@@ -60,29 +69,77 @@ export class ReportsApiService extends BaseApiService {
     if (dateFrom) queryParams['dateFrom'] = dateFrom;
     if (dateTo) queryParams['dateTo'] = dateTo;
     if (category) queryParams['category'] = category;
-    return this.get<TopItemEntry[]>(API_CONFIG.endpoints.reports.items, undefined, queryParams);
+    // The API calls the count `total_sold`.
+    return this.get<(TopItemEntry & { totalSold?: number | string })[]>(
+      API_CONFIG.endpoints.reports.items,
+      undefined,
+      queryParams,
+    ).pipe(
+      map((items) =>
+        (items ?? []).map((item) => ({
+          ...item,
+          quantitySold: Number(item.quantitySold ?? item.totalSold) || 0,
+        })),
+      ),
+    );
   }
 
-  getPeakHours(branchId?: string, dateFrom?: string, dateTo?: string): Observable<PeakHoursEntry[]> {
+  getPeakHours(
+    branchId?: string,
+    dateFrom?: string,
+    dateTo?: string,
+  ): Observable<PeakHoursEntry[]> {
     const queryParams: Record<string, string> = {};
-    if (branchId) { queryParams['branchId'] = branchId; }
-    if (dateFrom) { queryParams['dateFrom'] = dateFrom; }
-    if (dateTo) { queryParams['dateTo'] = dateTo; }
-    return this.get<PeakHoursEntry[]>(API_CONFIG.endpoints.reports.peakHours, undefined, queryParams);
+    if (branchId) {
+      queryParams['branchId'] = branchId;
+    }
+    if (dateFrom) {
+      queryParams['dateFrom'] = dateFrom;
+    }
+    if (dateTo) {
+      queryParams['dateTo'] = dateTo;
+    }
+    return this.get<PeakHoursEntry[]>(
+      API_CONFIG.endpoints.reports.peakHours,
+      undefined,
+      queryParams,
+    );
   }
 
-  getTableVelocity(branchId?: string, dateFrom?: string, dateTo?: string): Observable<TableVelocityEntry[]> {
+  getTableVelocity(
+    branchId?: string,
+    dateFrom?: string,
+    dateTo?: string,
+  ): Observable<TableVelocityEntry[]> {
     const queryParams: Record<string, string> = {};
-    if (branchId) { queryParams['branchId'] = branchId; }
-    if (dateFrom) { queryParams['dateFrom'] = dateFrom; }
-    if (dateTo) { queryParams['dateTo'] = dateTo; }
-    return this.get<TableVelocityEntry[]>(API_CONFIG.endpoints.reports.tableVelocity, undefined, queryParams);
+    if (branchId) {
+      queryParams['branchId'] = branchId;
+    }
+    if (dateFrom) {
+      queryParams['dateFrom'] = dateFrom;
+    }
+    if (dateTo) {
+      queryParams['dateTo'] = dateTo;
+    }
+    return this.get<TableVelocityEntry[]>(
+      API_CONFIG.endpoints.reports.tableVelocity,
+      undefined,
+      queryParams,
+    );
   }
 
   getPeakEfficiency(dateFrom?: string, dateTo?: string): Observable<PeakEfficiencyEntry[]> {
     const queryParams: Record<string, string> = {};
-    if (dateFrom) { queryParams['dateFrom'] = dateFrom; }
-    if (dateTo) { queryParams['dateTo'] = dateTo; }
-    return this.get<PeakEfficiencyEntry[]>(API_CONFIG.endpoints.reports.peakEfficiency, undefined, queryParams);
+    if (dateFrom) {
+      queryParams['dateFrom'] = dateFrom;
+    }
+    if (dateTo) {
+      queryParams['dateTo'] = dateTo;
+    }
+    return this.get<PeakEfficiencyEntry[]>(
+      API_CONFIG.endpoints.reports.peakEfficiency,
+      undefined,
+      queryParams,
+    );
   }
 }
