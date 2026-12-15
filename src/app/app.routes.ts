@@ -290,6 +290,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/staff/staff.component').then((m) => m.StaffComponent),
       },
       {
+        path: 'staff-awards',
+        title: 'Staff of the Month',
+        canActivate: [managerOrOwnerGuard],
+        loadComponent: () =>
+          import('./pages/staff-awards/staff-awards.component').then((m) => m.StaffAwardsComponent),
+      },
+      {
         path: 'shifts',
         title: 'Shifts',
         canActivate: [permissionGuard('view_shifts')],

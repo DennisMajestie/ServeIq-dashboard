@@ -35,6 +35,7 @@ export * from './data-access/api/reviews-api.service';
 export * from './data-access/api/riders-api.service';
 export * from './data-access/api/roles-api.service';
 export * from './data-access/api/shifts-api.service';
+export * from './data-access/api/staff-awards-api.service';
 export * from './data-access/api/subscriptions-api.service';
 export * from './data-access/api/suppliers-api.service';
 export * from './data-access/api/tables-api.service';

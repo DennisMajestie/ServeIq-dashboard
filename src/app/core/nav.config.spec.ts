@@ -64,6 +64,7 @@ describe('navigation config', () => {
       'departments',
       'suppliers',
       'shifts',
+      'staff-awards',
       'inventory',
       'inventory-audit',
       'inventory-reconcile',

@@ -418,3 +418,14 @@ Needs the matching backend release to be live first. This replaces the earlier r
 - **POS, needs attention** (`payment-attention.component.ts`): money that arrived but did not match its bill. Hidden when there is none.
 - Every request carries the chosen `branch_id`, and the backend checks that the business owns it.
 - Gates: lint pass, 422 tests pass, build 471.75 kB with no warnings.
+
+## Staff of the Month (2026-12-14, new feature, requested by the user)
+
+Needs the matching backend release to be live first.
+
+- **`/staff-awards`** (`staff-awards.component.ts`, owners and managers): monthly scores for waiters and chefs from `GET /staff-awards`, with the plain figure behind each point. All scoring is done by the backend.
+- **Points** (`award-points.component.ts`, owner only): each role shares out 100 points per branch. Also sets the days needed to qualify and the service time targets, and whether staff see their own score.
+- The owner confirms a winner once a month is over. Confirmed winners keep their score when the points change later.
+- Every request carries the chosen `branch_id`, and the backend checks that the business owns it.
+- Shared button (`button.component.ts`): colours and sizes were never applied because the styles did not target the host element. Now they are, on every page.
+- Gates: lint pass, 431 tests pass, build 472.91 kB with no warnings.

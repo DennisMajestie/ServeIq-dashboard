@@ -37,6 +37,12 @@ export const API_CONFIG = {
     rewards: {
       summary: '/api/v1/rewards/summary',
     },
+    staffAwards: {
+      month: '/api/v1/staff-awards',
+      history: '/api/v1/staff-awards/history',
+      settings: '/api/v1/staff-awards/settings',
+      confirm: '/api/v1/staff-awards/confirm',
+    },
     // Guests paying online
     checkout: {
       providers: '/api/v1/checkout/providers',
