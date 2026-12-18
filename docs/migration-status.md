@@ -65,6 +65,29 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | Reset password | /reset-password | /reset-password | n/a (public) | n/a | n/a | Yes | Yes (`isLoading`) | Done |
 | Payment success | /payment-success | /payment-success | n/a (public) | n/a | n/a | Logged (`err.error.message` dead for `ApiError`) | n/a | Done |
 
+## Superadmin cutover sign-off (2026-12-17)
+
+Decision: superadmin runs in ombria only, with the Ombria design verbatim. The old-design console at `/app/admin/*`, `/app/ads` and `/app/autopilot` in `/reference` is untouched (read-only) and is decommissioned at Phase 11d per AGENTS.md rule 4. No backend or API-contract changes.
+
+| Old admin route | Ombria route | Behaviour checked | Roles / design | Status |
+|---|---|---|---|---|
+| /app/admin/dashboard | /admin/dashboard | Platform KPIs, deployments list, static telemetry/Autopilot card, 4.5 s activity stream | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/businesses | /admin/businesses | List, filters, save, toggle, subscription extend, impersonate, Templates (shift templates dialog `businesses.component.ts:188`) | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/payment-providers | /admin/payment-providers | List, create/edit, toggle, delete, webhook secrets | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/system-health | /admin/system-health | Health panels, resource telemetry | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/audit-logs | /admin/audit-logs | Filters, pagination, event detail | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/feedback | /admin/feedback | List, filters, status change, detail dialog | `superAdminGuard`; Ombria kit | Done |
+| /app/admin/revenue | /admin/revenue | Revenue stats and chart, date range | `superAdminGuard`; Ombria kit + `app-money` | Done |
+| /app/admin/plans | /admin/plans | Plan CRUD, features, prices via `app-money` | `superAdminGuard`; Ombria kit | Done |
+| /app/autopilot | /autopilot | Generate logic chat, analyze manifest, `aiLoading` guard | `superAdminGuard`; Ombria kit | Done |
+| /app/ads | /ads | Ad list, image upload, create/edit, Active toggle, delete | `superAdminGuard`; Ombria kit | Done |
+
+Design conformance: all ten screens import only `src/app/ui/*`, style with Ombria CSS tokens, use inline SVG icons and Angular CDK dialogs. No SweetAlert2 or Angular Material in `src`. Only hardcoded colour found is `#22c55e` in `business-shift-templates-dialog.component.ts:268,294`, which is a status-data colour, not theme styling.
+
+Cutover wiring verified: `shell.component.ts:115-116` sends `super_admin` to `/admin/dashboard`; `permission.service.ts:33` and `shell.component.ts:192` normalise `superadmin`/`super_admin`; `nav.config.ts:72-181` exposes the `system` group; the subscription banner hides for super admins (`subscription-banner.component.ts:115`); the impersonation "Back to Admin" banner is in `shell.component.html:40-46`. Route guard coverage is asserted in `app.routes.spec.ts` and `core/super-admin.guard.spec.ts`; shell behaviour is covered by `shell.component.spec.ts:226`.
+
+Cutover steps owned by the user in the editable `feat/angular-landing` repo (cannot be done here because `/reference` is read-only): point the landing Login/Register links at the new dashboard URL, and add Vercel rewrites from old `/app/admin/*`, `/app/ads` and `/app/autopilot` paths to their Ombria equivalents. Keep the old routes available until this sign-off is accepted.
+
 ## Phase log
 
 | Phase | Date | Branch | Build | Lint | Tests | Signed off |
@@ -101,6 +124,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | 11b (operations defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 313/313 | No |
 | 11b (remaining defects) | 2026-12-10 | phase-11b-ops-defects | Pass, 459.35 kB, no warnings | Pass | Pass, 366/366 | No |
 | Merge of origin/main (UI passes, 1419e73, b5fcfbc, 224d240) | 2026-12-10 | merge-remote-main | Pass, 465.05 kB, no warnings | Pass | Pass, 374/374 | No |
+| 11c (superadmin cutover) | 2026-12-17 | uncommitted working tree | Pass, 472.91 kB, no warnings | Pass | Pass, 434/434 | 2026-12-17 (superadmin section above) |
 
 ## Phase 1 summary
 

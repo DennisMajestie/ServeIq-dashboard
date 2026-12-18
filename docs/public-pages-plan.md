@@ -50,3 +50,57 @@ Checked against the ServeIQ monorepo (`github.com/DennisMajestie/ServeIQ`, clone
 - **Remaining 11c work:** add privacy, terms and contact to `marketing/`; add a `/tracking/:code` alias in `public-menu` (or a redirect on the old admin domain) for links issued before cutover; decide how long old-domain redirects stay up.
 - **Config fix pending:** this dashboard's `waiterBaseUrl` (production and staging) is `https://serve-iq-one.vercel.app`, which is the old admin; the waiter app is `https://serve-iq-waiter.vercel.app`. Nothing reads the value today.
 
+## Superadmin cutover to ombria (2026-12-17)
+
+Signed off in `/docs/migration-status.md` under "Superadmin cutover sign-off". Superadmin now runs in this dashboard only; the old-design console in `/reference/serveiq/apps/admin` stays untouched and is retired at Phase 11d. The backend and its contracts are unchanged.
+
+Steps owned by the user in the editable `feat/angular-landing` repo (cannot be done from here because `/reference` is read-only):
+
+1. Point every Login/Register CTA at the new dashboard: in `apps/admin/src/app/landing/landing.component.html`, change the `routerLink="/login"` links on lines 15, 18, 578 and the `routerLink="/register"` links on lines 19, 532, 579 to absolute URLs `https://serve-iq-dashboard-sage.vercel.app/login` and `/register`. Leave Pricing, Features, About and other site-page links on the landing origin.
+2. Add rewrites to `apps/admin/vercel.json` so old superadmin bookmarks land in the Ombria dashboard (the `/api/v1/(.*)` rewrite must stay first):
+
+```json
+{
+  "source": "/app/admin/dashboard",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/dashboard"
+},
+{
+  "source": "/app/admin/businesses",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/businesses"
+},
+{
+  "source": "/app/admin/payment-providers",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/payment-providers"
+},
+{
+  "source": "/app/admin/system-health",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/system-health"
+},
+{
+  "source": "/app/admin/audit-logs",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/audit-logs"
+},
+{
+  "source": "/app/admin/feedback",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/feedback"
+},
+{
+  "source": "/app/admin/revenue",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/revenue"
+},
+{
+  "source": "/app/admin/plans",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/admin/plans"
+},
+{
+  "source": "/app/ads",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/ads"
+},
+{
+  "source": "/app/autopilot",
+  "destination": "https://serve-iq-dashboard-sage.vercel.app/autopilot"
+}
+```
+
+3. Keep the old routes live during the observation period; remove them only after the cutover is accepted (Phase 11d). No backend or DNS change is required for these frontend rewrites.
+
