@@ -48,7 +48,7 @@ Checked against the ServeIQ monorepo (`github.com/DennisMajestie/ServeIQ`, clone
 - **Public menu:** live at `serve-iq-menu.vercel.app`. Tracking at `/public/track/:code` verified working with a QR from the new dashboard.
 - **New dashboard:** live at `serve-iq-dashboard-sage.vercel.app`; the waiter app's `adminBaseUrl` already points there. Deep links work (SPA fallback in place).
 - **Remaining 11c work:** add privacy, terms and contact to `marketing/`; add a `/tracking/:code` alias in `public-menu` (or a redirect on the old admin domain) for links issued before cutover; decide how long old-domain redirects stay up.
-- **Config fix pending:** this dashboard's `waiterBaseUrl` (production and staging) is `https://serve-iq-one.vercel.app`, which is the old admin; the waiter app is `https://serve-iq-waiter.vercel.app`. Nothing reads the value today.
+- **Config fix done:** this dashboard's `waiterBaseUrl` (production and staging) and the staff-facing Waiter App URL in branch setup are `https://serve-iq-waiter.vercel.app`. Nothing reads the env value today.
 
 ## Superadmin cutover to ombria (2026-12-17)
 

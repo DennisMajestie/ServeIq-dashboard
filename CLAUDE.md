@@ -68,7 +68,7 @@ Production (`src/environments/environment.production.ts`):
 
 - API: `https://serveiq-backend.onrender.com`
 - Public menu: `https://serve-iq-menu.vercel.app`
-- Waiter app: `https://serve-iq-one.vercel.app`
+- Waiter app: `https://serve-iq-waiter.vercel.app`
 
 No secrets in code. Environment values stay in the environment files or host configuration.
 
