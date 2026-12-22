@@ -384,7 +384,7 @@ import { SettingsFormService } from './settings-form.service';
 })
 export class SettingsBranchSetupComponent {
   /** Public login URL for the ServeIQ waiter app, shared with staff. */
-  readonly WAITER_URL = 'https://serve-iq-waiter.vercel.app/';
+  readonly WAITER_URL = 'https://waiter.serveiqhq.com/';
 
   readonly kds = inject(SettingsFormService);
   private readonly dialogs = inject(DialogService);
