@@ -182,29 +182,7 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.permissionService.loadPermissions();
     this.subService.load();
 
-    this.userApi
-      .getMe()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (user) => {
-          const raw = user as unknown as Record<string, unknown>;
-          let apiRole = (user?.role || '') as string;
-          if (apiRole === 'superadmin') apiRole = 'super_admin';
-          const role = apiRole || this.readRoleFromStorage();
-          this.profile.set({
-            fullName: user?.fullName || 'Admin',
-            role,
-            avatarUrl:
-              user?.avatarUrl || (typeof raw?.['avatar_url'] === 'string' ? raw['avatar_url'] : ''),
-          });
-        },
-        error: () => {
-          const cachedRole = this.readRoleFromStorage();
-          if (cachedRole) {
-            this.profile.update((p) => ({ ...p, role: cachedRole }));
-          }
-        },
-      });
+    this.loadProfile();
 
     if (this.currentRole() !== 'super_admin') {
       this.branchContext.loadBranches();
@@ -247,8 +225,35 @@ export class ShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.permissionService.refresh();
     this.permissionService.loadPermissions();
     this.branchContext.syncFromStorage();
+    this.loadProfile();
     this.impersLoading.set(false);
     void this.router.navigate(['/admin/dashboard']);
+  }
+
+  private loadProfile(): void {
+    this.userApi
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => {
+          const raw = user as unknown as Record<string, unknown>;
+          let apiRole = (user?.role || '') as string;
+          if (apiRole === 'superadmin') apiRole = 'super_admin';
+          const role = apiRole || this.readRoleFromStorage();
+          this.profile.set({
+            fullName: user?.fullName || 'Admin',
+            role,
+            avatarUrl:
+              user?.avatarUrl || (typeof raw?.['avatar_url'] === 'string' ? raw['avatar_url'] : ''),
+          });
+        },
+        error: () => {
+          const cachedRole = this.readRoleFromStorage();
+          if (cachedRole) {
+            this.profile.update((p) => ({ ...p, role: cachedRole }));
+          }
+        },
+      });
   }
 
   async logout(): Promise<void> {

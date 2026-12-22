@@ -49,11 +49,16 @@ export interface AdDialogData {
         <app-ui-form-field label="Image">
           <app-ui-file-upload
             accept="image/jpeg,image/png,image/webp"
-            hint="PNG, JPEG, or WebP"
+            [multiple]="!isEdit"
+            [hint]="isEdit ? 'PNG, JPEG, or WebP' : 'PNG, JPEG, or WebP — select multiple to upload several cards'"
             (filesChange)="onFilesSelected($event)"
           />
-          @if (imagePreview()) {
-            <img [src]="imagePreview()!" alt="Ad preview" class="ad-preview" />
+          @if (imagePreviews().length) {
+            <div class="ad-previews">
+              @for (src of imagePreviews(); track $index) {
+                <img [src]="src" alt="Ad preview" class="ad-preview" />
+              }
+            </div>
           }
         </app-ui-form-field>
 
@@ -104,10 +109,15 @@ export interface AdDialogData {
       font-size: var(--fs-sm);
       font-weight: 600;
     }
-    .ad-preview {
+    .ad-previews {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-top: 8px;
-      max-width: 200px;
-      max-height: 120px;
+    }
+    .ad-preview {
+      max-width: 160px;
+      max-height: 110px;
       border-radius: var(--r-sm);
       object-fit: cover;
       border: 1px solid var(--line);
@@ -121,7 +131,7 @@ export interface AdDialogData {
   `,
 })
 export class AdDialogComponent {
-  private readonly ref = inject(DialogRef<Ad | undefined>);
+  private readonly ref = inject(DialogRef<Ad | Ad[] | undefined>);
   private readonly data = inject<AdDialogData>(DIALOG_DATA, { optional: true }) ?? { ad: null };
   private readonly adsApi = inject(AdsApiService);
   private readonly uploadService = inject(UploadApiService);
@@ -132,25 +142,48 @@ export class AdDialogComponent {
   readonly linkUrl = signal(this.data.ad?.linkUrl ?? '');
   readonly sortOrder = signal(String(this.data.ad?.sortOrder ?? 0));
   readonly isActive = signal(this.data.ad ? this.data.ad.isActive !== false : true);
-  readonly imagePreview = signal<string | null>(null);
+  readonly imagePreviews = signal<readonly string[]>([]);
   readonly error = signal('');
   readonly submitting = signal(false);
 
-  private selectedFile: File | null = null;
+  private selectedFiles: readonly File[] = [];
 
   onFilesSelected(files: readonly File[]): void {
-    const file = files[0];
-    if (!file) return;
-    this.selectedFile = file;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      this.imagePreview.set((e.target?.result as string) ?? null);
-    };
-    reader.readAsDataURL(file);
+    const chosen = this.isEdit ? files.slice(0, 1) : files;
+    this.selectedFiles = chosen;
+    if (!chosen.length) {
+      this.imagePreviews.set([]);
+      return;
+    }
+    this.imagePreviews.set(new Array(chosen.length).fill(''));
+    chosen.forEach((file, index) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const previews = [...this.imagePreviews()];
+        previews[index] = (e.target?.result as string) ?? '';
+        this.imagePreviews.set(previews);
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   close(): void {
     this.ref.close(undefined);
+  }
+
+  private async uploadOne(file: File): Promise<string> {
+    const uploaded = await firstValueFrom(this.uploadService.uploadFile(file));
+    if (!uploaded?.url) throw new Error('No image URL returned');
+    return uploaded.url;
+  }
+
+  private createOne(payload: {
+    title: string;
+    image_url?: string;
+    link_url?: string;
+    sort_order?: number;
+  }): Promise<Ad> {
+    return firstValueFrom(this.adsApi.create(payload));
   }
 
   async save(event: Event): Promise<void> {
@@ -158,7 +191,13 @@ export class AdDialogComponent {
     if (this.submitting()) return;
 
     const trimmedTitle = this.title().trim();
-    if (!trimmedTitle) {
+    const numericSort = Number(this.sortOrder() || 0);
+    const baseSort = Number.isNaN(numericSort) ? 0 : numericSort;
+    const link = this.linkUrl().trim();
+    const files = this.selectedFiles;
+    const bulk = !this.isEdit && files.length > 1;
+
+    if (!bulk && !trimmedTitle) {
       this.error.set('Title is required');
       return;
     }
@@ -166,20 +205,45 @@ export class AdDialogComponent {
     this.submitting.set(true);
     this.error.set('');
 
-    let imageUrl = this.data.ad?.imageUrl || '';
-    if (this.selectedFile) {
+    if (bulk) {
+      const created: Ad[] = [];
       try {
-        const uploaded = await firstValueFrom(this.uploadService.uploadFile(this.selectedFile));
-        if (uploaded?.url) imageUrl = uploaded.url;
+        for (let i = 0; i < files.length; i += 1) {
+          const imageUrl = await this.uploadOne(files[i]);
+          const fallback = files[i].name.replace(/\.[^.]+$/, '') || `Card ${i + 1}`;
+          const saved = await this.createOne({
+            title: trimmedTitle ? `${trimmedTitle} ${i + 1}` : fallback,
+            image_url: imageUrl,
+            link_url: link || undefined,
+            sort_order: baseSort + i,
+          });
+          created.push(saved);
+        }
+        this.submitting.set(false);
+        this.toasts.toast(`${created.length} Ads Created`);
+        this.ref.close(created);
+      } catch (err: any) {
+        this.submitting.set(false);
+        const message = err?.error?.message || 'Failed to upload all cards';
+        this.error.set(message);
+        if (created.length) {
+          this.toasts.toast(`Created ${created.length} of ${files.length} cards`, { warn: true });
+          this.ref.close(created);
+        }
+      }
+      return;
+    }
+
+    let imageUrl = this.data.ad?.imageUrl || '';
+    if (files[0]) {
+      try {
+        imageUrl = await this.uploadOne(files[0]);
       } catch {
         this.error.set('Failed to upload image');
         this.submitting.set(false);
         return;
       }
     }
-
-    const numericSort = Number(this.sortOrder() || 0);
-    const link = this.linkUrl().trim();
 
     if (this.data.ad) {
       this.adsApi
@@ -188,7 +252,7 @@ export class AdDialogComponent {
           image_url: imageUrl || undefined,
           link_url: link || undefined,
           is_active: this.isActive(),
-          sort_order: Number.isNaN(numericSort) ? 0 : numericSort,
+          sort_order: baseSort,
         })
         .subscribe({
           next: (updated) => {
@@ -209,7 +273,7 @@ export class AdDialogComponent {
         title: trimmedTitle,
         image_url: imageUrl || undefined,
         link_url: link || undefined,
-        sort_order: Number.isNaN(numericSort) ? 0 : numericSort,
+        sort_order: baseSort,
       })
       .subscribe({
         next: (saved) => {
@@ -239,7 +303,7 @@ export class AdDialogComponent {
     <div class="phead">
       <div class="phead__text">
         <h1>Advertisements</h1>
-        <p>Promote offers and announcements on customer tracking pages.</p>
+        <p>Promote offers and announcements on the marketing landing page and customer tracking pages.</p>
       </div>
       <div class="phead__actions">
         <app-ui-button (click)="openCreateModal()">
@@ -414,8 +478,11 @@ export class AdsComponent implements OnInit {
   openCreateModal(): void {
     const ref = this.dialogs.open(AdDialogComponent, { ad: null });
     ref.closed.subscribe((saved) => {
-      const ad = saved as Ad | undefined;
-      if (ad) this.ads.update((list) => [...list, ad]);
+      if (Array.isArray(saved)) {
+        this.ads.update((list) => [...list, ...(saved as Ad[])]);
+      } else if (saved) {
+        this.ads.update((list) => [...list, saved as Ad]);
+      }
     });
   }
 

@@ -228,4 +228,65 @@ describe('AdsComponent', () => {
       ),
     ).toEqual(router.parseUrl('/dashboard'));
   });
+
+  it('uploads multiple images as separate universal cards in one dialog', async () => {
+    const adsApi = TestBed.inject(AdsApiService);
+    const uploadApi = TestBed.inject(UploadApiService);
+
+    vi.spyOn(adsApi, 'getAll').mockReturnValue(of([sampleAd]));
+    let uploadCount = 0;
+    const uploadSpy = vi.spyOn(uploadApi, 'uploadFile').mockImplementation(() =>
+      of({ url: `https://cdn.example.com/card-${++uploadCount}.png` }),
+    );
+    const createSpy = vi.spyOn(adsApi, 'create').mockImplementation((payload) =>
+      of({
+        id: `ad-${payload.sort_order}`,
+        title: payload.title,
+        imageUrl: payload.image_url,
+        isActive: true,
+        sortOrder: payload.sort_order ?? 0,
+      }),
+    );
+
+    const fixture = TestBed.createComponent(AdsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.openCreateModal();
+    tick();
+    await new Promise((r) => setTimeout(r, 0));
+    tick();
+
+    const dialog = document.querySelector('.ui-dialog[role="dialog"]');
+    const fileInput = dialog?.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput?.multiple).toBe(true);
+    if (fileInput) {
+      const files = [
+        new File(['a'], 'first.png', { type: 'image/png' }),
+        new File(['b'], 'second.png', { type: 'image/png' }),
+      ];
+      Object.defineProperty(fileInput, 'files', { value: files, configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    tick();
+
+    dialog?.querySelectorAll<HTMLElement>('[role="button"]')[2]?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    tick();
+
+    expect(uploadSpy).toHaveBeenCalledTimes(2);
+    expect(createSpy).toHaveBeenCalledTimes(2);
+    expect(createSpy).toHaveBeenNthCalledWith(1, {
+      title: 'first',
+      image_url: 'https://cdn.example.com/card-1.png',
+      link_url: undefined,
+      sort_order: 0,
+    });
+    expect(createSpy).toHaveBeenNthCalledWith(2, {
+      title: 'second',
+      image_url: 'https://cdn.example.com/card-2.png',
+      link_url: undefined,
+      sort_order: 1,
+    });
+    expect(fixture.componentInstance.ads().length).toBe(3);
+  });
 });

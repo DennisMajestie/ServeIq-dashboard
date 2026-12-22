@@ -256,6 +256,40 @@ describe('ShellComponent', () => {
     TestBed.inject(PermissionService).refresh();
   });
 
+  it('refreshes the profile to super_admin when stopping impersonation', async () => {
+    localStorage.setItem('impersonating', 'Jollof House');
+    const { auth } = stubApis({ role: 'owner' });
+    const userApi = TestBed.inject(UserApiService);
+    let impersonating = true;
+    vi.spyOn(auth, 'stopImpersonating').mockImplementation(() => {
+      impersonating = false;
+      localStorage.removeItem('impersonating');
+      localStorage.setItem('userRole', 'super_admin');
+    });
+    vi.spyOn(userApi, 'getMe').mockImplementation(() =>
+      of({
+        id: 'u1',
+        email: 'admin@serveiq.io',
+        fullName: impersonating ? 'Ada Owner' : 'Super Admin',
+        role: (impersonating ? 'owner' : 'superadmin') as 'owner',
+      }),
+    );
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(ShellComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.currentRole()).toBe('owner');
+
+    fixture.componentInstance.stopImpersonating();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.currentRole()).toBe('super_admin');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.sub-banner')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#header-branch-select')).toBeNull();
+  });
+
   it('shows debounced header search results across tables, staff and tabs', async () => {
     vi.useFakeTimers();
     stubApis();

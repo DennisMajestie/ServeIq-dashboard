@@ -29,6 +29,19 @@ export class PublicAdsApiService {
     this.env = env;
   }
 
+  getLandingAds(): Observable<Ad[]> {
+    const url = `${this.env.apiUrl}/api/v1/public/ads`;
+    return this.http.get<any>(url).pipe(
+      map(res => {
+        let data = res && typeof res === 'object' && 'data' in res ? res.data : res;
+        while (data && typeof data === 'object' && 'data' in data) {
+          data = data.data;
+        }
+        return (Array.isArray(data) ? data : []).map((item: any) => snakeToCamel<Ad>(item));
+      })
+    );
+  }
+
   getAds(branchId: string): Observable<Ad[]> {
     const url = `${this.env.apiUrl}${buildUrl(API_CONFIG.endpoints.publicAds, { branchId })}`;
     return this.http.get<any>(url).pipe(
