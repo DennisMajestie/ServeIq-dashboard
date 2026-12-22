@@ -359,7 +359,6 @@ export class PlanDialogComponent {
                       Free · {{ p.currency || 'NGN' }}
                     } @else {
                       <app-money [kobo]="p.price" [currency]="p.currency || 'NGN'" />
-                      {{ p.currency || 'NGN' }}
                     }
                   </td>
                   <td>

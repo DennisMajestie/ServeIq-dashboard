@@ -77,6 +77,7 @@ describe('PlansComponent', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('35,000.00');
+    expect(text).not.toContain('35,000.00 NGN');
     expect(text).toContain('Free · USD');
     expect(text).toContain('20 tables · 15 staff · reports');
 
@@ -144,6 +145,19 @@ describe('PlansComponent', () => {
     vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
     await fixture.componentInstance.remove(samplePlans[0]);
     expect(deleteSpy).toHaveBeenCalledWith('plan-1');
+  });
+
+  it('renders a non-NGN plan price once, without appending the currency code', () => {
+    vi.spyOn(TestBed.inject(SubscriptionsApiService), 'getAllPlans').mockReturnValue(
+      of([{ ...samplePlans[0], currency: 'EUR' }]),
+    );
+
+    const fixture = TestBed.createComponent(PlansComponent);
+    fixture.detectChanges();
+
+    const priceCell = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('td.num');
+    expect(priceCell?.textContent).toContain('€');
+    expect(priceCell?.textContent).not.toContain('EUR');
   });
 
   it('surfaces a load error and guards concurrent toggle/delete per plan', async () => {
