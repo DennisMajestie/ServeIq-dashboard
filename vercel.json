@@ -1,0 +1,19 @@
+{
+  "outputDirectory": "dist/ombria/browser",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/api/v1/(.*)",
+      "destination": "https://serveiq-backend.onrender.com/api/v1/$1"
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/:path*"
+    },
+    {
+      "source": "/((?!.*\\.).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
