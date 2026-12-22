@@ -54,7 +54,7 @@ Old routes are the paths in `/reference/serveiq/apps/admin/src/app/app.routes.ts
 | Billing | /app/billing | /billing | Yes (`view_billing`) | Yes (`app-money`; old `/ 100` logged) | n/a (business-scoped) | Yes (generic toast; `getBusiness` logged) | Yes (plan/retry `isProcessing`; `cancel` logged) | Done |
 | Settings | /app/settings | /settings | Yes (restaurant_settings) | Yes (editable kobo fields preserved; no display money) | Yes (branch-scoped flag/delivery/reservation calls logged) | Yes (toasts; load/save defects logged) | Partial (most saves guarded; verify/delete/reset logged) | Done |
 | Roles | /app/roles | /roles | Yes (assign_roles; Owner locked) | n/a | n/a | Yes (save; loads logged) | Yes (isSaving flag) | Done |
-| Pulse | /app/pulse | — | | | | | | Dropped — decision 8 (approval pending) |
+| Pulse | /app/pulse | — | | | | | | Dropped — confirmed decision 8 |
 | Premium dashboard | /app/premium-dashboard | /premium-dashboard | Yes (`view_premium_dashboard`) | Yes (`app-money`; old `₦` + `/ 100` logged) | Yes (all 5 calls unscoped logged) | Logged (all 5 calls swallow via `catchError`) | n/a | Done |
 | Business setup | /app/setup | /setup | Yes (`view_business_setup`; duplicate unguarded `/setup` dropped) | n/a | Yes (`branchId` persisted on branch create & synced) | Yes (mutations; init loads logged) | Yes (`savingBusiness`/`savingBranch`/`invitingStaff`) | Done |
 | Feedback (view_feedback) | /app/feedback | Shell widget (`<app-feedback-widget>`) | Yes | n/a | n/a | Yes | Yes | Done (widget) |
@@ -80,7 +80,9 @@ Decision: superadmin runs in ombria only, with the Ombria design verbatim. The o
 | /app/admin/revenue | /admin/revenue | Revenue stats and chart, date range | `superAdminGuard`; Ombria kit + `app-money` | Done |
 | /app/admin/plans | /admin/plans | Plan CRUD, features, prices via `app-money` | `superAdminGuard`; Ombria kit | Done |
 | /app/autopilot | /autopilot | Generate logic chat, analyze manifest, `aiLoading` guard | `superAdminGuard`; Ombria kit | Done |
-| /app/ads | /ads | Ad list, image upload, create/edit, Active toggle, delete | `superAdminGuard`; Ombria kit | Done |
+| /app/ads | /ads | Ad list, single or bulk multi-image upload (one universal card per image), create/edit, Active checkbox in edit dialog, delete | `superAdminGuard`; Ombria kit | Done |
+
+Landing-page cards (2026-12-22): the Angular landing (`apps/admin/src/app/landing/landing-flyer.component.ts` in `serveIQ`) now renders all active universal ads as a 5s rotating carousel with dots on desktop and mobile, via the additive public endpoint `GET /api/v1/public/ads` (no branch ID required). Universal ads uploaded on `/ads` feed both the landing carousel and the public-menu status page. The old "Landing page branch / Copy branch ID" panel is intentionally not migrated — no branch config is needed. Shell "Back to Admin" now reloads the profile via `/auth/me` so the super-admin nav restores without a manual refresh.
 
 Design conformance: all ten screens import only `src/app/ui/*`, style with Ombria CSS tokens, use inline SVG icons and Angular CDK dialogs. No SweetAlert2 or Angular Material in `src`. Only hardcoded colour found is `#22c55e` in `business-shift-templates-dialog.component.ts:268,294`, which is a status-data colour, not theme styling.
 
@@ -113,9 +115,9 @@ Cutover steps owned by the user in the editable `feat/angular-landing` repo (can
 | 9 (D2) | 2026-12-07 | phase-9-wave-d2 (not created — Git unavailable) | Pass, 429.93 kB, no warnings | Pass | Pass, 147/147 | 2026-12-07 |
 | 9 (D3) | 2026-12-07 | phase-9-wave-d3 (not created — Git unavailable) | Pass, 430.10 kB, no warnings | Pass | Pass, 152/152 | 2026-12-07 |
 | 10 (E1) | 2026-12-07 | phase-10-wave-e1 (not created — Git unavailable) | Pass, 431.94 kB, no warnings | Pass | Pass, 155/155 | 2026-12-07 |
-| 10 (E2) | 2026-12-07 | phase-10-wave-e2 (not created — Git unavailable) | Pass, 432.27 kB, no warnings | Pass | Pass, 161/161 | No |
-| 10 (E3) | 2026-12-07 | phase-10-wave-e3 (not created — Git unavailable) | Pass, 439.96 kB, no warnings | Pass | Pass, 171/171 | No |
-| 10 (E4) | 2026-12-07 | phase-10-wave-e4 (not created — Git unavailable) | Pass, 456.01 kB, no warnings | Pass | Pass, 181/181 | No |
+| 10 (E2) | 2026-12-07 | phase-10-wave-e2 (not created — Git unavailable) | Pass, 432.27 kB, no warnings | Pass | Pass, 161/161 | 2026-12-17 (full parity sign-off) |
+| 10 (E3) | 2026-12-07 | phase-10-wave-e3 (not created — Git unavailable) | Pass, 439.96 kB, no warnings | Pass | Pass, 171/171 | 2026-12-17 (full parity sign-off) |
+| 10 (E4) | 2026-12-07 | phase-10-wave-e4 (not created — Git unavailable) | Pass, 456.01 kB, no warnings | Pass | Pass, 181/181 | 2026-12-17 (full parity sign-off) |
 | 11a (parity audit) | 2026-12-07 | — (uncommitted working tree) | Pass, 457.12 kB, no warnings | Pass | Pass, 183/183 | 2026-12-07 (merged to main) |
 | 11b (defect hardening) | 2026-12-07 | main @ 31eb4f9 (baseline; Git initialised after the fixes, so no per-fix commits) | Pass, 459.38 kB, no warnings | Pass | Pass, 231/231 | 2026-12-07 (merged to main) |
 | 11b (#30) | 2026-12-07 | phase-11b-defect-30 | Pass, 459.38 kB, no warnings | Pass | Pass, 233/233 | 2026-12-07 (merged to main) |
