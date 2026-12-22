@@ -1,7 +1,4 @@
 {
-  "outputDirectory": "dist/ombria/browser",
-  "cleanUrls": true,
-  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/api/v1/(.*)",
@@ -12,7 +9,7 @@
       "destination": "/:path*"
     },
     {
-      "source": "/((?!.*\\.).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]
