@@ -45,7 +45,7 @@ The `public-menu` app in `/reference/serveiq/apps/public-menu` already has real-
 Checked against the ServeIQ monorepo (`github.com/DennisMajestie/ServeIQ`, cloned at `/Users/mac/Downloads/ServeIQ`):
 
 - **Public site:** already exists as an Astro app in `marketing/` (site `https://serveiqhq.com`, live). It has the landing page plus 8 of the 11 routed pages: about, pricing, features/{split-payments, qr-menu, pos, offline-mode}, compare/serveiq-vs-toast, learn/bill-splitting-guide. **Missing: privacy, terms, contact.** Its Login/Register links already point at the new dashboard (`serve-iq-dashboard-sage.vercel.app`).
-- **Public menu:** live at `serve-iq-menu.vercel.app`. Tracking at `/public/track/:code` verified working with a QR from the new dashboard.
+- **Public menu:** live at `menu.serviqhq.com`. Tracking at `/public/track/:code` verified working with a QR from the new dashboard.
 - **New dashboard:** live at `serve-iq-dashboard-sage.vercel.app`; the waiter app's `adminBaseUrl` already points there. Deep links work (SPA fallback in place).
 - **Remaining 11c work:** add privacy, terms and contact to `marketing/`; add a `/tracking/:code` alias in `public-menu` (or a redirect on the old admin domain) for links issued before cutover; decide how long old-domain redirects stay up.
 - **Config fix done:** this dashboard's `waiterBaseUrl` (production and staging) and the staff-facing Waiter App URL in branch setup are `https://waiter.serveiqhq.com`. Nothing reads the env value today.
